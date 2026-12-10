@@ -20,7 +20,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 CTID="" HOSTNAME_CT="brygadzista" TPL_STORE="" ROOT_STORE="" BRIDGE="vmbr0"
-IPCFG="dhcp" GW="" PORT="80" MEM="128" DISK="2" TZ_NAME="Europe/Warsaw" TOKEN="" UPDATE_ID="" ASSUME_YES=0
+IPCFG="dhcp" GW="" PORT="80" MEM="128" DISK="2" TZ_NAME="Europe/Warsaw" TOKEN="" ROOT_PASS="" UPDATE_ID="" ASSUME_YES=0
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
@@ -41,6 +41,7 @@ Użycie: bash install.sh [opcje]
   --disk GB              dysk kontenera (domyślnie: 2)
   --tz STREFA            strefa czasowa (domyślnie: Europe/Warsaw)
   --token TOKEN          token bota z @BotFather (bez tego skrypt zapyta)
+  --password HASŁO       hasło roota w kontenerze (domyślnie: losowe; zapisywane w Notes kontenera)
   --update CTID          tylko podmień plik programu i panel w istniejącym kontenerze
   -y, --yes              nie pytaj o potwierdzenie
 USG
@@ -60,6 +61,7 @@ while [ $# -gt 0 ]; do
 		--disk) DISK="$2"; shift 2;;
 		--tz) TZ_NAME="$2"; shift 2;;
 		--token) TOKEN="$2"; shift 2;;
+		--password) ROOT_PASS="$2"; shift 2;;
 		--update) UPDATE_ID="$2"; shift 2;;
 		-y|--yes) ASSUME_YES=1; shift;;
 		-h|--help) usage; exit 0;;
@@ -86,7 +88,7 @@ fetch_bundle() {
 }
 
 [ -f "$DIR/brygadzista" ] || fetch_bundle
-for f in brygadzista index.html brygadzista.initd; do
+for f in brygadzista index.html brygadzista.initd brygadzista-update; do
 	[ -f "$DIR/$f" ] || die "w paczce brakuje pliku: $f"
 done
 
@@ -96,6 +98,22 @@ push_app() { # $1 = CTID
 	# zezwolenie na port < 1024 dla zwykłego użytkownika (utrata przy podmianie pliku, więc przy każdym wgraniu)
 	pct exec "$1" -- sh -c 'command -v setcap >/dev/null || apk add --no-progress libcap-utils >/dev/null; setcap cap_net_bind_service=+ep /usr/local/bin/brygadzista' || warn "setcap nie powiódł się — port 80 może być niedostępny"
 	pct push "$1" "$DIR/index.html" /usr/share/brygadzista/index.html --perms 0644
+	push_update_helper "$1"
+}
+
+# Pomocnik aktualizacji z panelu WWW: skrypt roota + reguła doas tylko dla niego + katalog na pobraną paczkę.
+push_update_helper() { # $1 = CTID
+	pct exec "$1" -- mkdir -p /usr/local/sbin /var/lib/brygadzista/update /etc/doas.d
+	pct push "$1" "$DIR/brygadzista-update" /usr/local/sbin/brygadzista-update --perms 0755
+	pct exec "$1" -- chown brygadzista:brygadzista /var/lib/brygadzista/update
+	pct exec "$1" -- sh -eu -c '
+		rule="permit nopass brygadzista as root cmd /usr/local/sbin/brygadzista-update"
+		grep -qs "brygadzista-update" /etc/doas.d/brygadzista.conf /etc/doas.conf && exit 0
+		for f in /etc/doas.d/brygadzista.conf /etc/doas.conf; do
+			if grep -qs "brygadzista as root" "$f"; then echo "$rule" >> "$f"; exit 0; fi
+		done
+		echo "$rule" >> /etc/doas.d/brygadzista.conf; chmod 0400 /etc/doas.d/brygadzista.conf
+	'
 }
 
 # ---------------------------------------------------------------- aktualizacja
@@ -158,13 +176,26 @@ if ! pveam list "$TPL_STORE" | awk '{print $1}' | grep -q "/$TPL\$"; then
 	pveam download "$TPL_STORE" "$TPL"
 fi
 
+if [ -z "$ROOT_PASS" ]; then
+	ROOT_PASS=$({ head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16; } || true)
+fi
+[ "${#ROOT_PASS}" -ge 8 ] || die "hasło roota musi mieć co najmniej 8 znaków"
+# Notes kontenera w Proxmoxie (Markdown): adresy i dane logowania do konsoli
+make_notes() { # $1 = adres panelu (może być pusty)
+	printf '**Brygadzista** — bot Telegrama do rozliczania dniówek\n\n'
+	[ -z "$1" ] || printf -- '- Panel WWW: %s\n' "$1"
+	printf -- '- Konsola kontenera (Proxmox → Konsola): użytkownik `root`, hasło `%s`\n' "$ROOT_PASS"
+	printf -- '- Usługa działa jako użytkownik `brygadzista` (bez logowania), log: `/var/log/brygadzista.log`\n'
+	printf -- '- Aktualizacje: panel WWW → System → Aktualizacje\n'
+}
+
 say "Tworzę kontener $CTID"
 NET="name=eth0,bridge=$BRIDGE,ip=$IPCFG"
 [ -n "$GW" ] && NET="$NET,gw=$GW"
 pct create "$CTID" "$TPL_STORE:vztmpl/$TPL" \
 	--hostname "$HOSTNAME_CT" --ostype alpine --unprivileged 1 \
 	--cores 1 --memory "$MEM" --swap 0 --rootfs "$ROOT_STORE:$DISK" \
-	--net0 "$NET" --onboot 1 --description "Brygadzista — bot Telegrama do rozliczania dniówek"
+	--net0 "$NET" --onboot 1 --password "$ROOT_PASS" --description "$(make_notes "")"
 pct start "$CTID"
 
 say "Czekam na sieć w kontenerze"
@@ -190,12 +221,13 @@ say "Instaluję program i panel WWW"
 push_app "$CTID"
 pct push "$CTID" "$DIR/brygadzista.initd" /etc/init.d/brygadzista --perms 0755
 
-say "Reguła doas: tylko 'apk update' i 'apk upgrade --no-progress'"
+say "Reguła doas: tylko 'apk update', 'apk upgrade --no-progress' i pomocnik aktualizacji programu"
 RULES="$WORK/rules"
 CONF="$WORK/conf"
 cat > "$RULES" <<'DOAS'
 permit nopass brygadzista as root cmd apk args update
 permit nopass brygadzista as root cmd apk args upgrade --no-progress
+permit nopass brygadzista as root cmd /usr/local/sbin/brygadzista-update
 DOAS
 pct exec "$CTID" -- mkdir -p /etc/doas.d
 pct push "$CTID" "$RULES" /etc/doas.d/brygadzista.conf --perms 0400
@@ -273,11 +305,13 @@ if [ "$up" -ne 1 ]; then
 fi
 
 PAIR=$(pct exec "$CTID" -- sh -c "grep -o '/start [0-9]\{6\}' /var/log/brygadzista.log | tail -1" 2>/dev/null | tr -d '\r' || true)
+pct set "$CTID" --description "$(make_notes "$PANEL_URL (lub http://$IP$([ "$PORT" = 80 ] || echo ":$PORT"))")" || warn "nie udało się zapisać Notes kontenera"
 cat <<DONE
 
 $(printf '\033[1;32m')Gotowe.$(printf '\033[0m')
   Panel WWW:   $PANEL_URL  lub  http://$IP$([ "$PORT" = 80 ] || echo ":$PORT")   (tylko sieć lokalna, bez hasła)
   Kontener:    pct enter $CTID     log: /var/log/brygadzista.log
+  Hasło roota: $ROOT_PASS   (zapisane też w Notes kontenera w Proxmoxie; służy do logowania w konsoli)
   Parowanie:   napisz do bota PRYWATNIE: ${PAIR:-/start KOD   (kod widać w panelu, zakładka System, i w logu)}
   Dalej:       dodaj bota do grupy i napisz tam /start
   Aktualizacja programu: bash install.sh --update $CTID   |   Alpine: komenda /aktualizuj w bocie

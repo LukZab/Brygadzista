@@ -456,6 +456,28 @@
         </div>
       </div>
 
+      <div class="card srv-only" id="updCard">
+        <h2>Aktualizacje</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Program (bot + panel) pobiera nowe wydania z GitHuba. System Alpine aktualizuje się pakietami <b>apk</b>. Nic nie jest instalowane bez Twojego kliknięcia. Przed większą zmianą zrób backup (ZIP poniżej) lub snapshot kontenera w Proxmoxie.</div>
+        <div style="display:grid;gap:12px;font-size:0.88rem;">
+          <div>
+            <div><strong>Brygadzista:</strong> <span id="updAppText">-</span></div>
+            <div id="updNotes" class="hint" style="white-space:pre-wrap;margin:6px 0;"></div>
+            <button type="button" class="primary" id="updAppBtn" style="display:none;" onclick="applyUpdate('app')">Zainstaluj nową wersję</button>
+          </div>
+          <div>
+            <div><strong>System (Alpine):</strong> <span id="updApkText">-</span></div>
+            <pre id="updApkList" class="hint" style="white-space:pre-wrap;margin:6px 0;display:none;max-height:180px;overflow:auto;"></pre>
+            <button type="button" class="primary" id="updApkBtn" style="display:none;" onclick="applyUpdate('alpine')">Zainstaluj aktualizacje systemu</button>
+          </div>
+          <pre id="updLog" class="hint" style="white-space:pre-wrap;margin:0;display:none;max-height:220px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;"></pre>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+          <button type="button" id="updCheckBtn" onclick="checkUpdates()">Sprawdź aktualizacje</button>
+          <button type="button" onclick="restartService()">Zrestartuj usługę</button>
+        </div>
+      </div>
+
       <div class="card">
         <h2>Kopie zapasowe (ZIP)</h2>
         <div class="hint" style="margin:0 0 10px;">Kopia zapasowa to jedno archiwum ZIP z konfiguracją urządzenia i wszystkimi instancjami. Nazwa pliku zawiera bieżącą datę.</div>
@@ -1446,6 +1468,106 @@
       return srv ? " dla " : " na rzecz: ";
     }
 
+    // ---- aktualizacje (tryb serwerowy) ----
+    let updTimer = null;
+    let updLoaded = false;
+
+    async function loadUpdateState() {
+      try {
+        const res = await fetch("/api/system/update");
+        if (!res.ok) return null;
+        const d = await res.json();
+        renderUpdate(d);
+        return d;
+      } catch { return null; }
+    }
+
+    function renderUpdate(d) {
+      const app = d.app || {}, apk = d.alpine || {}, job = d.job || {};
+      const $ = (id) => document.getElementById(id);
+      let t = `zainstalowana ${d.version || "?"}`;
+      if (app.error) t += ` — nie udało się sprawdzić wydań (${app.error})`;
+      else if (app.latest) t += app.available ? ` — dostępna nowsza: ${app.latest.tag}` : ` — to najnowsza wersja (${app.latest.tag})`;
+      else t += " — kliknij „Sprawdź aktualizacje”";
+      if (app.checked_at) t += ` (sprawdzono ${app.checked_at})`;
+      if (!app.supported) t = `zainstalowana ${d.version || "?"} — aktualizacja programu niedostępna w tej instalacji`;
+      $("updAppText").textContent = t;
+      $("updNotes").textContent = app.available && app.latest && app.latest.notes ? app.latest.notes : "";
+      $("updAppBtn").style.display = app.available && !job.running ? "" : "none";
+      const n = (apk.packages || []).length;
+      let a = "-";
+      if (!apk.supported) a = "aktualizacja systemu niedostępna w tej instalacji";
+      else if (apk.error) a = `błąd sprawdzania (${apk.error})`;
+      else if (apk.checked_at) a = n ? `${n} pakiet(ów) do aktualizacji` : "system aktualny";
+      else a = "kliknij „Sprawdź aktualizacje”";
+      if (apk.checked_at && !apk.error) a += ` (sprawdzono ${apk.checked_at})`;
+      $("updApkText").textContent = a;
+      const lst = $("updApkList");
+      lst.style.display = n ? "" : "none";
+      lst.textContent = (apk.packages || []).join("\n");
+      $("updApkBtn").style.display = n && !job.running ? "" : "none";
+      const log = $("updLog");
+      log.style.display = job.log ? "" : "none";
+      log.textContent = job.log || "";
+      log.scrollTop = log.scrollHeight;
+      $("updCheckBtn").disabled = !!job.running;
+    }
+
+    function pollUpdate() {
+      if (updTimer) clearInterval(updTimer);
+      updTimer = setInterval(async () => {
+        const d = await loadUpdateState();
+        if (!d) return; // usługa mogła się właśnie restartować
+        if (!d.job.running) {
+          clearInterval(updTimer); updTimer = null;
+          if (d.job.kind === "app" && d.job.ok === true && /uruchamia się ponownie/.test(d.job.log || "")) waitForRestart();
+        }
+      }, 1500);
+    }
+
+    async function waitForRestart() {
+      showToast("Usługa uruchamia się ponownie…");
+      await new Promise((r) => setTimeout(r, 3500));
+      for (let i = 0; i < 60; i++) {
+        try {
+          const res = await fetch("/api/state", { cache: "no-store" });
+          if (res.ok) { location.reload(); return; }
+        } catch {}
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+      showToast("Usługa nie odpowiada — sprawdź kontener w Proxmoxie");
+    }
+
+    async function postJson(url, body) {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+      let data = {};
+      try { data = await res.json(); } catch {}
+      return { res, data };
+    }
+
+    async function checkUpdates() {
+      const { res, data } = await postJson("/api/system/update/check");
+      if (!res.ok) { showToast(data.err || "Nie udało się uruchomić sprawdzania"); return; }
+      await loadUpdateState();
+      pollUpdate();
+    }
+
+    async function applyUpdate(target) {
+      const what = target === "app" ? "nową wersję Brygadzisty (usługa uruchomi się ponownie, przerwa kilka sekund)" : "aktualizacje systemu Alpine";
+      if (!confirm(`Zainstalować ${what}?`)) return;
+      const { res, data } = await postJson("/api/system/update/apply", { target });
+      if (!res.ok) { showToast(data.err || "Nie udało się rozpocząć aktualizacji"); return; }
+      await loadUpdateState();
+      pollUpdate();
+    }
+
+    async function restartService() {
+      if (!confirm("Zrestartować usługę Brygadzista? Przerwa potrwa kilka sekund.")) return;
+      const { res, data } = await postJson("/api/system/restart");
+      if (!res.ok) { showToast(data.err || "Restart niedostępny"); return; }
+      waitForRestart();
+    }
+
     function instSlots() {
       if (!document.body.classList.contains("server")) return 3;
       const used = new Set((appState.instances || []).filter((i) => i.group_id).map((i) => Number(i.group_id)));
@@ -1456,6 +1578,7 @@
     function renderDiagnostics() {
       const d = appState.diag || {};
       document.body.classList.toggle("server", d.platform === "server");
+      if (d.platform === "server" && !updLoaded) { updLoaded = true; loadUpdateState(); }
       document.getElementById("diagIp").textContent = d.ip || "-";
       document.getElementById("diagFw").textContent = d.fw || "-";
       document.getElementById("diagMode").textContent = d.mode || "-";

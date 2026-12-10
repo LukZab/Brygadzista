@@ -43,8 +43,9 @@ Skrypt:
 - tworzy **nieuprzywilejowany** kontener LXC z Alpine (najnowszy szablon z `pveam`; domyślnie 128 MB RAM, 2 GB dysku, autostart),
 - instaluje pakiety `doas`, `tzdata`, `ca-certificates`, `libcap-utils`, `avahi`, `dbus`,
 - zakłada użytkownika `brygadzista` (bez powłoki) i usługę **OpenRC** (`supervise-daemon` — proces podnosi się sam po zakończeniu),
-- ustawia wąską regułę `doas`: użytkownik może wykonać wyłącznie `apk update` i `apk upgrade --no-progress` (skrypt sprawdza to testem),
+- ustawia wąską regułę `doas`: użytkownik może wykonać wyłącznie `apk update`, `apk upgrade --no-progress` i pomocnika aktualizacji programu (skrypt sprawdza to testem),
 - włącza **mDNS** (`avahi`), więc panel jest pod **`http://brygadzista.local`** (nazwa = `--hostname`) oraz pod adresem IP,
+- ustawia **losowe hasło roota** w kontenerze (do konsoli Proxmoxa) i zapisuje je w **Notes** kontenera razem z adresem panelu (hasło wypisuje też na końcu; własne: `--password`). Alpine z szablonu Proxmoxa nie ma domyślnego hasła roota; bez niego wejdziesz tylko przez `pct enter <CTID>`; ssh w kontenerze nie jest instalowany,
 - uruchamia usługę i wypisuje adres panelu oraz polecenie parowania `/start KOD`.
 
 Panel działa na porcie **80** (zwykły użytkownik dostaje to prawo przez `setcap`). Jeśli kontener na to nie pozwoli, instalator sam przełącza na **8080** i podaje właściwy adres.
@@ -57,30 +58,31 @@ Aktualizacja: patrz [niżej](#aktualizacja-brygadzisty).
 
 ### Aktualizacja Brygadzisty
 
-Są dwie niezależne aktualizacje: **programu** (bot + panel WWW, z wydań GitHuba) i **systemu Alpine** (pakiety, komendą `/aktualizuj`).
+Są dwie niezależne aktualizacje: **programu** (bot + panel WWW, z wydań GitHuba) i **systemu Alpine** (pakiety `apk`). Obie można wykonać **z panelu WWW**: *System → Aktualizacje*.
 
-**1. Aktualizacja programu** — w konsoli hosta Proxmox:
+**Z panelu WWW (zalecane):**
 
-1. Sprawdź numer kontenera: `pct list` (kolumna `VMID`, nazwa `brygadzista`) oraz aktualną wersję w panelu (*System → Wersja firmware*).
-2. **Zabezpiecz dane** (zalecane, szczególnie przy zmianie wersji głównej): snapshot kontenera (`pct snapshot <CTID> przed-aktualizacja`) albo backup ZIP z panelu (*System → Pobierz backup*).
-3. Uruchom instalator w trybie aktualizacji (nowe wydanie pobierze sam z GitHuba):
+1. Zrób backup (*System → Pobierz backup (ZIP)*) lub snapshot kontenera w Proxmoxie (`pct snapshot <CTID> przed-aktualizacja`).
+2. *System → Aktualizacje → Sprawdź aktualizacje*. Panel pokazuje zainstalowaną wersję, najnowsze wydanie na GitHubie (z opisem zmian) i listę pakietów Alpine do aktualizacji.
+3. **Zainstaluj nową wersję** — usługa pobiera paczkę z wydania (weryfikuje sumę SHA-256), instaluje ją i sama się restartuje; panel czeka na powrót usługi (kilka sekund) i odświeża stronę. **Zainstaluj aktualizacje systemu** uruchamia `apk upgrade`; postęp widać w oknie logu. Nic nie jest instalowane bez kliknięcia i potwierdzenia, a naraz działa tylko jedno zadanie.
+4. *Zrestartuj usługę* — ręczny restart, gdyby był potrzebny.
 
-   ```
-   bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/server/deploy/install.sh)" _ --update <CTID>
-   ```
+Aktualizacja programu nie rusza bazy (`/var/lib/brygadzista`), awatarów, tokena ani `/etc/conf.d/brygadzista`. Alpine można też aktualizować komendą `/aktualizuj` w bocie (tylko admin, czat prywatny, z przyciskiem zgody).
 
-   Skrypt zatrzymuje usługę, podmienia program (`/usr/local/bin/brygadzista`), panel WWW (`/usr/share/brygadzista/index.html`) i plik usługi OpenRC, ponownie nadaje programowi prawo do portu 80 (`setcap`) i uruchamia usługę. **Nie rusza** bazy (`/var/lib/brygadzista`), awatarów, tokena ani `/etc/conf.d/brygadzista`. Przerwa w działaniu bota trwa kilka sekund; zaległe wiadomości Telegram dostarczy po starcie.
-4. Sprawdź: w panelu (odśwież stronę klawiszem F5 lub Ctrl+F5) *System → Wersja firmware* pokazuje nową wersję, a bot odpowiada na `/status`. Log: `pct exec <CTID> -- tail -n 30 /var/log/brygadzista.log`.
+**Jak to działa (bezpieczeństwo):** usługa działa jako zwykły użytkownik, więc sama nie może podmienić programu w `/usr/local/bin`. Paczkę zapisuje w `/var/lib/brygadzista/update/`, a instalację wykonuje pomocniczy skrypt roota `/usr/local/sbin/brygadzista-update`, wywoływany przez `doas` (osobna reguła tylko dla tego skryptu, obok `apk update` i `apk upgrade --no-progress`). Skrypt czyta wyłącznie `bundle.tar.gz` z tego katalogu, wypakowuje z niego cztery znane pliki, odrzuca dowiązania symboliczne i pliki inne niż ELF/zwykłe, po czym podmienia program, panel i plik usługi oraz nadaje programowi prawo do portu 80. Restart robi usługa (kończy proces, `supervise-daemon` uruchamia nową wersję).
 
-Konkretna wersja (np. powrót do poprzedniej): dodaj przed `bash` zmienną `BRYGADZISTA_VERSION=v2.0.0`, np. `BRYGADZISTA_VERSION=v2.0.0 bash -c "$(curl …)" _ --update <CTID>`. Powrót do starszej wersji jest bezpieczny tylko, gdy nie zmienił się format danych (patrz historia wersji, rozdz. 13); w razie wątpliwości przywróć snapshot: `pct rollback <CTID> przed-aktualizacja`.
+**Pierwszy raz na kontenerze zainstalowanym wersją 2.0.0/2.0.1** (bez pomocnika) trzeba wykonać aktualizację z konsoli Proxmoxa — instalator doinstaluje pomocnika i regułę `doas`; kolejne aktualizacje robisz już z panelu:
 
-Dane z nowszych wersji wczytują się automatycznie — format jest wstecznie zgodny (nowe pola mają wartości domyślne, a w razie potrzeby migracja odbywa się przy wczytaniu).
+```
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/server/deploy/install.sh)" _ --update <CTID>
+```
 
-**2. Aktualizacja Alpine** — napisz do bota **prywatnie** (jako admin) `/aktualizuj`: bot sprawdzi dostępne pakiety, pokaże listę i zapyta o zgodę (przycisk „Zainstaluj”); po instalacji zaproponuje restart usługi. Nic nie jest instalowane bez Twojej zgody.
+(`<CTID>` — numer kontenera z `pct list`.) Ta sama komenda działa zawsze, gdy panel jest niedostępny. Konkretna wersja (np. powrót do poprzedniej): `BRYGADZISTA_VERSION=v2.0.0 bash -c "$(curl …)" _ --update <CTID>`; powrót do starszej wersji jest bezpieczny tylko, gdy nie zmienił się format danych — w razie wątpliwości `pct rollback <CTID> przed-aktualizacja`. Dane z nowszych wersji wczytują się automatycznie (format jest wstecznie zgodny, w razie potrzeby migracja odbywa się przy wczytaniu).
 
-**3. Aktualizacja ręczna w kontenerze** (gdy bot jest niedostępny): `pct exec <CTID> -- sh -c 'apk update && apk upgrade'`. Restart usługi: `pct exec <CTID> -- rc-service brygadzista restart`.
+**Ręcznie w kontenerze** (gdy nic innego nie działa): `pct exec <CTID> -- sh -c 'apk update && apk upgrade'`, restart usługi: `pct exec <CTID> -- rc-service brygadzista restart`. Log: `pct exec <CTID> -- tail -n 30 /var/log/brygadzista.log`.
 
-**Kto publikuje wydania:** po wypchnięciu tagu `vX.Y.Z` GitHub Actions buduje paczkę i tworzy wydanie (rozdz. 11). Zwykłe `git push` bez tagu nie zmienia tego, co instaluje i aktualizuje skrypt.
+**Kto publikuje wydania:** po wypchnięciu tagu `vX.Y.Z` GitHub Actions buduje paczkę (z plikiem sum `.sha256`) i tworzy wydanie (rozdz. 11). Zwykłe `git push` bez tagu nie zmienia tego, co instaluje i aktualizuje panel.
+
 
 ---
 
@@ -187,11 +189,11 @@ Wpis wspólny pokrywa obie osoby. Po restarcie usługi bot nadrabia zaległe eta
 
 - **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i roboczodni” ze statystykami.
 - **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, dwie osoby, bilans początkowy, godzina pytania, dni tygodnia, pracownicy: `crew_on` i domyślne ekipy), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
-- **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, backup ZIP (pobranie i przywracanie), eksport CSV.
+- **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, **aktualizacje programu i Alpine**, backup ZIP (pobranie i przywracanie), eksport CSV.
 
 Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund przerwy).
 
-**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409. Nazwy pól są takie same jak w wersji ESP32 (README-ESP32, rozdz. 13).
+**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409. Nazwy pól są takie same jak w wersji ESP32 (README-ESP32, rozdz. 13).
 
 ---
 
@@ -217,6 +219,9 @@ Plik `/etc/conf.d/brygadzista` w kontenerze (po zmianie: `rc-service brygadzista
 | `BRYGADZISTA_ADDR` | `:8080` (instalator ustawia `:80`) | adres nasłuchu panelu |
 | `BRYGADZISTA_WEB` | `/usr/share/brygadzista/index.html` | plik panelu |
 | `BRYGADZISTA_AVATARS` | `avatars/` obok bazy | katalog awatarów |
+| `BRYGADZISTA_REPO` | `LukZab/Brygadzista` | repozytorium GitHub, z którego panel pobiera wydania |
+| `BRYGADZISTA_UPDATE_DIR` | `update/` obok bazy | katalog na pobraną paczkę aktualizacji |
+| `BRYGADZISTA_UPDATE_HELPER` | `/usr/local/sbin/brygadzista-update` | skrypt roota instalujący paczkę (przez `doas`) |
 | `BRYGADZISTA_PANEL_URL` | `http://brygadzista.local` | adres panelu podawany w tekstach bota |
 
 Log: `/var/log/brygadzista.log` (zerowany przy starcie, gdy przekroczy 5 MB). Wersja programu widoczna w panelu (*System*).

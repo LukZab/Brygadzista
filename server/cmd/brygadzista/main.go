@@ -17,6 +17,7 @@ import (
 	"brygadzista/internal/avatars"
 	"brygadzista/internal/bot"
 	"brygadzista/internal/core"
+	"brygadzista/internal/selfupdate"
 	"brygadzista/internal/store"
 	"brygadzista/internal/sysupdate"
 	"brygadzista/internal/tg"
@@ -70,6 +71,11 @@ func main() {
 	b.Now = func() time.Time { return time.Now().In(loc) }
 	b.PanelURL = env("BRYGADZISTA_PANEL_URL", "http://brygadzista.local")
 	b.Updater = sysupdate.Apk{}
+	b.AppUpdater = &selfupdate.Client{
+		Repo:   env("BRYGADZISTA_REPO", "LukZab/Brygadzista"),
+		Dir:    env("BRYGADZISTA_UPDATE_DIR", filepath.Join(filepath.Dir(dbPath), "update")),
+		Helper: env("BRYGADZISTA_UPDATE_HELPER", "/usr/local/sbin/brygadzista-update"),
+	}
 	b.Photos = client
 	b.Avatars = &avatars.Store{Dir: env("BRYGADZISTA_AVATARS", filepath.Join(filepath.Dir(dbPath), "avatars"))}
 	b.WebIndex = env("BRYGADZISTA_WEB", "/usr/share/brygadzista/index.html")

@@ -51,6 +51,10 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("GET /api/backup.zip", b.apiBackupZip)
 	mux.HandleFunc("POST /api/config/restore", b.apiRestoreConfig)
 	mux.HandleFunc("POST /api/restore", b.apiRestoreInstance)
+	mux.HandleFunc("GET /api/system/update", b.apiUpdateState)
+	mux.HandleFunc("POST /api/system/update/check", b.apiUpdateCheck)
+	mux.HandleFunc("POST /api/system/update/apply", b.apiUpdateApply)
+	mux.HandleFunc("POST /api/system/restart", b.apiRestart)
 	return mux
 }
 

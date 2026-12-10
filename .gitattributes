@@ -1,2 +1,3 @@
 server/deploy/*.sh text eol=lf
 server/deploy/*.initd text eol=lf
+server/deploy/brygadzista-update text eol=lf

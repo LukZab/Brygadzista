@@ -1,0 +1,31 @@
+#!/bin/sh
+# Pomocnik aktualizacji programu — uruchamiany przez doas (jako root) przez usługę Brygadzista.
+# Bierze WYŁĄCZNIE paczkę /var/lib/brygadzista/update/bundle.tar.gz (pobraną przez usługę z wydania na GitHubie),
+# wypakowuje z niej cztery znane pliki i instaluje je. Restart wykonuje wywołujący (usługa kończy proces,
+# a supervise-daemon uruchamia nową wersję).
+set -eu
+
+SRC=/var/lib/brygadzista/update/bundle.tar.gz
+[ -f "$SRC" ] && [ ! -L "$SRC" ] || { echo "brak paczki $SRC" >&2; exit 2; }
+
+W=$(mktemp -d)
+trap 'rm -rf "$W"' EXIT
+P=brygadzista-bundle
+tar -xzf "$SRC" -C "$W" $P/brygadzista $P/index.html $P/brygadzista.initd $P/brygadzista-update
+B="$W/$P"
+for f in brygadzista index.html brygadzista.initd brygadzista-update; do
+	# zwykłe, niepuste pliki (żadnych dowiązań symbolicznych)
+	[ -f "$B/$f" ] && [ ! -L "$B/$f" ] && [ -s "$B/$f" ] || { echo "nieprawidłowa paczka: $f" >&2; exit 3; }
+done
+# binarka musi być plikiem ELF
+[ "$(head -c 4 "$B/brygadzista" | od -An -c | tr -d ' ')" = '177ELF' ] || { echo "brygadzista nie jest plikiem ELF" >&2; exit 3; }
+
+install -m 0755 "$B/brygadzista" /usr/local/bin/brygadzista.new
+setcap cap_net_bind_service=+ep /usr/local/bin/brygadzista.new 2>/dev/null || echo "uwaga: setcap nie powiódł się" >&2
+mv /usr/local/bin/brygadzista.new /usr/local/bin/brygadzista
+install -m 0644 "$B/index.html" /usr/share/brygadzista/index.html
+install -m 0755 "$B/brygadzista.initd" /etc/init.d/brygadzista
+install -m 0755 "$B/brygadzista-update" /usr/local/sbin/brygadzista-update.new
+mv /usr/local/sbin/brygadzista-update.new /usr/local/sbin/brygadzista-update
+rm -f "$SRC"
+echo "zainstalowano nową wersję programu i panelu"

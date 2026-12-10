@@ -26,4 +26,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" brygadzista-bundle.tar.gz --title "Brygadzista $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" brygadzista-bundle.tar.gz brygadzista-bundle.tar.gz.sha256 --title "Brygadzista $GITHUB_REF_NAME" --generate-notes
