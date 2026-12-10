@@ -246,7 +246,13 @@
       background: var(--card-2); border: 1px solid var(--border);
       padding: 5px 10px; border-radius: 999px; cursor: pointer;
     }
-    .day-toggle input { width: auto; margin: 0; accent-color: var(--accent); }
+    .day-toggle input { margin: 0; }
+    .pair-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .person-col { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .person-col h4 { margin: 0; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2); }
+    .common-box { border-top: 1px dashed var(--border); padding-top: 12px; margin-top: 4px; }
+    .common-box h4 { margin: 0 0 8px; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    #instancesEditor { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 18px; }
 
     .person {
       display: grid; grid-template-columns: 1fr; gap: 10px;
@@ -283,6 +289,7 @@
       main { padding: 14px 10px 40px; }
       .card { padding: 14px 12px; }
       .grid-2 { grid-template-columns: 1fr; gap: 12px; }
+      .pair-cols { grid-template-columns: 1fr; }
       .toolbar, .toolbar-group { width: 100%; }
       .toolbar-group > select, .toolbar-group > button { flex: 1 1 auto; }
       .toolbar-group > select { min-width: 0 !important; width: 100% !important; }
@@ -405,7 +412,7 @@
           <button type="button" onclick="refreshFromTelegram()">🔄 Odśwież z Telegramu</button>
         </div>
         <div class="hint" style="margin:-4px 0 12px;">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
-        <div id="instancesEditor" class="grid-3"></div>
+        <div id="instancesEditor"></div>
         <div id="instancesHint" class="hint" style="margin:12px 0 0;"></div>
       </div>
 
@@ -1338,30 +1345,25 @@
               <label for="inst_${idx}_gsel">Grupa Telegram</label>
               <select id="inst_${idx}_gsel" onchange="onGroupPicked(${idx})">${buildGroupSelectHtml(idx, inst.group_id)}</select>
             </div>
-            <div class="field">
-              <label for="inst_${idx}_u1">Osoba rozliczana nr 1</label>
-              <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u1_id, 30)}<select id="inst_${idx}_u1" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u1_id, inst.members)}</select></div>
+            <div class="pair-cols">
+              <div class="person-col">
+                <h4>Osoba rozliczana nr 1</h4>
+                <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u1_id, 30)}<select id="inst_${idx}_u1" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u1_id, inst.members)}</select></div>
+                <label class="check"><input type="checkbox" id="inst_${idx}_crewon1" ${inst.crew_on_u1 ? "checked" : ""} ${dis} /> Pytaj o pracowników przy wpisie</label>
+                <div class="field" style="margin:0;"><label for="inst_${idx}_cd1">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} /></div>
+              </div>
+              <div class="person-col">
+                <h4>Osoba rozliczana nr 2</h4>
+                <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u2_id, 30)}<select id="inst_${idx}_u2" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u2_id, inst.members)}</select></div>
+                <label class="check"><input type="checkbox" id="inst_${idx}_crewon2" ${inst.crew_on_u2 ? "checked" : ""} ${dis} /> Pytaj o pracowników przy wpisie</label>
+                <div class="field" style="margin:0;"><label for="inst_${idx}_cd2">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} /></div>
+              </div>
             </div>
-            <div class="field">
-              <label for="inst_${idx}_u2">Osoba rozliczana nr 2</label>
-              <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u2_id, 30)}<select id="inst_${idx}_u2" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u2_id, inst.members)}</select></div>
-            </div>
+            <div class="common-box">
+            <h4>Ustawienia wspólne</h4>
             <div class="field">
               <label for="inst_${idx}_init">Bilans początkowy (dni; dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje${forW("o")}${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")})</label>
               <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
-            </div>
-            <div class="field">
-              <label>Pytaj o pracowników przy wpisie w Telegramie</label>
-              <div class="grid-2" style="margin-top:6px;">
-                <div>
-                  <label class="check"><input type="checkbox" id="inst_${idx}_crewon1" ${inst.crew_on_u1 ? "checked" : ""} ${dis} /> ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")}</label>
-                  <label for="inst_${idx}_cd1" style="margin-top:6px;">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} />
-                </div>
-                <div>
-                  <label class="check"><input type="checkbox" id="inst_${idx}_crewon2" ${inst.crew_on_u2 ? "checked" : ""} ${dis} /> ${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}</label>
-                  <label for="inst_${idx}_cd2" style="margin-top:6px;">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} />
-                </div>
-              </div>
             </div>
             <div class="field">
               <label for="inst_${idx}_time">Pytam o wpis o godzinie</label>
@@ -1384,6 +1386,7 @@
             <div class="field" style="margin:0;">
               <label for="inst_${idx}_ba">Powiadom grupę, gdy bilans osiągnie (dni; 0 = nie powiadamiaj)</label>
               <input type="number" min="0" max="999" step="1" id="inst_${idx}_ba" value="${Number(inst.balance_alert || 0)}" ${dis} />
+            </div>
             </div>
           </div>
         `;
