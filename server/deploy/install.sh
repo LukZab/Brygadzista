@@ -3,7 +3,7 @@
 #
 #   Prosto z GitHuba (konsola hosta Proxmox):
 #     bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/server/deploy/install.sh)"
-#   (repozytorium prywatne: dodaj GITHUB_TOKEN=<token z prawem odczytu> przed `bash`, patrz README rozdz. 23)
+#   (repozytorium prywatne lub limit API: ustaw GITHUB_TOKEN=<token z prawem odczytu>)
 #   Z rozpakowanej paczki:   bash install.sh
 #   Aktualizacja programu:   bash install.sh --update <CTID>
 #
@@ -78,7 +78,7 @@ fetch_bundle() {
 	say "Pobieram paczkę z GitHuba ($REPO, wersja: $VERSION)"
 	url=$(curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" "$api" \
 		| perl -MJSON::PP -e 'local $/; my $j = decode_json(<STDIN>); for (@{$j->{assets}}) { if ($_->{name} eq "brygadzista-bundle.tar.gz") { print $_->{url}; exit } }') \
-		|| die "nie udało się pobrać informacji o wydaniu (repozytorium prywatne? ustaw GITHUB_TOKEN; brak wydania? patrz README)"
+		|| die "nie udało się pobrać informacji o wydaniu (brak wydania lub limit API GitHuba? patrz README)"
 	[ -n "$url" ] || die "wydanie nie zawiera pliku brygadzista-bundle.tar.gz"
 	curl -fsSL "${auth[@]}" -H "Accept: application/octet-stream" -o "$WORK/bundle.tar.gz" "$url" || die "pobieranie paczki nie powiodło się"
 	tar -xzf "$WORK/bundle.tar.gz" -C "$WORK"
