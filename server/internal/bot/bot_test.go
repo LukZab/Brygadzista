@@ -419,3 +419,34 @@ func (f *fakeAPI) GetChat(c int64) (tg.Chat, error) {
 func (f *fakeAPI) GetChatMember(c, u int64) (tg.User, error) {
 	return tg.User{ID: u, FirstName: "Imię", LastName: fmt.Sprint(u)}, nil
 }
+
+func TestScheduleSkipsHolidaysAndDaysOff(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	// 2026-12-25 (piątek, Boże Narodzenie): cisza
+	e.now = time.Date(2026, 12, 25, 20, 0, 0, 0, time.UTC)
+	n := len(e.api.log)
+	e.b.CheckSchedule()
+	e.now = e.now.Add(3 * time.Hour)
+	e.b.CheckSchedule()
+	if len(e.api.log) != n || len(st.Entries) != 0 {
+		t.Fatalf("w święto bot nie pyta i nie dopisuje: %q", e.api.lastText())
+	}
+	// z włączonym pytaniem w święta — pyta
+	st.AskOnHolidays = true
+	st.LastSchedDate = ""
+	e.now = time.Date(2026, 12, 25, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if len(e.api.log) != n+1 {
+		t.Fatal("AskOnHolidays powinno przywrócić pytanie")
+	}
+	// ręczny dzień wolny
+	st.AskOnHolidays = false
+	st.DaysOff = []string{"2026-12-28"}
+	n = len(e.api.log)
+	e.now = time.Date(2026, 12, 28, 20, 0, 0, 0, time.UTC) // poniedziałek
+	e.b.CheckSchedule()
+	if len(e.api.log) != n {
+		t.Fatal("dzień wolny instancji: bez pytania")
+	}
+}

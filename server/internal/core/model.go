@@ -54,6 +54,12 @@ type Instance struct {
 	U2ID           int64   `json:"u2_id"`
 	ActiveDaysMask uint8   `json:"active_days_mask"` // bit d = dzień tygodnia d (1=pn … 7=nd)
 	PromptTime     string  `json:"prompt_time"`
+	// Święta i dni wolne: domyślnie (false / puste) bot NIE pyta w polskie święta ustawowe ani w dni z listy.
+	AskOnHolidays bool     `json:"ask_on_holidays"`
+	DaysOff       []string `json:"days_off"`
+	// Próg bilansu: 0 = wyłączone; powiadomienie, gdy |bilans| osiągnie próg (AlertSent blokuje powtórki do spadku poniżej progu).
+	BalanceAlert int  `json:"balance_alert"`
+	AlertSent    bool `json:"alert_sent"`
 
 	Balance        int    `json:"balance"`
 	InitialBalance int    `json:"initial_balance"`

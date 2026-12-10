@@ -158,7 +158,30 @@ func (b *Bot) saveCfg() {
 	}
 }
 
-func (b *Bot) recalc(st *core.Instance) { core.Recalculate(st, b.Now()) }
+func (b *Bot) recalc(st *core.Instance) {
+	core.Recalculate(st, b.Now())
+	b.checkBalanceAlert(st)
+}
+
+// checkBalanceAlert powiadamia grupę, gdy |bilans| osiągnie ustawiony próg (raz; ponownie dopiero po spadku poniżej progu).
+// Wywoływać z zablokowanym b.mu.
+func (b *Bot) checkBalanceAlert(st *core.Instance) {
+	if st.BalanceAlert <= 0 {
+		st.AlertSent = false
+		return
+	}
+	abs := st.Balance
+	if abs < 0 {
+		abs = -abs
+	}
+	switch {
+	case abs < st.BalanceAlert:
+		st.AlertSent = false
+	case !st.AlertSent:
+		st.AlertSent = true
+		b.send(st.GroupID, fmt.Sprintf("⚖️ Bilans osiągnął próg %s: %s.\nMoże czas się rozliczyć? (/zeruj — za zgodą obu osób)", core.PlDays(st.BalanceAlert), b.balanceText(st)), nil)
+	}
+}
 
 func (b *Bot) send(chat int64, text string, markup any) int64 {
 	id, err := b.api.Send(chat, text, markup)

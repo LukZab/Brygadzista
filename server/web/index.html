@@ -1250,6 +1250,9 @@
         const co = document.getElementById(`inst_${idx}_crewon`); if (co) inst.crew_on = co.checked;
         const c1 = document.getElementById(`inst_${idx}_cd1`); if (c1) inst.crew_def_u1 = Number(c1.value || 0);
         const c2 = document.getElementById(`inst_${idx}_cd2`); if (c2) inst.crew_def_u2 = Number(c2.value || 0);
+        const ah = document.getElementById(`inst_${idx}_ah`); if (ah) inst.ask_on_holidays = ah.checked;
+        const doff = document.getElementById(`inst_${idx}_doff`); if (doff) inst.days_off = parseDaysOff(doff.value);
+        const ba = document.getElementById(`inst_${idx}_ba`); if (ba) inst.balance_alert = Number(ba.value || 0);
         if (document.getElementById(`inst_${idx}_day_0`)) {
           inst.active_days_mask = DAY_LABELS.reduce((m, dl) => m | (document.getElementById(`inst_${idx}_day_${dl.d}`)?.checked ? (1 << dl.d) : 0), 0);
         }
@@ -1304,13 +1307,28 @@
               <label for="inst_${idx}_time">Pytam o wpis o godzinie</label>
               <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
             </div>
-            <div class="field" style="margin:0;">
+            <div class="field">
               <label>W dni</label>
               <div class="days-row">${daysHtml}</div>
+            </div>
+            <div class="field">
+              <label class="check"><input type="checkbox" id="inst_${idx}_ah" ${inst.ask_on_holidays ? "checked" : ""} ${dis} /> Pytaj także w polskie święta (domyślnie w święta bot nie pyta)</label>
+            </div>
+            <div class="field">
+              <label for="inst_${idx}_doff">Dodatkowe dni wolne (daty RRRR-MM-DD oddzielone przecinkami)</label>
+              <input type="text" id="inst_${idx}_doff" placeholder="np. 2027-07-12, 2027-07-13" value="${escapeHtml((inst.days_off || []).join(", "))}" ${dis} />
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="inst_${idx}_ba">Powiadom grupę, gdy bilans osiągnie (dni; 0 = nie powiadamiaj)</label>
+              <input type="number" min="0" max="999" step="1" id="inst_${idx}_ba" value="${Number(inst.balance_alert || 0)}" ${dis} />
             </div>
           </div>
         `;
       }).join("");
+    }
+
+    function parseDaysOff(text) {
+      return String(text || "").split(/[\s,;]+/).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
     }
 
     async function saveConfig() {
@@ -1332,6 +1350,9 @@
           crew_on: !!document.getElementById(`inst_${idx}_crewon`)?.checked,
           crew_def_u1: Number(document.getElementById(`inst_${idx}_cd1`)?.value || 0),
           crew_def_u2: Number(document.getElementById(`inst_${idx}_cd2`)?.value || 0),
+          ask_on_holidays: !!document.getElementById(`inst_${idx}_ah`)?.checked,
+          days_off: parseDaysOff(document.getElementById(`inst_${idx}_doff`)?.value || ""),
+          balance_alert: Number(document.getElementById(`inst_${idx}_ba`)?.value || 0),
           active_days: activeDays
         };
       });

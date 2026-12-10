@@ -261,3 +261,53 @@ func TestTexts(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestEasterAndHolidays(t *testing.T) {
+	for y, want := range map[int]string{2024: "2024-03-31", 2025: "2025-04-20", 2026: "2026-04-05", 2027: "2027-03-28", 2030: "2030-04-21"} {
+		if got := Easter(y).Format("2006-01-02"); got != want {
+			t.Errorf("Wielkanoc %d: %s, chciano %s", y, got, want)
+		}
+	}
+	h := Holidays(2026)
+	for _, d := range []string{"2026-01-01", "2026-01-06", "2026-04-05", "2026-04-06", "2026-05-01", "2026-05-03", "2026-05-24", "2026-06-04", "2026-08-15", "2026-11-01", "2026-11-11", "2026-12-24", "2026-12-25", "2026-12-26"} {
+		if h[d] == "" {
+			t.Errorf("brak święta %s", d)
+		}
+	}
+	if len(h) != 14 {
+		t.Errorf("liczba świąt 2026: %d", len(h))
+	}
+	if _, ok := Holidays(2024)["2024-12-24"]; ok {
+		t.Error("Wigilia 2024 nie była dniem wolnym")
+	}
+	if HolidayName("2026-06-04") != "Boże Ciało" || HolidayName("2026-06-05") != "" || HolidayName("śmieć") != "" {
+		t.Error("HolidayName")
+	}
+}
+
+func TestIsWorkday(t *testing.T) {
+	st := NewInstance(1) // pn–pt
+	cases := []struct {
+		date string
+		want bool
+	}{
+		{"2026-12-10", true},  // czwartek
+		{"2026-12-12", false}, // sobota
+		{"2026-12-25", false}, // Boże Narodzenie (piątek)
+		{"2026-04-06", false}, // Poniedziałek Wielkanocny
+		{"2026-06-04", false}, // Boże Ciało (czwartek)
+	}
+	for _, c := range cases {
+		if got := IsWorkday(st, c.date); got != c.want {
+			t.Errorf("%s: %v", c.date, got)
+		}
+	}
+	st.AskOnHolidays = true
+	if !IsWorkday(st, "2026-12-25") || IsWorkday(st, "2026-12-26") { // sobota nadal nieaktywna
+		t.Error("AskOnHolidays")
+	}
+	st.DaysOff = NormalizeDaysOff([]string{"2026-12-11", "zle", " 2026-12-11 ", "2026-12-30"})
+	if len(st.DaysOff) != 2 || IsWorkday(st, "2026-12-11") || !IsWorkday(st, "2026-12-14") {
+		t.Errorf("dni wolne: %v", st.DaysOff)
+	}
+}

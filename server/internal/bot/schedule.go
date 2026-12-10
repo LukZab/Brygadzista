@@ -28,7 +28,6 @@ func (b *Bot) CheckSchedule() {
 	now := b.Now()
 	today := b.today()
 	nowMin := nowMinutes(now)
-	dow := dowMon1(now)
 
 	for _, st := range b.inst {
 		if st.U1ID == 0 || st.U2ID == 0 {
@@ -62,7 +61,7 @@ func (b *Bot) CheckSchedule() {
 			b.save(st)
 		}
 
-		if st.ActiveDaysMask&(1<<uint(dow)) == 0 {
+		if !core.IsWorkday(st, today) {
 			continue
 		}
 		tMin := parseHM(st.PromptTime)

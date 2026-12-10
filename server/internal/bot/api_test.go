@@ -218,3 +218,64 @@ func TestBackupDailyAndAPI(t *testing.T) {
 		t.Error("ustawienia kopii nie powinny trafiać do ZIP")
 	}
 }
+
+func TestAPIHolidaysAndBalanceAlert(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	cfg := map[string]any{"instances": []any{map[string]any{
+		"group_id": gid, "u1_id": annaI, "u2_id": bartI, "ask_on_holidays": true,
+		"days_off": []any{"2026-12-30", "bzdura", "2026-12-29"}, "balance_alert": 2,
+	}}}
+	if code, m, _ := e.http("POST", "/api/config", cfg); code != 200 {
+		t.Fatalf("config: %d %v", code, m)
+	}
+	st := e.b.inst[gid]
+	if !st.AskOnHolidays || len(st.DaysOff) != 2 || st.DaysOff[0] != "2026-12-29" || st.BalanceAlert != 2 {
+		t.Fatalf("instancja: %+v", st)
+	}
+	_, m, _ := e.http("GET", "/api/state", nil)
+	var found bool
+	for _, i := range m["instances"].([]any) {
+		in := i.(map[string]any)
+		if in["group_id"].(float64) == float64(gid) && in["ask_on_holidays"] == true && in["balance_alert"].(float64) == 2 && len(in["days_off"].([]any)) == 2 {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("stan nie zawiera nowych pól")
+	}
+
+	count := func() (n int) {
+		for _, l := range e.api.log {
+			if strings.Contains(l.text, "Bilans osiągnął próg") {
+				n++
+			}
+		}
+		return
+	}
+	add := func(date string) {
+		e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": date, "type": "alone", "actor_id": annaI, "target_id": bartI}})
+	}
+	add("2026-12-07") // bilans -1: poniżej progu
+	if count() != 0 {
+		t.Fatal("za wcześnie")
+	}
+	add("2026-12-08") // -2: próg
+	if count() != 1 {
+		t.Fatalf("próg: %d", count())
+	}
+	add("2026-12-09") // -3: bez powtórki
+	if count() != 1 {
+		t.Errorf("powtórka powiadomienia: %d", count())
+	}
+	// spadek poniżej progu i ponowne przekroczenie → znów powiadomienie
+	for _, en := range e.b.inst[gid].Entries {
+		if en.Date != "2026-12-07" {
+			e.http("POST", "/api/entry/delete", map[string]any{"group_id": gid, "id": en.ID})
+		}
+	}
+	add("2026-12-10")
+	if count() != 2 {
+		t.Errorf("ponowne przekroczenie: %d", count())
+	}
+}

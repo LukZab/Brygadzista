@@ -97,6 +97,10 @@ func instanceView(st *core.Instance) map[string]any {
 	if entries == nil {
 		entries = []core.Entry{}
 	}
+	daysOff := st.DaysOff
+	if daysOff == nil {
+		daysOff = []string{}
+	}
 	sites := st.Sites
 	if sites == nil {
 		sites = []core.Site{}
@@ -106,6 +110,7 @@ func instanceView(st *core.Instance) map[string]any {
 		"active_days_mask": st.ActiveDaysMask, "prompt_time": st.PromptTime, "balance": st.Balance,
 		"cycle_start_date": st.CycleStartDate, "initial_balance": st.InitialBalance,
 		"crew_on": st.CrewOn, "crew_def_u1": st.CrewDefU1, "crew_def_u2": st.CrewDefU2,
+		"ask_on_holidays": st.AskOnHolidays, "days_off": daysOff, "balance_alert": st.BalanceAlert,
 		"sites": sites, "entries": entries,
 	}
 }
@@ -184,16 +189,19 @@ func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 type instCfg struct {
-	GroupID        int64  `json:"group_id"`
-	U1ID           int64  `json:"u1_id"`
-	U2ID           int64  `json:"u2_id"`
-	PromptTime     string `json:"prompt_time"`
-	ActiveDays     []int  `json:"active_days"`
-	ActiveDaysMask *int   `json:"active_days_mask"`
-	InitialBalance *int   `json:"initial_balance"`
-	CrewOn         *bool  `json:"crew_on"`
-	CrewDefU1      *int   `json:"crew_def_u1"`
-	CrewDefU2      *int   `json:"crew_def_u2"`
+	GroupID        int64     `json:"group_id"`
+	U1ID           int64     `json:"u1_id"`
+	U2ID           int64     `json:"u2_id"`
+	PromptTime     string    `json:"prompt_time"`
+	ActiveDays     []int     `json:"active_days"`
+	ActiveDaysMask *int      `json:"active_days_mask"`
+	InitialBalance *int      `json:"initial_balance"`
+	CrewOn         *bool     `json:"crew_on"`
+	CrewDefU1      *int      `json:"crew_def_u1"`
+	CrewDefU2      *int      `json:"crew_def_u2"`
+	AskOnHolidays  *bool     `json:"ask_on_holidays"`
+	DaysOff        *[]string `json:"days_off"`
+	BalanceAlert   *int      `json:"balance_alert"`
 }
 
 func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
@@ -256,6 +264,19 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			if ic.CrewDefU2 != nil {
 				st.CrewDefU2 = uint8(max(0, min(core.MaxCrew, *ic.CrewDefU2)))
+			}
+			if ic.AskOnHolidays != nil {
+				st.AskOnHolidays = *ic.AskOnHolidays
+			}
+			if ic.DaysOff != nil {
+				st.DaysOff = core.NormalizeDaysOff(*ic.DaysOff)
+				if len(st.DaysOff) > 400 {
+					st.DaysOff = st.DaysOff[len(st.DaysOff)-400:]
+				}
+			}
+			if ic.BalanceAlert != nil {
+				st.BalanceAlert = max(0, min(999, *ic.BalanceAlert))
+				st.AlertSent = false
 			}
 			b.recalc(st)
 			b.save(st)
