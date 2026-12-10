@@ -1,0 +1,113 @@
+// Package core zawiera logikę domenową Brygadzisty: wpisy, bilans, reguły dnia, budowy i statystyki.
+// Jest niezależny od Telegrama, HTTP i bazy danych (łatwy do testowania).
+package core
+
+// Typy wpisów.
+const (
+	TypeTogether   = "together"   // obie osoby razem u gospodarza TargetID
+	TypeAlone      = "alone"      // ActorID sam na rzecz TargetID
+	TypeSolo       = "solo"       // osobno, bez wpływu na bilans
+	TypeSettlement = "settlement" // rozliczenie: zeruje bilans
+)
+
+// Statusy wpisów.
+const (
+	StatusActive    = "active"
+	StatusAuto      = "auto" // wpis automatyczny (brak zgłoszenia)
+	StatusCancelled = "cancelled"
+)
+
+// Entry — wpis w dzienniku. Nazwy pól JSON są zgodne z formatem firmware ESP32 (WebUI używa tych samych nazw).
+type Entry struct {
+	ID          string `json:"id"`
+	Date        string `json:"date"` // RRRR-MM-DD
+	Time        string `json:"time"` // GG:MM
+	Type        string `json:"type"`
+	ActorID     int64  `json:"actor_id"`
+	TargetID    int64  `json:"target_id"`
+	Note        string `json:"note"` // nazwa budowy (kopia)
+	SiteID      uint16 `json:"site_id"`
+	Status      string `json:"status"`
+	AutoPending bool   `json:"auto_pending"`
+	// Pracownicy: Crew — osoby wykonującej (alone/solo: wykonawca; together: gość), liczy się do bilansu i statystyk.
+	// CrewHost — gospodarza przy together, tylko statystyki.
+	Crew     uint8 `json:"crew"`
+	CrewHost uint8 `json:"crew_host"`
+	Delta    int   `json:"delta"`
+}
+
+// Site — budowa należąca do osoby.
+type Site struct {
+	ID      uint16 `json:"id"`
+	Name    string `json:"name"`
+	Norm    string `json:"norm"`
+	OwnerID int64  `json:"owner"`
+	LastSeq uint32 `json:"seq"` // ostatnie użycie (sortowanie podpowiedzi)
+}
+
+// Instance — jedna grupa Telegrama z parą osób rozliczanych.
+type Instance struct {
+	GroupID        int64   `json:"group_id"`
+	Name           string  `json:"name"`
+	Members        []int64 `json:"members"`
+	U1ID           int64   `json:"u1_id"`
+	U2ID           int64   `json:"u2_id"`
+	ActiveDaysMask uint8   `json:"active_days_mask"` // bit d = dzień tygodnia d (1=pn … 7=nd)
+	PromptTime     string  `json:"prompt_time"`
+
+	Balance        int    `json:"balance"`
+	InitialBalance int    `json:"initial_balance"`
+	CycleStartDate string `json:"cycle_start_date"`
+	SeqCounter     uint32 `json:"seq_counter"`
+	PairA          int64  `json:"pair_a"` // para, do której należy bieżący bilans
+	PairB          int64  `json:"pair_b"`
+
+	CrewOn    bool  `json:"crew_on"` // czy bot pyta o pracowników
+	CrewDefU1 uint8 `json:"crew_def_u1"`
+	CrewDefU2 uint8 `json:"crew_def_u2"`
+
+	Entries    []Entry `json:"entries"`
+	Sites      []Site  `json:"sites"`
+	NextSiteID uint16  `json:"next_site_id"`
+}
+
+// Namer zwraca czytelną nazwę osoby (imię i nazwisko z Telegrama).
+type Namer func(userID int64) string
+
+const (
+	MaxSitesPerInstance = 60
+	MaxCrew             = 9
+	SuggestSitesMax     = 5
+	SearchSitesMax      = 8
+)
+
+// NewInstance tworzy pustą instancję.
+func NewInstance(groupID int64) *Instance {
+	return &Instance{GroupID: groupID, ActiveDaysMask: 0b00111110, PromptTime: "20:00", NextSiteID: 1}
+}
+
+// OtherUser zwraca drugą osobę pary.
+func (st *Instance) OtherUser(uid int64) int64 {
+	if uid == st.U1ID {
+		return st.U2ID
+	}
+	return st.U1ID
+}
+
+// IsParticipant — czy uid należy do pary rozliczanej.
+func (st *Instance) IsParticipant(uid int64) bool {
+	return uid != 0 && (uid == st.U1ID || uid == st.U2ID)
+}
+
+// GuestOf — gość przy together (ten, kto nie jest gospodarzem).
+func (st *Instance) GuestOf(e *Entry) int64 { return st.OtherUser(e.TargetID) }
+
+// FindEntry zwraca wskaźnik na wpis o danym id (lub nil).
+func (st *Instance) FindEntry(id string) *Entry {
+	for i := range st.Entries {
+		if st.Entries[i].ID == id {
+			return &st.Entries[i]
+		}
+	}
+	return nil
+}

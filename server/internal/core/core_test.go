@@ -1,0 +1,263 @@
+package core
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	A int64 = 9000000001 // u1
+	B int64 = 9000000002 // u2
+	C int64 = 9000000003 // osoba spoza pary
+)
+
+var now = time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+
+func name(id int64) string {
+	switch id {
+	case A:
+		return "Anna Kowalska"
+	case B:
+		return "Bartek Nowak"
+	case C:
+		return "Celina Wiśniewska"
+	}
+	return "ID " + string(rune('0'+id%10))
+}
+
+func inst() *Instance {
+	st := NewInstance(-100)
+	st.U1ID, st.U2ID = A, B
+	return st
+}
+
+func add(st *Instance, e Entry) {
+	if e.Status == "" {
+		e.Status = StatusActive
+	}
+	if e.ID == "" {
+		e.ID = NewEntryID(now, e.ActorID)
+	}
+	st.Entries = append(st.Entries, e)
+}
+
+func TestDeltaConvention(t *testing.T) {
+	st := inst()
+	cases := []struct {
+		name string
+		e    Entry
+		want int
+	}{
+		{"together u gospodarza u1", Entry{Type: TypeTogether, ActorID: A, TargetID: A}, 1},
+		{"together u gospodarza u2", Entry{Type: TypeTogether, ActorID: A, TargetID: B}, -1},
+		{"alone na rzecz u2", Entry{Type: TypeAlone, ActorID: A, TargetID: B}, -1},
+		{"alone na rzecz u1", Entry{Type: TypeAlone, ActorID: B, TargetID: A}, 1},
+		{"alone spoza pary", Entry{Type: TypeAlone, ActorID: C, TargetID: A}, 0},
+		{"alone sam dla siebie", Entry{Type: TypeAlone, ActorID: A, TargetID: A}, 0},
+		{"solo", Entry{Type: TypeSolo, ActorID: A}, 0},
+		{"user1+1 na rzecz user2 = -2", Entry{Type: TypeAlone, ActorID: A, TargetID: B, Crew: 1}, -2},
+		{"together: ekipa gościa liczy się", Entry{Type: TypeTogether, ActorID: A, TargetID: A, Crew: 2, CrewHost: 5}, 3},
+	}
+	for _, c := range cases {
+		if got := CalcDelta(&c.e, st); got != c.want {
+			t.Errorf("%s: got %d want %d", c.name, got, c.want)
+		}
+	}
+}
+
+func TestRecalculateAndSettlement(t *testing.T) {
+	st := inst()
+	st.InitialBalance = 3
+	add(st, Entry{Date: "2026-12-01", Type: TypeAlone, ActorID: A, TargetID: B, Crew: 1})    // -2 → 1
+	add(st, Entry{Date: "2026-12-02", Type: TypeTogether, ActorID: A, TargetID: A, Crew: 2}) // +3 → 4
+	add(st, Entry{Date: "2026-12-03", Type: TypeAlone, ActorID: A, TargetID: B, Status: StatusCancelled})
+	Recalculate(st, now)
+	if st.Balance != 4 {
+		t.Fatalf("bilans %d, oczekiwano 4", st.Balance)
+	}
+	add(st, Entry{Date: "2026-12-04", Type: TypeSettlement})
+	add(st, Entry{Date: "2026-12-05", Type: TypeAlone, ActorID: B, TargetID: A})
+	Recalculate(st, now)
+	if st.Balance != 1 || st.CycleStartDate != "2026-12-04" {
+		t.Fatalf("po rozliczeniu: bilans %d cykl %s", st.Balance, st.CycleStartDate)
+	}
+}
+
+func TestOldEntryWithoutCrewUnchanged(t *testing.T) {
+	st := inst()
+	add(st, Entry{Date: "2026-12-01", Type: TypeAlone, ActorID: B, TargetID: A})
+	Recalculate(st, now)
+	if st.Balance != 1 {
+		t.Fatalf("bilans %d", st.Balance)
+	}
+}
+
+func TestPairChangeAddsSettlement(t *testing.T) {
+	st := inst()
+	add(st, Entry{Date: "2026-12-01", Type: TypeAlone, ActorID: A, TargetID: B})
+	Recalculate(st, now)
+	if st.Balance != -1 {
+		t.Fatalf("bilans %d", st.Balance)
+	}
+	// zamiana kolejności tej samej pary: bez rozliczenia, znak bilansu zgodny z ID
+	st.U1ID, st.U2ID = B, A
+	Recalculate(st, now)
+	if len(st.Entries) != 1 || st.Balance != 1 {
+		t.Fatalf("zamiana kolejności: wpisów %d, bilans %d", len(st.Entries), st.Balance)
+	}
+	// inna para: automatyczne rozliczenie
+	st.U1ID, st.U2ID = A, C
+	Recalculate(st, now)
+	if len(st.Entries) != 2 || st.Entries[1].Type != TypeSettlement || st.Balance != 0 {
+		t.Fatalf("zmiana pary: %+v bilans %d", st.Entries, st.Balance)
+	}
+}
+
+func TestDayRules(t *testing.T) {
+	st := inst()
+	d := "2026-12-10"
+	if c := EntryConflict(st, d, TypeTogether, A, "", name); c != "" {
+		t.Fatalf("pusty dzień: %s", c)
+	}
+	add(st, Entry{ID: "s1", Date: d, Type: TypeSolo, ActorID: A})
+	if c := EntryConflict(st, d, TypeSolo, B, "", name); c != "" {
+		t.Errorf("solo+solo powinno być dozwolone: %s", c)
+	}
+	if c := EntryConflict(st, d, TypeAlone, B, "", name); c != "" {
+		t.Errorf("solo + sam na rzecz drugiego powinno być dozwolone: %s", c)
+	}
+	if c := EntryConflict(st, d, TypeSolo, A, "", name); c == "" {
+		t.Error("ta sama osoba nie może mieć dwóch wpisów")
+	}
+	if c := EntryConflict(st, d, TypeTogether, B, "", name); c == "" {
+		t.Error("wspólny po istniejącym wpisie powinien być odrzucony")
+	}
+	if c := EntryConflict(st, d, TypeSolo, A, "s1", name); c != "" {
+		t.Errorf("edycja własnego wpisu (excludeID) nie jest konfliktem: %s", c)
+	}
+	// wpis wspólny wyklucza wszystko
+	st2 := inst()
+	add(st2, Entry{ID: "t1", Date: d, Type: TypeTogether, ActorID: A, TargetID: A})
+	if c := EntryConflict(st2, d, TypeSolo, B, "", name); !strings.Contains(c, "wpis wspólny") {
+		t.Errorf("wspólny wyklucza inne: %q", c)
+	}
+	// wpisy auto i cofnięte nie liczą się
+	st3 := inst()
+	add(st3, Entry{Date: d, Type: TypeSolo, ActorID: A, Status: StatusAuto})
+	add(st3, Entry{Date: d, Type: TypeSolo, ActorID: B, Status: StatusCancelled})
+	if c := EntryConflict(st3, d, TypeTogether, A, "", name); c != "" {
+		t.Errorf("auto/cofnięte nie powinny blokować: %s", c)
+	}
+}
+
+func TestSites(t *testing.T) {
+	st := inst()
+	if NormalizeName("  Dolnych   MŁYNÓW  10 ") != "dolnych mlynow 10" {
+		t.Fatalf("normalizacja: %q", NormalizeName("  Dolnych   MŁYNÓW  10 "))
+	}
+	s1 := st.GetOrCreateSite(A, "Dolnych Młynów 10")
+	s2 := st.GetOrCreateSite(A, "dolnych mlynow 10")
+	if s1 == nil || s2 == nil || s1.ID != s2.ID {
+		t.Fatal("duplikat po normalizacji powinien zwrócić tę samą budowę")
+	}
+	if st.GetOrCreateSite(A, "   ") != nil || st.GetOrCreateSite(0, "X") != nil {
+		t.Fatal("pusta nazwa / brak właściciela")
+	}
+	for _, n := range []string{"Dom Kowalskich", "Magazyn Domaszowice", "Hala A", "Biuro", "Warsztat", "Domek letni"} {
+		st.GetOrCreateSite(A, n)
+	}
+	st.GetOrCreateSite(B, "Budowa B")
+	if len(st.SuggestSites(A)) != 5 {
+		t.Fatalf("podpowiedzi: %d", len(st.SuggestSites(A)))
+	}
+	if st.SuggestSites(A)[0].Name != "Domek letni" {
+		t.Errorf("najnowsza pierwsza: %s", st.SuggestSites(A)[0].Name)
+	}
+	st.TouchSite(st.GetOrCreateSite(A, "Dolnych Młynów 10")) // staje się najnowsza
+	if st.SuggestSites(A)[0].Name != "Dolnych Młynów 10" {
+		t.Errorf("po użyciu powinna być pierwsza: %s", st.SuggestSites(A)[0].Name)
+	}
+	res := st.SearchSites(A, "DOM")
+	if len(res) != 3 { // Dom Kowalskich, Magazyn Domaszowice, Domek letni
+		t.Fatalf("szukanie 'DOM': %d wyników", len(res))
+	}
+	if r := st.SearchSites(A, "mlynow"); len(r) != 1 {
+		t.Errorf("szukanie bez polskich znaków: %d", len(r))
+	}
+	if len(st.SearchSites(B, "dom")) != 0 || st.SiteCount(B) != 1 {
+		t.Error("budowy należą do właściciela")
+	}
+	for i := 0; i < 80; i++ {
+		st.GetOrCreateSite(A, "Limit "+strings.Repeat("x", i%7)+string(rune('a'+i%26))+string(rune('a'+i/26)))
+	}
+	if len(st.Sites) > MaxSitesPerInstance {
+		t.Errorf("limit budów: %d", len(st.Sites))
+	}
+}
+
+func TestStats(t *testing.T) {
+	st := inst()
+	s := st.GetOrCreateSite(A, "Budowa A")
+	add(st, Entry{Date: "2026-12-01", Type: TypeTogether, ActorID: A, TargetID: A, SiteID: s.ID, Crew: 1, CrewHost: 2}) // A:3, B:2 = 5
+	add(st, Entry{Date: "2026-12-02", Type: TypeAlone, ActorID: B, TargetID: A, SiteID: s.ID, Crew: 1})                  // B:2
+	add(st, Entry{Date: "2026-12-03", Type: TypeSolo, ActorID: A, SiteID: s.ID})                                         // A:1
+	add(st, Entry{Date: "2026-12-04", Type: TypeSolo, ActorID: A})                                                       // bez budowy
+	add(st, Entry{Date: "2026-12-05", Type: TypeSolo, ActorID: A, SiteID: s.ID, Status: StatusAuto})
+	add(st, Entry{Date: "2026-12-06", Type: TypeSolo, ActorID: A, SiteID: s.ID, Status: StatusCancelled})
+	r := Stats(st, "")
+	if len(r) != 1 || r[0].Total != 8 || r[0].P1 != 4 || r[0].P2 != 4 || r[0].Entries != 3 {
+		t.Fatalf("statystyki: %+v", r)
+	}
+	if r := Stats(st, "2026-12-03"); len(r) != 1 || r[0].Total != 1 {
+		t.Errorf("okres: %+v", r)
+	}
+}
+
+func TestAutoEntries(t *testing.T) {
+	st := inst()
+	add(st, Entry{ID: "auto_x", Date: "2026-12-09", Type: TypeSolo, ActorID: A, Status: StatusAuto, AutoPending: true})
+	if FindAutoEntry(st, "2026-12-09", A) == nil || FindAutoEntry(st, "2026-12-09", B) != nil {
+		t.Fatal("FindAutoEntry")
+	}
+	ApprovePendingAutos(st, "2026-12-09")
+	if st.Entries[0].Status != StatusAuto {
+		t.Fatal("dziś jeszcze nie zatwierdzamy")
+	}
+	ApprovePendingAutos(st, "2026-12-10")
+	if st.Entries[0].Status != StatusActive || st.Entries[0].AutoPending {
+		t.Fatalf("po dniu: %+v", st.Entries[0])
+	}
+	if !UserCovered(st, "2026-12-09", A) || UserCovered(st, "2026-12-09", B) {
+		t.Fatal("UserCovered")
+	}
+}
+
+func TestTexts(t *testing.T) {
+	if PlDays(1) != "1 dzień" || PlDays(-2) != "2 dni" || PlDays(5) != "5 dni" {
+		t.Fatal("PlDays")
+	}
+	if PlWorkers(1) != "1 pracownik" || PlWorkers(3) != "3 pracowników" {
+		t.Fatal("PlWorkers")
+	}
+	st := inst()
+	if BalanceText(st, name) != "saldo wyrównane — brak dniówek do odpracowania" {
+		t.Fatal("saldo 0")
+	}
+	st.Balance = 2
+	if got := BalanceText(st, name); got != "2 dni do odpracowania — Anna Kowalska na rzecz: Bartek Nowak" {
+		t.Fatal(got)
+	}
+	st.Balance = -1
+	if got := BalanceText(st, name); got != "1 dzień do odpracowania — Bartek Nowak na rzecz: Anna Kowalska" {
+		t.Fatal(got)
+	}
+	e := Entry{Type: TypeAlone, ActorID: A, TargetID: B, Crew: 1, Note: "Budowa B"}
+	if got := EntryDesc(&e, st, name); got != "Anna Kowalska (+1 pracownik) sam, na rzecz: Bartek Nowak — „Budowa B”" {
+		t.Fatal(got)
+	}
+	e = Entry{Type: TypeTogether, ActorID: A, TargetID: A, Crew: 2, CrewHost: 1}
+	if got := EntryDesc(&e, st, name); got != "razem, na rzecz: Anna Kowalska; Bartek Nowak (+2 pracowników); Anna Kowalska (+1 pracownik)" {
+		t.Fatal(got)
+	}
+}

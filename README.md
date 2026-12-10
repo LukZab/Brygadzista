@@ -487,3 +487,13 @@ Pierwsze wydanie kompletne funkcjonalnie:
 - WebUI (kalendarz, konfiguracja, system), ogłaszanie zmian z panelu w grupie,
 - **backup wyłącznie jako ZIP**: wysyłka na FTP (`brygadzista_backup_RRRR-MM-DD.zip`, retencja 60 dni) i pobieranie z WebUI z bieżącą datą; przywracanie z ZIP,
 - wyświetlacze świadomie wykluczone z projektu.
+
+---
+
+## 23. Wersja serwerowa (Go, Alpine/Proxmox) — w budowie
+
+Katalog `server/` zawiera przepisanie projektu na aplikację w **Go** (jeden statyczny plik wykonywalny) do uruchomienia w kontenerze **LXC Alpine** na Proxmoxie. Dane w SQLite, dostęp tylko z LAN, bez hasła, bez importu danych z ESP32 (dane przepisywane ręcznie). Administrator ma aktualizować Alpine komendą bota (`/aktualizuj`, tylko czat prywatny, wąska reguła `doas` dla `apk`). Firmware ESP32 (katalog główny) zostaje jako rezerwa.
+
+Etapy: **1. rdzeń logiki (`server/internal/core`) z testami — gotowy** · 2. bot (komendy, przepływ wpisu, harmonogram, `/aktualizuj`) · 3. API zgodne z `data/index.html` + SQLite · 4. skrypt instalacji Alpine (OpenRC, `doas`) · 5. test na osobnym tokenie, przełączenie bota.
+
+Etap 1 (`go test ./...` w `server/`): bilans i pracownicy, rozliczenia i zmiana pary, reguły dnia, budowy (5 ostatnich + wyszukiwanie), statystyki, teksty (odmiana dni/pracowników). Różnica względem ESP32: normalizacja nazw budów składa także polskie znaki (`ł→l`, `ó→o`…) i małe litery Unicode — wyszukiwanie „mlynow” znajdzie „Młynów” (firmware ESP32 normalizuje tylko ASCII).
