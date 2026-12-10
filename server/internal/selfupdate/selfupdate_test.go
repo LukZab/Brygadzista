@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -58,5 +59,29 @@ func TestLatestAndDownload(t *testing.T) {
 	r.SumURL = srv.URL + "/zla"
 	if err := c.Download(context.Background(), r); err == nil {
 		t.Error("brak sumy powinien dać błąd")
+	}
+}
+
+func TestLatestFallsBackToWebOnRateLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/o/r/releases/latest":
+			w.WriteHeader(403)
+		case "/o/r/releases/latest":
+			w.Header().Set("Location", "/o/r/releases/tag/v3.1.4")
+			w.WriteHeader(302)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c := &Client{Repo: "o/r", API: srv.URL, Web: srv.URL, Dir: t.TempDir()}
+	r, err := c.Latest(context.Background())
+	if err != nil || r.Tag != "v3.1.4" || !strings.HasSuffix(r.AssetURL, "/o/r/releases/download/v3.1.4/brygadzista-bundle.tar.gz") || r.SumURL == "" {
+		t.Fatalf("awaryjnie przez www: %+v %v", r, err)
+	}
+	c.Web = srv.URL + "/brak"
+	if _, err := c.Latest(context.Background()); err == nil || !strings.Contains(err.Error(), "limit zapytań") {
+		t.Fatalf("czytelny błąd limitu: %v", err)
 	}
 }

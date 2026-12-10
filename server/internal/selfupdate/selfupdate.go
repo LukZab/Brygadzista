@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -37,6 +38,7 @@ type Release struct {
 type Client struct {
 	Repo   string       // np. LukZab/Brygadzista
 	API    string       // domyślnie https://api.github.com
+	Web    string       // domyślnie https://github.com (awaryjnie, gdy API odmawia: limit zapytań)
 	Dir    string       // katalog na pobraną paczkę (zapisywalny dla usługi); skrypt pomocniczy czyta z niego bundle.tar.gz
 	Helper string       // ścieżka skryptu pomocniczego (uruchamiany przez doas)
 	HTTP   *http.Client // opcjonalnie
@@ -47,6 +49,19 @@ func (c *Client) http() *http.Client {
 		return c.HTTP
 	}
 	return &http.Client{Timeout: 5 * time.Minute}
+}
+
+// StatusError — odpowiedź HTTP inna niż 200.
+type StatusError struct {
+	Code int
+	URL  string
+}
+
+func (e *StatusError) Error() string {
+	if e.Code == 403 || e.Code == 429 {
+		return fmt.Sprintf("GitHub: HTTP %d (limit zapytań z tego adresu IP — spróbuj za godzinę)", e.Code)
+	}
+	return fmt.Sprintf("GitHub: HTTP %d (%s)", e.Code, e.URL)
 }
 
 func (c *Client) get(ctx context.Context, url, accept string) (*http.Response, error) {
@@ -62,7 +77,7 @@ func (c *Client) get(ctx context.Context, url, accept string) (*http.Response, e
 	}
 	if resp.StatusCode != 200 {
 		resp.Body.Close()
-		return nil, fmt.Errorf("GitHub: HTTP %d (%s)", resp.StatusCode, url)
+		return nil, &StatusError{Code: resp.StatusCode, URL: url}
 	}
 	return resp, nil
 }
@@ -75,6 +90,12 @@ func (c *Client) Latest(ctx context.Context) (Release, error) {
 	}
 	resp, err := c.get(ctx, api+"/repos/"+c.Repo+"/releases/latest", "application/vnd.github+json")
 	if err != nil {
+		var se *StatusError
+		if errors.As(err, &se) && (se.Code == 403 || se.Code == 429) {
+			if r, werr := c.latestFromWeb(ctx); werr == nil {
+				return r, nil
+			}
+		}
 		return Release{}, err
 	}
 	defer resp.Body.Close()
@@ -103,6 +124,38 @@ func (c *Client) Latest(ctx context.Context) (Release, error) {
 		return r, fmt.Errorf("wydanie %q nie zawiera pliku %s", r.Tag, AssetName)
 	}
 	return r, nil
+}
+
+// latestFromWeb ustala najnowszy tag z przekierowania github.com/<repo>/releases/latest (bez limitu API);
+// adresy paczki wynikają ze stałych nazw plików wydania. Opisu zmian w tym trybie nie ma.
+func (c *Client) latestFromWeb(ctx context.Context) (Release, error) {
+	web := c.Web
+	if web == "" {
+		web = "https://github.com"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, web+"/"+c.Repo+"/releases/latest", nil)
+	if err != nil {
+		return Release{}, err
+	}
+	req.Header.Set("User-Agent", "brygadzista-updater")
+	cl := *c.http()
+	cl.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := cl.Do(req)
+	if err != nil {
+		return Release{}, err
+	}
+	resp.Body.Close()
+	loc := resp.Header.Get("Location")
+	i := strings.LastIndex(loc, "/releases/tag/")
+	if i < 0 {
+		return Release{}, fmt.Errorf("nie udało się ustalić najnowszego wydania")
+	}
+	tag := loc[i+len("/releases/tag/"):]
+	if _, ok := parse(tag); !ok {
+		return Release{}, fmt.Errorf("nierozpoznany tag %q", tag)
+	}
+	base := web + "/" + c.Repo + "/releases/download/" + tag + "/"
+	return Release{Tag: tag, AssetURL: base + AssetName, SumURL: base + AssetName + ".sha256"}, nil
 }
 
 var verRe = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)`)
