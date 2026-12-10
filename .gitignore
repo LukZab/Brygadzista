@@ -7,3 +7,4 @@ server/*.exe
 server/brygadzista
 server/*.db
 server/*.db-*
+brygadzista-bundle.tar.gz

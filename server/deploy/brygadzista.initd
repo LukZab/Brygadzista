@@ -1,0 +1,28 @@
+#!/sbin/openrc-run
+# Usługa Brygadzista (OpenRC). supervise-daemon podnosi proces po jego zakończeniu
+# (restart z panelu lub z /aktualizuj kończy proces kodem 0).
+
+name="brygadzista"
+description="Brygadzista — bot Telegrama do rozliczania dniówek"
+supervisor="supervise-daemon"
+command="/usr/local/bin/brygadzista"
+command_user="brygadzista:brygadzista"
+directory="/var/lib/brygadzista"
+respawn_delay=3
+respawn_max=0
+output_log="/var/log/brygadzista.log"
+error_log="/var/log/brygadzista.log"
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	# prosta rotacja: log powyżej 5 MB jest zerowany przy starcie
+	if [ -f "$output_log" ] && [ "$(wc -c < "$output_log")" -gt 5242880 ]; then
+		: > "$output_log"
+	fi
+	checkpath --file --owner brygadzista:brygadzista --mode 0640 "$output_log"
+	checkpath --directory --owner brygadzista:brygadzista --mode 0750 /var/lib/brygadzista
+}

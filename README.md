@@ -494,7 +494,7 @@ Pierwsze wydanie kompletne funkcjonalnie:
 
 Katalog `server/` zawiera przepisanie projektu na aplikację w **Go** (jeden statyczny plik wykonywalny) do uruchomienia w kontenerze **LXC Alpine** na Proxmoxie. Dane w SQLite, dostęp tylko z LAN, bez hasła, bez importu danych z ESP32 (dane przepisywane ręcznie). Administrator ma aktualizować Alpine komendą bota (`/aktualizuj`, tylko czat prywatny, wąska reguła `doas` dla `apk`). Firmware ESP32 (katalog główny) zostaje jako rezerwa.
 
-Etapy: **1. rdzeń logiki (`server/internal/core`) z testami — gotowy** · **2. bot Telegrama (`server/internal/bot`, `tg`, `store`, `cmd/brygadzista`) — gotowy** · **3. API HTTP zgodne z `data/index.html` + awatary — gotowy** · 4. skrypt instalacji Alpine (OpenRC, `doas`) · 5. test na osobnym tokenie, przełączenie bota.
+Etapy: **1. rdzeń logiki (`server/internal/core`) z testami — gotowy** · **2. bot Telegrama (`server/internal/bot`, `tg`, `store`, `cmd/brygadzista`) — gotowy** · **3. API HTTP zgodne z `data/index.html` + awatary — gotowy** · **4. instalator Alpine dla terminala Proxmoxa (`server/deploy`) — gotowy** · 5. test na osobnym tokenie, przełączenie bota.
 
 Etap 1 (`go test ./...` w `server/`): bilans i pracownicy, rozliczenia i zmiana pary, reguły dnia, budowy (5 ostatnich + wyszukiwanie), statystyki, teksty (odmiana dni/pracowników). Różnica względem ESP32: normalizacja nazw budów składa także polskie znaki (`ł→l`, `ó→o`…) i małe litery Unicode — wyszukiwanie „mlynow” znajdzie „Młynów” (firmware ESP32 normalizuje tylko ASCII).
 
@@ -502,7 +502,7 @@ Etap 1 (`go test ./...` w `server/`): bilans i pracownicy, rozliczenia i zmiana 
 
 Pakiety w `server/`: `internal/core` (logika), `internal/tg` (klient Bot API, long-polling `timeout=30`), `internal/store` (SQLite, czysty Go — `modernc.org/sqlite`, bez CGO; tabele `kv` i `instances`, instancja jako JSON), `internal/bot` (komendy, przepływ wpisu z pracownikami i wyszukiwaniem budów, zgody dwuosobowe i autora, harmonogram T/T+1h/T+2h, poranne pytanie o wczorajszy automat, parowanie admina kodem, adopcja grup, migracja grupy), `internal/sysupdate` (aktualizacje Alpine), `cmd/brygadzista` (uruchomienie). Testy: `cd server && go test ./...` (bot testowany na atrapie API: parowanie, wybór osób, wpisy z ekipą, wyszukiwanie budów, reguły dnia, cofanie za zgodą, `/zeruj`, harmonogram, `/aktualizuj`).
 
-Uruchomienie (do testów): `BRYGADZISTA_TOKEN=<token> BRYGADZISTA_DB=./brygadzista.db go run ./cmd/brygadzista` — przy braku administratora w logu pojawia się kod do `/start KOD`. Zmienne: `BRYGADZISTA_TOKEN`, `BRYGADZISTA_DB` (domyślnie `brygadzista.db`), `BRYGADZISTA_TZ` (domyślnie `Europe/Warsaw`), `BRYGADZISTA_PANEL_URL`. Kompilacja dla Alpine: `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o brygadzista ./cmd/brygadzista` (statyczny plik ok. 17 MB).
+Uruchomienie (do testów): `BRYGADZISTA_TOKEN=<token> BRYGADZISTA_DB=./brygadzista.db go run ./cmd/brygadzista` — przy braku administratora w logu pojawia się kod do `/start KOD`. Zmienne: `BRYGADZISTA_TOKEN` (tylko wartość początkowa — gdy baza nie ma jeszcze tokena), `BRYGADZISTA_DB` (domyślnie `brygadzista.db`), `BRYGADZISTA_TZ` (domyślnie `Europe/Warsaw`), `BRYGADZISTA_PANEL_URL`. Kompilacja dla Alpine: `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o brygadzista ./cmd/brygadzista` (statyczny plik ok. 17 MB).
 
 **`/aktualizuj`** (tylko administrator, tylko czat prywatny): bot wykonuje `doas apk update` i `apk list -u`, pokazuje listę pakietów i pyta o zgodę (przyciski „Zainstaluj / Anuluj”); po zgodzie uruchamia `doas apk upgrade` (w tle, wynik wraca na czat) i oferuje restart usługi (proces kończy się, OpenRC go podnosi). Polecenia są stałe — żadnych dowolnych komend; wymagana reguła `doas` tylko dla `apk update` i `apk upgrade` (etap 4).
 
@@ -510,4 +510,16 @@ Uruchomienie (do testów): `BRYGADZISTA_TOKEN=<token> BRYGADZISTA_DB=./brygadzis
 
 Serwer HTTP (`BRYGADZISTA_ADDR`, domyślnie `:8080`) serwuje ten sam `data/index.html` (`BRYGADZISTA_WEB`, domyślnie `/usr/share/brygadzista/index.html`) i API zgodne z firmware: `GET /api/state`, `/api/avatar`, `/api/export.csv`, `/api/backup.zip`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wszystkie zmiany wpisów z panelu są ogłaszane w grupie („🖥 Panel WWW — …”), konflikt dnia daje HTTP 409. Panel wykrywa tryb serwerowy po `diag.platform == "server"`: ukrywa Wi-Fi/mDNS, backup FTP i reset fabryczny (klasa `esp-only`), liczba slotów instancji do 20. Zmiana tokena w panelu zapisuje go i restartuje usługę. Backup ZIP ma ten sam układ co na ESP32 (`config.json`, `inst_<gid>.json`, `backup_info.json`). Awatary w `BRYGADZISTA_AVATARS` (domyślnie `avatars/` obok bazy). Testy: `server/internal/bot/api_test.go`.
 
-Brak jeszcze: skrypt instalacyjny Alpine (etap 4), test na osobnym tokenie (etap 5).
+### Etap 4 — instalacja w Proxmoxie (gotowy)
+
+Repozytorium jest prywatne, więc instalacja idzie przez paczkę budowaną na komputerze deweloperskim:
+
+1. Na PC (Go, Git Bash): `bash server/deploy/make-bundle.sh` → `brygadzista-bundle.tar.gz` (statyczna binarka linux/amd64, `index.html`, `install.sh`, usługa OpenRC).
+2. `scp brygadzista-bundle.tar.gz root@<proxmox>:/root/`
+3. W terminalu Proxmoxa: `tar xzf brygadzista-bundle.tar.gz && bash brygadzista-bundle/install.sh`
+
+Skrypt pyta o token bota (ukryty), tworzy nieuprzywilejowany kontener LXC z Alpine (najnowszy szablon z `pveam`, 128 MB RAM, 2 GB dysku, autostart), doinstalowuje `doas`, `tzdata`, `ca-certificates`, zakłada użytkownika `brygadzista` (bez powłoki), instaluje program w `/usr/local/bin`, panel w `/usr/share/brygadzista`, dane w `/var/lib/brygadzista` (SQLite) i usługę OpenRC z `supervise-daemon` (restart po zakończeniu procesu). Reguła `doas` zezwala użytkownikowi wyłącznie na `apk update` i `apk upgrade --no-progress` — skrypt sprawdza to testem (dozwolone polecenie działa, inne jest odrzucane). Na końcu wypisuje adres panelu (`http://IP:8080`) i polecenie parowania `/start KOD` do bota (kod także w zakładce System). Opcje: `--ctid`, `--ip 192.168.1.50/24 --gw …`, `--storage`, `--bridge`, `--port`, `--mem`, `--disk`, `--tz`, `--token`, `-y` (`bash install.sh --help`).
+
+Aktualizacja programu bez dotykania danych: zbuduj nową paczkę i `bash brygadzista-bundle/install.sh --update <CTID>`. Aktualizacja Alpine: komenda `/aktualizuj` w bocie. Konfiguracja usługi: `/etc/conf.d/brygadzista` w kontenerze (token tam jest tylko wartością początkową). Przed pierwszą instalacją warto zrobić snapshot Proxmoxa; panel jest bez hasła — nie wystawiaj portu poza LAN.
+
+Brak jeszcze: test na osobnym tokenie (etap 5) — instalator nie był dotąd uruchomiony na prawdziwym Proxmoxie, tylko sprawdzony składniowo (`bash -n`).

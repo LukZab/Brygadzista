@@ -48,7 +48,7 @@ func main() {
 	if _, err := s.GetJSON("config", cfg); err != nil {
 		log.Fatalf("konfiguracja: %v", err)
 	}
-	if t := os.Getenv("BRYGADZISTA_TOKEN"); t != "" && cfg.TgToken != t {
+	if t := os.Getenv("BRYGADZISTA_TOKEN"); t != "" && cfg.TgToken == "" { // env tylko jako wartość początkowa; późniejsze zmiany z panelu zapisuje baza
 		cfg.TgToken = t
 		_ = d.SaveConfig(cfg)
 	}

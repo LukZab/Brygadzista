@@ -1,0 +1,2 @@
+server/deploy/*.sh text eol=lf
+server/deploy/*.initd text eol=lf
