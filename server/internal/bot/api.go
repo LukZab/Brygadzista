@@ -109,7 +109,7 @@ func instanceView(st *core.Instance) map[string]any {
 		"group_id": st.GroupID, "name": st.Name, "u1_id": st.U1ID, "u2_id": st.U2ID, "members": members,
 		"active_days_mask": st.ActiveDaysMask, "prompt_time": st.PromptTime, "balance": st.Balance,
 		"cycle_start_date": st.CycleStartDate, "initial_balance": st.InitialBalance,
-		"crew_on": st.CrewOn, "crew_def_u1": st.CrewDefU1, "crew_def_u2": st.CrewDefU2,
+		"crew_on": st.CrewOn, "crew_on_u1": st.CrewAsks(st.U1ID), "crew_on_u2": st.CrewAsks(st.U2ID), "crew_def_u1": st.CrewDefU1, "crew_def_u2": st.CrewDefU2,
 		"ask_on_holidays": st.AskOnHolidays, "days_off": daysOff, "balance_alert": st.BalanceAlert,
 		"sites": sites, "entries": entries,
 	}
@@ -197,6 +197,8 @@ type instCfg struct {
 	ActiveDaysMask *int      `json:"active_days_mask"`
 	InitialBalance *int      `json:"initial_balance"`
 	CrewOn         *bool     `json:"crew_on"`
+	CrewOnU1       *bool     `json:"crew_on_u1"`
+	CrewOnU2       *bool     `json:"crew_on_u2"`
 	CrewDefU1      *int      `json:"crew_def_u1"`
 	CrewDefU2      *int      `json:"crew_def_u2"`
 	AskOnHolidays  *bool     `json:"ask_on_holidays"`
@@ -258,6 +260,17 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			if ic.CrewOn != nil {
 				st.CrewOn = *ic.CrewOn
+				st.CrewSkipU1, st.CrewSkipU2 = false, false
+			}
+			if ic.CrewOnU1 != nil || ic.CrewOnU2 != nil {
+				on1, on2 := st.CrewAsks(st.U1ID), st.CrewAsks(st.U2ID)
+				if ic.CrewOnU1 != nil {
+					on1 = *ic.CrewOnU1
+				}
+				if ic.CrewOnU2 != nil {
+					on2 = *ic.CrewOnU2
+				}
+				st.CrewOn, st.CrewSkipU1, st.CrewSkipU2 = on1 || on2, !on1, !on2
 			}
 			if ic.CrewDefU1 != nil {
 				st.CrewDefU1 = uint8(max(0, min(core.MaxCrew, *ic.CrewDefU1)))

@@ -68,9 +68,12 @@ type Instance struct {
 	PairA          int64  `json:"pair_a"` // para, do której należy bieżący bilans
 	PairB          int64  `json:"pair_b"`
 
-	CrewOn    bool  `json:"crew_on"` // czy bot pyta o pracowników
-	CrewDefU1 uint8 `json:"crew_def_u1"`
-	CrewDefU2 uint8 `json:"crew_def_u2"`
+	CrewOn bool `json:"crew_on"` // czy bot pyta o pracowników (ogólnie)
+	// wyjątki per osoba: brak pola = pytamy zgodnie z crew_on
+	CrewSkipU1 bool  `json:"crew_skip_u1"`
+	CrewSkipU2 bool  `json:"crew_skip_u2"`
+	CrewDefU1  uint8 `json:"crew_def_u1"`
+	CrewDefU2  uint8 `json:"crew_def_u2"`
 
 	Entries    []Entry `json:"entries"`
 	Sites      []Site  `json:"sites"`

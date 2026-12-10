@@ -297,3 +297,23 @@ func TestAPIRejectsDateBeforeSettlement(t *testing.T) {
 		t.Fatalf("data w dniu rozliczenia: %d", c)
 	}
 }
+
+func TestAPICrewPerPerson(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	cfg := map[string]any{"instances": []any{map[string]any{
+		"group_id": gid, "u1_id": annaI, "u2_id": bartI, "crew_on_u1": true, "crew_on_u2": false,
+	}}}
+	if code, m, _ := e.http("POST", "/api/config", cfg); code != 200 {
+		t.Fatalf("config: %d %v", code, m)
+	}
+	st := e.b.inst[gid]
+	if !st.CrewAsks(annaI) || st.CrewAsks(bartI) || !st.CrewOn {
+		t.Fatalf("pytania o pracowników: %+v", st)
+	}
+	cfg["instances"].([]any)[0].(map[string]any)["crew_on_u1"] = false
+	e.http("POST", "/api/config", cfg)
+	if st.CrewOn || st.CrewAsks(annaI) {
+		t.Fatalf("obie wyłączone: %+v", st)
+	}
+}

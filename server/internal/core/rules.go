@@ -76,3 +76,17 @@ func LastSettlementDate(st *Instance) string {
 	}
 	return d
 }
+
+// CrewAsks — czy bot pyta o pracowników osoby uid.
+func (st *Instance) CrewAsks(uid int64) bool {
+	if !st.CrewOn {
+		return false
+	}
+	switch uid {
+	case st.U1ID:
+		return !st.CrewSkipU1
+	case st.U2ID:
+		return !st.CrewSkipU2
+	}
+	return true
+}

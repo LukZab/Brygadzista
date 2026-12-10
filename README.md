@@ -216,7 +216,7 @@ Konfiguracja (`kv["config"]`): `tg_token`, `admin_id`, `privacy_warned`, `users`
 | `members` | osoby widziane w grupie |
 | `active_days_mask` | bit `d` = dzień tygodnia `d` (1=pn … 7=nd); domyślnie pn–pt |
 | `prompt_time` | godzina pierwszego pytania (domyślnie `20:00`) |
-| `crew_on`, `crew_def_u1`, `crew_def_u2` | pracownicy: czy bot pyta o nich; domyślne liczby |
+| `crew_on`, `crew_skip_u1`, `crew_skip_u2`, `crew_def_u1`, `crew_def_u2` | pracownicy: czy bot pyta o nich (`crew_skip_*` wyłącza pytanie dla jednej osoby); domyślne liczby |
 | `balance`, `initial_balance`, `cycle_start_date` | bilans, bilans początkowy, początek cyklu |
 | `pair_a`, `pair_b` | para, do której należy bieżący bilans (zmiana pary ⇒ nowy cykl) |
 | `entries[]`, `sites[]`, `next_site_id`, `seq_counter` | wpisy, budowy |

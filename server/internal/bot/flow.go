@@ -90,7 +90,7 @@ func (b *Bot) prompt(st *core.Instance, a *await, text string, kb tg.Inline) {
 
 func (b *Bot) afterTypeChosen(st *core.Instance, a *await) {
 	a.crew, a.crewHost = 0, 0
-	if st.CrewOn {
+	if st.CrewAsks(crewOwner(st, a)) {
 		if a.typ == core.TypeTogether {
 			a.crewHost = b.crewDefault(st, a.target) // ekipa gospodarza: tylko statystyki
 		}

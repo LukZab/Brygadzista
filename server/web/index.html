@@ -215,6 +215,17 @@
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 194, 26, 0.16); }
     input[readonly] { opacity: 0.7; }
     input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
+    input[type="checkbox"] {
+      -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 6px;
+      border: 2px solid #8b97a6; background: #151a21; cursor: pointer; position: relative;
+    }
+    input[type="checkbox"]:hover { border-color: var(--accent); }
+    input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+    input[type="checkbox"]:checked::after {
+      content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px;
+      border: solid #12161c; border-width: 0 3px 3px 0; transform: rotate(45deg);
+    }
+    input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
     label.check { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--text); font-weight: 500; cursor: pointer; }
     input[type="file"] { padding: 5px; cursor: pointer; font-size: 0.82rem; color: var(--muted); }
     input[type="file"]::file-selector-button {
@@ -1247,7 +1258,8 @@
         const t = document.getElementById(`inst_${idx}_time`);
         if (t) inst.prompt_time = t.value || inst.prompt_time;
         const ib = document.getElementById(`inst_${idx}_init`); if (ib) inst.initial_balance = Number(ib.value || 0);
-        const co = document.getElementById(`inst_${idx}_crewon`); if (co) inst.crew_on = co.checked;
+        const co1 = document.getElementById(`inst_${idx}_crewon1`); if (co1) inst.crew_on_u1 = co1.checked;
+        const co2 = document.getElementById(`inst_${idx}_crewon2`); if (co2) inst.crew_on_u2 = co2.checked;
         const c1 = document.getElementById(`inst_${idx}_cd1`); if (c1) inst.crew_def_u1 = Number(c1.value || 0);
         const c2 = document.getElementById(`inst_${idx}_cd2`); if (c2) inst.crew_def_u2 = Number(c2.value || 0);
         const ah = document.getElementById(`inst_${idx}_ah`); if (ah) inst.ask_on_holidays = ah.checked;
@@ -1297,10 +1309,16 @@
               <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
             </div>
             <div class="field">
-              <label class="check"><input type="checkbox" id="inst_${idx}_crewon" ${inst.crew_on ? "checked" : ""} ${dis} /> Pytaj o pracowników przy wpisie w Telegramie</label>
+              <label>Pytaj o pracowników przy wpisie w Telegramie</label>
               <div class="grid-2" style="margin-top:6px;">
-                <div><label for="inst_${idx}_cd1">Domyślnie pracowników: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")}</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} /></div>
-                <div><label for="inst_${idx}_cd2">Domyślnie pracowników: ${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} /></div>
+                <div>
+                  <label class="check"><input type="checkbox" id="inst_${idx}_crewon1" ${inst.crew_on_u1 ? "checked" : ""} ${dis} /> ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")}</label>
+                  <label for="inst_${idx}_cd1" style="margin-top:6px;">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} />
+                </div>
+                <div>
+                  <label class="check"><input type="checkbox" id="inst_${idx}_crewon2" ${inst.crew_on_u2 ? "checked" : ""} ${dis} /> ${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}</label>
+                  <label for="inst_${idx}_cd2" style="margin-top:6px;">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} />
+                </div>
               </div>
             </div>
             <div class="field">
@@ -1347,7 +1365,8 @@
           u2_id: Number(document.getElementById(`inst_${idx}_u2`)?.value || 0),
           prompt_time: document.getElementById(`inst_${idx}_time`)?.value || "20:00",
           initial_balance: Number(document.getElementById(`inst_${idx}_init`)?.value || 0),
-          crew_on: !!document.getElementById(`inst_${idx}_crewon`)?.checked,
+          crew_on_u1: !!document.getElementById(`inst_${idx}_crewon1`)?.checked,
+          crew_on_u2: !!document.getElementById(`inst_${idx}_crewon2`)?.checked,
           crew_def_u1: Number(document.getElementById(`inst_${idx}_cd1`)?.value || 0),
           crew_def_u2: Number(document.getElementById(`inst_${idx}_cd2`)?.value || 0),
           ask_on_holidays: !!document.getElementById(`inst_${idx}_ah`)?.checked,
