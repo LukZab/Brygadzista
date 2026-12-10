@@ -309,7 +309,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		code := data[2:]
 		cmd, label := "/statystyki", "Statystyki — przygotowuję…"
 		if data[0] == 'r' {
-			cmd, label = "/raport", "Raport — przygotowuję…"
+			cmd, label = "/eksport", "Eksport — przygotowuję…"
 		}
 		b.edit(chat, mid, label, nil)
 		arg := code

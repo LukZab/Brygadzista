@@ -15,7 +15,7 @@ import (
 // Stała klawiatura pod polem wpisywania = menu bota (etykieta → komenda).
 var kbItems = [][2]string{
 	{"➕ Wpis", "/wpis"}, {"📊 Status", "/status"}, {"📈 Statystyki", "/statystyki"}, {"🏗 Budowy", "/budowy"},
-	{"🆕 Nowa budowa", "/nowabudowa"}, {"🕘 Ostatni wpis", "/ostatni"}, {"↩️ Cofnij", "/cofnij"}, {"📄 Raport", "/raport"},
+	{"🆕 Nowa budowa", "/nowabudowa"}, {"🕘 Ostatni wpis", "/ostatni"}, {"↩️ Cofnij", "/cofnij"}, {"📄 Eksport", "/eksport"},
 	{"⚖️ Zeruj bilans", "/zeruj"}, {"❓ Pomoc", "/pomoc"},
 }
 
@@ -37,6 +37,9 @@ func commandForLabel(text string) string {
 			return it[1]
 		}
 	}
+	if text == "📄 Raport" { // stara etykieta z klawiatur zapamiętanych w Telegramie
+		return "/eksport"
+	}
 	return ""
 }
 
@@ -52,7 +55,7 @@ func BotCommands() []tg.Command {
 		{Command: "bilans", Description: "Bilans początkowy (admin)"},
 		{Command: "ostatni", Description: "Ostatni wpis"},
 		{Command: "cofnij", Description: "Cofnij ostatni wpis"},
-		{Command: "raport", Description: "Raport z wybranego okresu"},
+		{Command: "eksport", Description: "Eksport wpisów z wybranego okresu"},
 		{Command: "zeruj", Description: "Wyzeruj bilans (zgoda obu osób)"},
 		{Command: "wyczysc", Description: "Wyczyść historię (zgoda obu osób)"},
 		{Command: "uczestnicy", Description: "Wybór osób rozliczanych (admin)"},
@@ -83,7 +86,7 @@ func (b *Bot) sendHelp(st *core.Instance) {
 		"/statystyki [miesiąc] — ile roboczodni na której budowie\n"+
 		"/ostatni — ostatni wpis\n"+
 		"/cofnij — cofnij ostatni wpis\n"+
-		"/raport [dni] [txt] — plik z zestawieniem (domyślnie 14 dni)\n"+
+		"/eksport [dni] [txt] — plik z zestawieniem (domyślnie 14 dni)\n"+
 		"/zeruj — wyzeruj bilans, np. po rozliczeniu gotówką (zgoda obu osób)\n"+
 		"/wyczysc — wyczyść całą historię (zgoda obu osób)\n"+
 		"/anuluj — przerwij bieżący krok\n"+
@@ -141,7 +144,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 
 	if st.U1ID == 0 || st.U2ID == 0 {
 		switch cmd {
-		case "/status", "/wpis", "/ostatni", "/cofnij", "/zeruj", "/wyczysc", "/raport":
+		case "/status", "/wpis", "/ostatni", "/cofnij", "/zeruj", "/wyczysc", "/eksport", "/raport":
 			b.send(st.GroupID, "Nie wiem jeszcze, które dwie osoby się rozliczają. Widzę tu: "+b.membersText(st)+".\nAdministrator może to ustawić komendą /uczestnicy albo w panelu: "+b.PanelURL, nil)
 			return
 		}
@@ -225,7 +228,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.send(st.GroupID, "Ostatni wpis: "+e.Date+" "+e.Time+"\n"+b.entryDesc(e, st)+stat+"\nDodał(a): "+b.name(e.ActorID), nil)
 	case "/cofnij":
 		b.cmdUndo(st, uid, participant, admin)
-	case "/raport":
+	case "/eksport", "/raport": // /raport — stara nazwa
 		b.cmdReport(st, arg)
 	case "/zeruj", "/wyczysc":
 		b.cmdTwoPerson(st, uid, cmd, participant)
@@ -288,7 +291,7 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 
 func (b *Bot) cmdReport(st *core.Instance, arg string) {
 	if arg == "" {
-		b.send(st.GroupID, "Za jaki okres przygotować raport?", periodKb("r:", true))
+		b.send(st.GroupID, "Za jaki okres przygotować eksport?", periodKb("r:", true))
 		return
 	}
 	la := strings.ToLower(arg)
@@ -309,7 +312,7 @@ func (b *Bot) cmdReport(st *core.Instance, arg string) {
 	if wantsTxt {
 		ext, mime = "txt", "text/plain; charset=utf-8"
 	}
-	name := fmt.Sprintf("raport_%d_%s.%s", st.GroupID, code, ext)
+	name := fmt.Sprintf("eksport_%d_%s.%s", st.GroupID, code, ext)
 	if err := b.api.SendDocument(st.GroupID, name, mime, []byte(b.csvReport(st, cutoff)), "Zestawienie: "+label+". Bilans: "+b.balanceText(st)); err != nil {
 		b.send(st.GroupID, "Nie udało się wysłać pliku. Spróbuj za chwilę albo pobierz CSV z panelu: "+b.PanelURL, nil)
 	}

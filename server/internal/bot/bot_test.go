@@ -366,8 +366,8 @@ func TestStrangersIgnoredAndReport(t *testing.T) {
 	if len(e.api.log) != n {
 		t.Fatal("osoba spoza pary: bot milczy")
 	}
-	e.say(annaI, "/raport 7")
-	if len(e.api.docs) != 1 || !strings.Contains(e.api.docs[0], "raport_") {
+	e.say(annaI, "/eksport 7")
+	if len(e.api.docs) != 1 || !strings.Contains(e.api.docs[0], "eksport_") {
 		t.Fatalf("raport: %v", e.api.docs)
 	}
 	e.say(annaI, "/statystyki")

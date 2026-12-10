@@ -136,7 +136,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 osobodni ⇒ bilans
 
 ## 5. Bot Telegrama
 
-Menu pod polem wpisywania: `➕ Wpis` · `📊 Status` · `📈 Statystyki` · `🏗 Budowy` · `🆕 Nowa budowa` · `🕘 Ostatni wpis` · `↩️ Cofnij` · `📄 Raport` · `⚖️ Zeruj bilans` · `❓ Pomoc`.
+Menu pod polem wpisywania: `➕ Wpis` · `📊 Status` · `📈 Statystyki` · `🏗 Budowy` · `🆕 Nowa budowa` · `🕘 Ostatni wpis` · `↩️ Cofnij` · `📄 Eksport` · `⚖️ Zeruj bilans` · `❓ Pomoc`.
 
 | Komenda | Kto | Działanie |
 |---|---|---|
@@ -148,7 +148,7 @@ Menu pod polem wpisywania: `➕ Wpis` · `📊 Status` · `📈 Statystyki` · `
 | `/statystyki [okres]` | uprawnieni | roboczodni na budowach (7/30/90 dni, miesiąc, całość) |
 | `/budowy`, `/nowabudowa` | uprawnieni / rozliczani | lista budów, dodanie budowy |
 | `/ostatni`, `/cofnij` | uprawnieni | ostatni wpis, cofnięcie ostatniego |
-| `/raport [dni] [txt]` | uprawnieni | CSV z BOM (lub `.txt`) |
+| `/eksport [dni] [txt]` | uprawnieni | CSV z BOM (lub `.txt`); dawna nazwa `/raport` nadal działa |
 | `/zeruj`, `/wyczysc` | rozliczani | zerowanie bilansu / czyszczenie historii — zgoda obu |
 | `/anuluj` | rozliczani | przerwij bieżący krok |
 | `/uczestnicy` | admin | wybór dwóch osób rozliczanych |
