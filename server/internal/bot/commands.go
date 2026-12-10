@@ -37,9 +37,6 @@ func commandForLabel(text string) string {
 			return it[1]
 		}
 	}
-	if text == "📄 Raport" { // stara etykieta z klawiatur zapamiętanych w Telegramie
-		return "/eksport"
-	}
 	return ""
 }
 
@@ -144,7 +141,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 
 	if st.U1ID == 0 || st.U2ID == 0 {
 		switch cmd {
-		case "/status", "/wpis", "/ostatni", "/cofnij", "/zeruj", "/wyczysc", "/eksport", "/raport":
+		case "/status", "/wpis", "/ostatni", "/cofnij", "/zeruj", "/wyczysc", "/eksport":
 			b.send(st.GroupID, "Nie wiem jeszcze, które dwie osoby się rozliczają. Widzę tu: "+b.membersText(st)+".\nAdministrator może to ustawić komendą /uczestnicy albo w panelu: "+b.PanelURL, nil)
 			return
 		}
@@ -228,7 +225,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.send(st.GroupID, "Ostatni wpis: "+e.Date+" "+e.Time+"\n"+b.entryDesc(e, st)+stat+"\nDodał(a): "+b.name(e.ActorID), nil)
 	case "/cofnij":
 		b.cmdUndo(st, uid, participant, admin)
-	case "/eksport", "/raport": // /raport — stara nazwa
+	case "/eksport":
 		b.cmdReport(st, arg)
 	case "/zeruj", "/wyczysc":
 		b.cmdTwoPerson(st, uid, cmd, participant)
@@ -313,7 +310,11 @@ func (b *Bot) cmdReport(st *core.Instance, arg string) {
 		ext, mime = "txt", "text/plain; charset=utf-8"
 	}
 	name := fmt.Sprintf("eksport_%d_%s.%s", st.GroupID, code, ext)
-	if err := b.api.SendDocument(st.GroupID, name, mime, []byte(b.csvReport(st, cutoff)), "Zestawienie: "+label+". Bilans: "+b.balanceText(st)); err != nil {
+	report := b.csvReport(st, cutoff, label)
+	if wantsTxt {
+		report = b.txtReport(st, cutoff, label)
+	}
+	if err := b.api.SendDocument(st.GroupID, name, mime, []byte(report), "Zestawienie: "+label+". Bilans: "+b.balanceText(st)); err != nil {
 		b.send(st.GroupID, "Nie udało się wysłać pliku. Spróbuj za chwilę albo pobierz CSV z panelu: "+b.PanelURL, nil)
 	}
 }

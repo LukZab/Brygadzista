@@ -96,7 +96,7 @@ func TestAPISitesCSVBackup(t *testing.T) {
 	}
 
 	code, _, raw := e.http("GET", "/api/export.csv?group_id="+"-100500", nil)
-	if code != 200 || !strings.Contains(string(raw), "crew") {
+	if code != 200 || !strings.Contains(string(raw), "Bilans po wpisie") {
 		t.Errorf("csv: %d %q", code, raw)
 	}
 
@@ -370,5 +370,27 @@ func TestAuditLog(t *testing.T) {
 	rows, _ = m["rows"].([]any)
 	if len(rows) != 2 || rows[0].(map[string]any)["source"] != "telegram" {
 		t.Fatalf("wpis z Telegramu w dzienniku: %v", m)
+	}
+}
+
+func TestExportReadable(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	st.Entries = append(st.Entries,
+		core.Entry{ID: "x1", Date: "2026-12-08", Time: "20:10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Crew: 1, Status: core.StatusActive, Note: "Domek"},
+		core.Entry{ID: "x2", Date: "2026-12-09", Time: "20:11", Type: core.TypeSolo, ActorID: bartI, Status: core.StatusCancelled})
+	e.b.recalc(st)
+	csv := e.b.csvReport(st, "", "cały okres")
+	for _, want := range []string{"zestawienie dniówek", "Dzień tygodnia", "wtorek", "Sam, dla drugiego", "Dla kogo", "Domek"} {
+		if !strings.Contains(csv, want) {
+			t.Errorf("brak %q w CSV:\n%s", want, csv)
+		}
+	}
+	if strings.Contains(csv, "2026-12-09") || strings.Contains(csv, "group_id") {
+		t.Errorf("cofnięty wpis i pola techniczne nie powinny być w eksporcie:\n%s", csv)
+	}
+	txt := e.b.txtReport(st, "", "cały okres")
+	if !strings.Contains(txt, "Budowa: Domek") || !strings.Contains(txt, "bilans po wpisie") {
+		t.Errorf("txt:\n%s", txt)
 	}
 }

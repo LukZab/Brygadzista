@@ -148,7 +148,7 @@ Menu pod polem wpisywania: `➕ Wpis` · `📊 Status` · `📈 Statystyki` · `
 | `/statystyki [okres]` | uprawnieni | roboczodni na budowach (7/30/90 dni, miesiąc, całość) |
 | `/budowy`, `/nowabudowa` | uprawnieni / rozliczani | lista budów, dodanie budowy |
 | `/ostatni`, `/cofnij` | uprawnieni | ostatni wpis, cofnięcie ostatniego |
-| `/eksport [dni] [txt]` | uprawnieni | CSV z BOM (lub `.txt`); dawna nazwa `/raport` nadal działa |
+| `/eksport [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie; cofnięte wpisy pominięte) albo `txt` do czytania |
 | `/zeruj`, `/wyczysc` | rozliczani | zerowanie bilansu / czyszczenie historii — zgoda obu |
 | `/anuluj` | rozliczani | przerwij bieżący krok |
 | `/uczestnicy` | admin | wybór dwóch osób rozliczanych |

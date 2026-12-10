@@ -602,7 +602,7 @@ func (b *Bot) apiExportCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="brygadzista_%d.csv"`, gid))
-	_, _ = io.WriteString(w, b.csvReport(st, cutoff))
+	_, _ = io.WriteString(w, b.csvReport(st, cutoff, "cały okres"))
 }
 
 // apiBackupZip — pełny backup: config.json + inst_<gid>.json + backup_info.json (ZIP bez kompresji).
