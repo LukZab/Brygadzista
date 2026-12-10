@@ -217,6 +217,14 @@
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 194, 26, 0.16); }
     input[readonly] { opacity: 0.7; }
+    input[type="file"] { padding: 5px; cursor: pointer; font-size: 0.82rem; color: var(--muted); }
+    input[type="file"]::file-selector-button {
+      font-family: inherit; font-size: 0.82rem; font-weight: 600;
+      padding: 6px 12px; margin-right: 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #222a34; color: var(--text); cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
 
     .token-wrap { display: flex; gap: 6px; }
     .token-wrap input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; }
@@ -1303,6 +1311,10 @@
         }
       });
       const insts = appState.instances || [];
+      if (instSlots() === 0) {
+        box.innerHTML = '<div class="hint">Brak grup. Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tutaj.</div>';
+        return;
+      }
       box.innerHTML = Array.from({ length: instSlots() }, (_, idx) => {
         const inst = insts[idx] || { group_id: 0, u1_id: 0, u2_id: 0, active_days_mask: 0b00111110, prompt_time: "20:00" };
         const mask = Number(inst.active_days_mask || 0);
@@ -1310,7 +1322,7 @@
           const checked = (mask & (1 << dl.d)) !== 0 ? "checked" : "";
           return `<label class="day-toggle"><input type="checkbox" id="inst_${idx}_day_${dl.d}" ${checked} />${dl.name}</label>`;
         }).join("");
-        const title = inst.group_id ? (groupTitleById(inst.group_id) || inst.name || "Grupa") : "Wolny slot";
+        const title = inst.group_id ? (groupTitleById(inst.group_id) || inst.name || "Grupa") : (document.body.classList.contains("server") ? "Nowa grupa" : "Wolny slot");
         const ready = inst.group_id && inst.u1_id && inst.u2_id;
         const hint = !inst.group_id
           ? "Wybierz grupę, do której należy bot. Jeśli jej nie widać – dodaj bota do grupy i napisz tam /start."
@@ -1380,7 +1392,7 @@
         };
       });
 
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < instances.length; i++) {
         const old = (appState.instances || [])[i] || {};
         const oldGid = old._orig !== undefined ? old._orig : old.group_id;
         if (Number(oldGid || 0) !== 0 && Number(oldGid) !== instances[i].group_id && (old.entries || []).length > 0) {
@@ -1420,7 +1432,7 @@
           const fresh = await fetch("/api/state");
           if (fresh.ok) appState = { ...appState, ...(await fresh.json()) };
           renderConfigForm();
-          showToast("Zapisano konfigurację w LittleFS");
+          showToast(document.body.classList.contains("server") ? "Zapisano konfigurację" : "Zapisano konfigurację w LittleFS");
         }
       } catch {
         showToast("Błąd zapisu konfiguracji");
@@ -1435,7 +1447,10 @@
     }
 
     function instSlots() {
-      return document.body.classList.contains("server") ? Math.max(3, (appState.instances || []).length) : 3;
+      if (!document.body.classList.contains("server")) return 3;
+      const used = new Set((appState.instances || []).filter((i) => i.group_id).map((i) => Number(i.group_id)));
+      const unused = (appState.groups || []).filter((g) => !used.has(Number(g.id))).length;
+      return Math.min(20, used.size + unused);
     }
 
     function renderDiagnostics() {
