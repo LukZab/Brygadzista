@@ -1,0 +1,108 @@
+// Package store zapisuje konfigurację i instancje w SQLite (jeden plik, tryb WAL, transakcje).
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+
+	"brygadzista/internal/core"
+
+	_ "modernc.org/sqlite"
+)
+
+// Store — baza SQLite.
+type Store struct{ db *sql.DB }
+
+// Open otwiera (i w razie potrzeby tworzy) bazę.
+func Open(path string) (*Store, error) {
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	for _, q := range []string{
+		`CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS instances (group_id INTEGER PRIMARY KEY, data TEXT NOT NULL)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	return &Store{db: db}, nil
+}
+
+// Close zamyka bazę.
+func (s *Store) Close() error { return s.db.Close() }
+
+// GetKV czyta wartość klucza.
+func (s *Store) GetKV(key string) (string, bool) {
+	var v string
+	err := s.db.QueryRow(`SELECT value FROM kv WHERE key = ?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) || err != nil {
+		return "", false
+	}
+	return v, true
+}
+
+// SetKV zapisuje wartość klucza.
+func (s *Store) SetKV(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
+}
+
+// GetJSON / SetJSON — wygodne opakowania na struktury.
+func (s *Store) GetJSON(key string, v any) (bool, error) {
+	raw, ok := s.GetKV(key)
+	if !ok {
+		return false, nil
+	}
+	return true, json.Unmarshal([]byte(raw), v)
+}
+
+func (s *Store) SetJSON(key string, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return s.SetKV(key, string(b))
+}
+
+// SaveInstance zapisuje instancję (całość jako JSON w jednej transakcji).
+func (s *Store) SaveInstance(in *core.Instance) error {
+	b, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`INSERT INTO instances(group_id, data) VALUES(?, ?) ON CONFLICT(group_id) DO UPDATE SET data = excluded.data`, in.GroupID, string(b))
+	return err
+}
+
+// DeleteInstance usuwa instancję.
+func (s *Store) DeleteInstance(groupID int64) error {
+	_, err := s.db.Exec(`DELETE FROM instances WHERE group_id = ?`, groupID)
+	return err
+}
+
+// LoadInstances wczytuje wszystkie instancje.
+func (s *Store) LoadInstances() ([]*core.Instance, error) {
+	rows, err := s.db.Query(`SELECT data FROM instances ORDER BY group_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*core.Instance
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		in := core.NewInstance(0)
+		if err := json.Unmarshal([]byte(raw), in); err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, rows.Err()
+}

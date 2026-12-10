@@ -494,6 +494,16 @@ Pierwsze wydanie kompletne funkcjonalnie:
 
 Katalog `server/` zawiera przepisanie projektu na aplikację w **Go** (jeden statyczny plik wykonywalny) do uruchomienia w kontenerze **LXC Alpine** na Proxmoxie. Dane w SQLite, dostęp tylko z LAN, bez hasła, bez importu danych z ESP32 (dane przepisywane ręcznie). Administrator ma aktualizować Alpine komendą bota (`/aktualizuj`, tylko czat prywatny, wąska reguła `doas` dla `apk`). Firmware ESP32 (katalog główny) zostaje jako rezerwa.
 
-Etapy: **1. rdzeń logiki (`server/internal/core`) z testami — gotowy** · 2. bot (komendy, przepływ wpisu, harmonogram, `/aktualizuj`) · 3. API zgodne z `data/index.html` + SQLite · 4. skrypt instalacji Alpine (OpenRC, `doas`) · 5. test na osobnym tokenie, przełączenie bota.
+Etapy: **1. rdzeń logiki (`server/internal/core`) z testami — gotowy** · **2. bot Telegrama (`server/internal/bot`, `tg`, `store`, `cmd/brygadzista`) — gotowy** · 3. API zgodne z `data/index.html` + SQLite · 4. skrypt instalacji Alpine (OpenRC, `doas`) · 5. test na osobnym tokenie, przełączenie bota.
 
 Etap 1 (`go test ./...` w `server/`): bilans i pracownicy, rozliczenia i zmiana pary, reguły dnia, budowy (5 ostatnich + wyszukiwanie), statystyki, teksty (odmiana dni/pracowników). Różnica względem ESP32: normalizacja nazw budów składa także polskie znaki (`ł→l`, `ó→o`…) i małe litery Unicode — wyszukiwanie „mlynow” znajdzie „Młynów” (firmware ESP32 normalizuje tylko ASCII).
+
+### Etap 2 — bot w Go (gotowy)
+
+Pakiety w `server/`: `internal/core` (logika), `internal/tg` (klient Bot API, long-polling `timeout=30`), `internal/store` (SQLite, czysty Go — `modernc.org/sqlite`, bez CGO; tabele `kv` i `instances`, instancja jako JSON), `internal/bot` (komendy, przepływ wpisu z pracownikami i wyszukiwaniem budów, zgody dwuosobowe i autora, harmonogram T/T+1h/T+2h, poranne pytanie o wczorajszy automat, parowanie admina kodem, adopcja grup, migracja grupy), `internal/sysupdate` (aktualizacje Alpine), `cmd/brygadzista` (uruchomienie). Testy: `cd server && go test ./...` (bot testowany na atrapie API: parowanie, wybór osób, wpisy z ekipą, wyszukiwanie budów, reguły dnia, cofanie za zgodą, `/zeruj`, harmonogram, `/aktualizuj`).
+
+Uruchomienie (do testów): `BRYGADZISTA_TOKEN=<token> BRYGADZISTA_DB=./brygadzista.db go run ./cmd/brygadzista` — przy braku administratora w logu pojawia się kod do `/start KOD`. Zmienne: `BRYGADZISTA_TOKEN`, `BRYGADZISTA_DB` (domyślnie `brygadzista.db`), `BRYGADZISTA_TZ` (domyślnie `Europe/Warsaw`), `BRYGADZISTA_PANEL_URL`. Kompilacja dla Alpine: `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o brygadzista ./cmd/brygadzista` (statyczny plik ok. 17 MB).
+
+**`/aktualizuj`** (tylko administrator, tylko czat prywatny): bot wykonuje `doas apk update` i `apk list -u`, pokazuje listę pakietów i pyta o zgodę (przyciski „Zainstaluj / Anuluj”); po zgodzie uruchamia `doas apk upgrade` (w tle, wynik wraca na czat) i oferuje restart usługi (proces kończy się, OpenRC go podnosi). Polecenia są stałe — żadnych dowolnych komend; wymagana reguła `doas` tylko dla `apk update` i `apk upgrade` (etap 4).
+
+Brak jeszcze (kolejne etapy): API HTTP i WebUI (ustawienia instancji, w tym `crew_on`, edycja wpisów), awatary, skrypt instalacyjny Alpine.

@@ -1,0 +1,263 @@
+// Package tg to cienki klient Telegram Bot API (long-polling, wiadomości, przyciski, pliki).
+package tg
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/textproto"
+	"strings"
+	"time"
+)
+
+type User struct {
+	ID                      int64  `json:"id"`
+	IsBot                   bool   `json:"is_bot"`
+	FirstName               string `json:"first_name"`
+	LastName                string `json:"last_name"`
+	Username                string `json:"username"`
+	CanReadAllGroupMessages bool   `json:"can_read_all_group_messages"`
+}
+
+// FullName — imię i nazwisko (zapasowo @username).
+func (u User) FullName() string {
+	n := strings.TrimSpace(u.FirstName + " " + u.LastName)
+	if n == "" && u.Username != "" {
+		n = "@" + u.Username
+	}
+	return n
+}
+
+type Chat struct {
+	ID    int64  `json:"id"`
+	Type  string `json:"type"`
+	Title string `json:"title"`
+}
+
+type Message struct {
+	MessageID       int64  `json:"message_id"`
+	From            *User  `json:"from"`
+	Chat            Chat   `json:"chat"`
+	Date            int64  `json:"date"`
+	Text            string `json:"text"`
+	NewChatMembers  []User `json:"new_chat_members"`
+	MigrateToChatID int64  `json:"migrate_to_chat_id"`
+}
+
+type CallbackQuery struct {
+	ID      string   `json:"id"`
+	From    User     `json:"from"`
+	Message *Message `json:"message"`
+	Data    string   `json:"data"`
+}
+
+type ChatMemberUpdated struct {
+	Chat          Chat `json:"chat"`
+	From          User `json:"from"`
+	NewChatMember struct {
+		Status string `json:"status"`
+	} `json:"new_chat_member"`
+}
+
+type Update struct {
+	UpdateID      int64              `json:"update_id"`
+	Message       *Message           `json:"message"`
+	CallbackQuery *CallbackQuery     `json:"callback_query"`
+	MyChatMember  *ChatMemberUpdated `json:"my_chat_member"`
+}
+
+// Button — przycisk inline (Text + callback Data).
+type Button struct{ Text, Data string }
+
+// Inline — klawiatura inline (wiersze przycisków).
+type Inline [][]Button
+
+// ReplyKB — stała klawiatura pod polem wpisywania.
+type ReplyKB [][]string
+
+type Command struct {
+	Command     string `json:"command"`
+	Description string `json:"description"`
+}
+
+// API — to, czego potrzebuje bot (ułatwia testy z atrapą).
+type API interface {
+	Send(chat int64, text string, markup any) (int64, error)
+	Edit(chat, msg int64, text string, markup any) error
+	AnswerCallback(id, text string) error
+	SendDocument(chat int64, name, mime string, data []byte, caption string) error
+	GetUpdates(offset int64, timeoutSec int) ([]Update, error)
+	GetMe() (User, error)
+	GetChatAdministrators(chat int64) ([]User, error)
+	SetMyCommands(cmds []Command) error
+}
+
+// Client — prawdziwy klient HTTP.
+type Client struct {
+	token string
+	http  *http.Client
+	base  string
+}
+
+func NewClient(token string) *Client {
+	return &Client{token: token, http: &http.Client{Timeout: 60 * time.Second}, base: "https://api.telegram.org"}
+}
+
+func markupValue(m any) any {
+	switch v := m.(type) {
+	case nil:
+		return nil
+	case Inline:
+		rows := make([][]map[string]string, len(v))
+		for i, r := range v {
+			for _, b := range r {
+				rows[i] = append(rows[i], map[string]string{"text": b.Text, "callback_data": b.Data})
+			}
+		}
+		return map[string]any{"inline_keyboard": rows}
+	case ReplyKB:
+		rows := make([][]map[string]string, len(v))
+		for i, r := range v {
+			for _, t := range r {
+				rows[i] = append(rows[i], map[string]string{"text": t})
+			}
+		}
+		return map[string]any{"keyboard": rows, "resize_keyboard": true, "is_persistent": true}
+	}
+	return m
+}
+
+type apiResp struct {
+	OK          bool            `json:"ok"`
+	Result      json.RawMessage `json:"result"`
+	Description string          `json:"description"`
+}
+
+func (c *Client) call(ctx context.Context, method string, params any, out any) error {
+	body, _ := json.Marshal(params)
+	req, err := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/bot%s/%s", c.base, c.token, method), bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	var ar apiResp
+	if err := json.Unmarshal(raw, &ar); err != nil {
+		return fmt.Errorf("telegram %s: %v", method, err)
+	}
+	if !ar.OK {
+		return fmt.Errorf("telegram %s: %s", method, ar.Description)
+	}
+	if out != nil {
+		return json.Unmarshal(ar.Result, out)
+	}
+	return nil
+}
+
+func (c *Client) Send(chat int64, text string, markup any) (int64, error) {
+	p := map[string]any{"chat_id": chat, "text": text}
+	if mv := markupValue(markup); mv != nil {
+		p["reply_markup"] = mv
+	}
+	var m Message
+	if err := c.call(context.Background(), "sendMessage", p, &m); err != nil {
+		return 0, err
+	}
+	return m.MessageID, nil
+}
+
+func (c *Client) Edit(chat, msg int64, text string, markup any) error {
+	p := map[string]any{"chat_id": chat, "message_id": msg, "text": text}
+	if mv := markupValue(markup); mv != nil {
+		p["reply_markup"] = mv
+	}
+	return c.call(context.Background(), "editMessageText", p, nil)
+}
+
+func (c *Client) AnswerCallback(id, text string) error {
+	p := map[string]any{"callback_query_id": id}
+	if text != "" {
+		p["text"] = text
+	}
+	return c.call(context.Background(), "answerCallbackQuery", p, nil)
+}
+
+func (c *Client) GetUpdates(offset int64, timeoutSec int) ([]Update, error) {
+	p := map[string]any{"timeout": timeoutSec, "allowed_updates": []string{"message", "callback_query", "my_chat_member"}}
+	if offset == -1 {
+		p["offset"] = -1
+		p["limit"] = 1
+	} else {
+		p["offset"] = offset
+		p["limit"] = 20
+	}
+	var ups []Update
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutSec+15)*time.Second)
+	defer cancel()
+	err := c.call(ctx, "getUpdates", p, &ups)
+	return ups, err
+}
+
+func (c *Client) GetMe() (User, error) {
+	var u User
+	err := c.call(context.Background(), "getMe", map[string]any{}, &u)
+	return u, err
+}
+
+func (c *Client) GetChatAdministrators(chat int64) ([]User, error) {
+	var res []struct {
+		User User `json:"user"`
+	}
+	if err := c.call(context.Background(), "getChatAdministrators", map[string]any{"chat_id": chat}, &res); err != nil {
+		return nil, err
+	}
+	out := make([]User, 0, len(res))
+	for _, r := range res {
+		out = append(out, r.User)
+	}
+	return out, nil
+}
+
+func (c *Client) SetMyCommands(cmds []Command) error {
+	if err := c.call(context.Background(), "setMyCommands", map[string]any{"commands": cmds}, nil); err != nil {
+		return err
+	}
+	return c.call(context.Background(), "setChatMenuButton", map[string]any{"menu_button": map[string]string{"type": "commands"}}, nil)
+}
+
+func (c *Client) SendDocument(chat int64, name, mime string, data []byte, caption string) error {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	_ = w.WriteField("chat_id", fmt.Sprint(chat))
+	if caption != "" {
+		_ = w.WriteField("caption", caption)
+	}
+	h := textproto.MIMEHeader{}
+	h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="document"; filename="%s"`, name))
+	h.Set("Content-Type", mime)
+	part, _ := w.CreatePart(h)
+	_, _ = part.Write(data)
+	_ = w.Close()
+	req, _ := http.NewRequest("POST", fmt.Sprintf("%s/bot%s/sendDocument", c.base, c.token), &buf)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	var ar apiResp
+	if json.Unmarshal(raw, &ar) != nil || !ar.OK {
+		return fmt.Errorf("telegram sendDocument: %s", ar.Description)
+	}
+	return nil
+}

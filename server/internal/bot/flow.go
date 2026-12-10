@@ -1,0 +1,421 @@
+package bot
+
+import (
+	"strconv"
+	"strings"
+
+	"brygadzista/internal/core"
+	"brygadzista/internal/tg"
+)
+
+func inlineOf(pairs [][2]string) tg.Inline {
+	var row []tg.Button
+	for _, p := range pairs {
+		row = append(row, tg.Button{Text: p[0], Data: p[1]})
+	}
+	return tg.Inline{row}
+}
+
+func (b *Bot) menuKb() tg.Inline {
+	return tg.Inline{
+		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, na rzecz drugiego", Data: "e:o"}},
+		{{Text: "👤 Solo", Data: "e:x"}},
+	}
+}
+
+func (b *Bot) sendMenu(st *core.Instance, text string) {
+	b.send(st.GroupID, text, b.menuKb())
+}
+
+func (b *Bot) crewDefault(st *core.Instance, uid int64) uint8 {
+	switch uid {
+	case st.U1ID:
+		return st.CrewDefU1
+	case st.U2ID:
+		return st.CrewDefU2
+	}
+	return 0
+}
+
+// crewOwner — osoba, której pracownicy liczą się do bilansu (przy together: gość).
+func crewOwner(st *core.Instance, a *await) int64 {
+	if a.typ == core.TypeTogether {
+		return st.OtherUser(a.target)
+	}
+	return a.actor
+}
+
+func (b *Bot) showHostPrompt(st *core.Instance, a *await) {
+	a.step = awHost
+	kb := tg.Inline{
+		{{Text: "Na rzecz: " + b.name(st.U1ID), Data: "h:1"}},
+		{{Text: "Na rzecz: " + b.name(st.U2ID), Data: "h:2"}},
+		{{Text: "Anuluj", Data: "c"}},
+	}
+	b.prompt(st, a, b.name(a.actor)+", na rzecz kogo dziś pracowaliście?", kb)
+}
+
+// prompt edytuje wiadomość z pytaniem (albo wysyła nową i zapamiętuje jej id).
+func (b *Bot) prompt(st *core.Instance, a *await, text string, kb tg.Inline) {
+	if a.promptMsg > 0 {
+		b.edit(st.GroupID, a.promptMsg, text, kb)
+		return
+	}
+	a.promptMsg = b.send(st.GroupID, text, kb)
+}
+
+func (b *Bot) afterTypeChosen(st *core.Instance, a *await) {
+	a.crew, a.crewHost = 0, 0
+	if st.CrewOn {
+		if a.typ == core.TypeTogether {
+			a.crewHost = b.crewDefault(st, a.target) // ekipa gospodarza: tylko statystyki
+		}
+		b.showCrewPrompt(st, a)
+		return
+	}
+	b.showNotePrompt(st, a)
+}
+
+func (b *Bot) showCrewPrompt(st *core.Instance, a *await) {
+	a.step = awCrew
+	who := crewOwner(st, a)
+	def := b.crewDefault(st, who)
+	var kb tg.Inline
+	if def > 0 {
+		kb = append(kb, []tg.Button{{Text: "Jak zwykle: +" + strconv.Itoa(int(def)), Data: "w:" + strconv.Itoa(int(def))}})
+	}
+	kb = append(kb,
+		[]tg.Button{{Text: "Brak", Data: "w:0"}, {Text: "+1", Data: "w:1"}, {Text: "+2", Data: "w:2"}, {Text: "+3", Data: "w:3"}},
+		[]tg.Button{{Text: "+4", Data: "w:4"}, {Text: "+5", Data: "w:5"}, {Text: "Anuluj", Data: "c"}})
+	b.prompt(st, a, "👷 Ilu pracowników dodatkowo pracowało dziś z: "+b.name(who)+"?", kb)
+}
+
+func (b *Bot) showNotePrompt(st *core.Instance, a *await) {
+	a.step = awNote
+	owner := core.SiteOwnerForEntry(a.typ, a.actor, a.target)
+	sugg := st.SuggestSites(owner)
+	a.suggested = a.suggested[:0]
+	for _, s := range sugg {
+		a.suggested = append(a.suggested, s.Name)
+	}
+	var title string
+	switch a.typ {
+	case core.TypeSolo:
+		title = "👤 " + b.name(a.actor) + " — dzień solo"
+	case core.TypeTogether:
+		title = "👥 Wspólny dzień, na rzecz: " + b.name(a.target)
+	default:
+		title = "🔧 " + b.name(a.actor) + " — dzień sam, na rzecz: " + b.name(a.target)
+	}
+	txt := title + ".\nWybierz budowę (lista należy do: " + b.name(owner) + ")"
+	more := st.SiteCount(owner) > len(a.suggested)
+	switch {
+	case len(a.suggested) == 0:
+		txt += ". Nie ma jeszcze żadnej — dodaj pierwszą przyciskiem poniżej."
+	case more:
+		txt += " — ostatnio używane. Pozostałe znajdziesz przyciskiem „Szukaj”."
+	default:
+		txt += "."
+	}
+	var kb tg.Inline
+	for i, n := range a.suggested {
+		kb = append(kb, []tg.Button{{Text: n, Data: "n:" + strconv.Itoa(i)}})
+	}
+	if more {
+		kb = append(kb, []tg.Button{{Text: "🔍 Szukaj budowy", Data: "n:s"}})
+	}
+	kb = append(kb, []tg.Button{{Text: "➕ Nowa budowa", Data: "n:+"}},
+		[]tg.Button{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}})
+	b.prompt(st, a, txt, kb)
+}
+
+func (b *Bot) replyHint() string {
+	if b.botSeesAll {
+		return "."
+	}
+	return " (jako odpowiedź na tę wiadomość)."
+}
+
+// finalizeEntry zapisuje wpis z przebiegu w Telegramie.
+func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
+	note := core.TruncateName(rawNote, 160)
+	date := a.targetDate
+	if date == "" {
+		date = b.today()
+	}
+	actor := a.actor
+
+	var e *core.Entry
+	if a.fixingYesterday && a.targetEntryID != "" {
+		e = st.FindEntry(a.targetEntryID)
+	}
+	if e == nil {
+		e = core.FindAutoEntry(st, date, actor) // wpis ręczny zastępuje własny automat z tego dnia
+	}
+	var site *core.Site
+	if note != "" {
+		site = st.GetOrCreateSite(core.SiteOwnerForEntry(a.typ, actor, a.target), note)
+	}
+	if site != nil {
+		note = site.Name
+		st.TouchSite(site)
+	}
+	if e == nil {
+		st.Entries = append(st.Entries, core.Entry{ID: core.NewEntryID(b.Now(), actor), Date: date, Time: b.Now().Format("15:04")})
+		e = &st.Entries[len(st.Entries)-1]
+	}
+	e.Type, e.ActorID, e.TargetID, e.Note = a.typ, actor, a.target, note
+	e.SiteID = 0
+	if site != nil {
+		e.SiteID = site.ID
+	}
+	e.Crew, e.CrewHost = a.crew, a.crewHost
+	e.Status, e.AutoPending = core.StatusActive, false
+
+	if a.typ == core.TypeTogether { // wspólny dzień pokrywa obie osoby
+		if other := core.FindAutoEntry(st, date, st.OtherUser(actor)); other != nil {
+			other.Status, other.AutoPending = core.StatusCancelled, false
+		}
+	}
+	b.recalc(st)
+	desc := core.Entry{Type: a.typ, ActorID: actor, TargetID: a.target, Note: note, Crew: a.crew, CrewHost: a.crewHost}
+	done := "✅ Zapisane (" + date + "): " + b.entryDesc(&desc, st) + "\nBilans: " + b.balanceText(st)
+	pid := a.promptMsg
+	*a = await{}
+	b.save(st)
+	b.edit(st.GroupID, pid, done, nil)
+}
+
+func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID string) {
+	a := b.awFor(st, from)
+	if a == nil {
+		b.answer(cbID, "Wpisy dodają tylko osoby rozliczane w tej grupie.")
+		return
+	}
+	if st.U1ID == 0 || st.U2ID == 0 {
+		b.answer(cbID, "Najpierw trzeba wskazać dwie osoby rozliczane.")
+		return
+	}
+	today := b.today()
+	fixing := a.active && a.step == awType && a.fixingYesterday
+	if !fixing {
+		if dup := b.duplicateReason(st, today, from, kind); dup != "" {
+			b.answer(cbID, "")
+			b.send(st.GroupID, dup, nil)
+			return
+		}
+		*a = await{}
+		core.ApprovePendingAutos(st, today) // nowy wpis bez poprawki zatwierdza wczorajsze automaty
+		a.targetDate = today
+	}
+	a.active = true
+	a.actor = from
+	b.answer(cbID, "")
+	switch kind {
+	case 's':
+		a.typ = core.TypeTogether
+		b.showHostPrompt(st, a)
+	case 'o':
+		a.typ = core.TypeAlone
+		a.target = st.OtherUser(from)
+		b.afterTypeChosen(st, a)
+	default:
+		a.typ = core.TypeSolo
+		a.target = 0
+		b.afterTypeChosen(st, a)
+	}
+}
+
+func (b *Bot) duplicateReason(st *core.Instance, date string, actor int64, kind byte) string {
+	typ := map[byte]string{'s': core.TypeTogether, 'o': core.TypeAlone}[kind]
+	if typ == "" {
+		typ = core.TypeSolo
+	}
+	if r := core.EntryConflict(st, date, typ, actor, "", b.name); r != "" {
+		return r + "\nJeśli to pomyłka, użyj /cofnij."
+	}
+	return ""
+}
+
+// handleCallback obsługuje naciśnięcia przycisków inline.
+func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
+	if cq.Message == nil {
+		b.answer(cq.ID, "")
+		return
+	}
+	chat, mid, from, data := cq.Message.Chat.ID, cq.Message.MessageID, cq.From.ID, cq.Data
+	st := b.inst[chat]
+	if st == nil || !b.authorized(st, from) {
+		b.answer(cq.ID, "")
+		return
+	}
+	b.upsertUser(from, cq.From.FullName())
+	b.noteMember(st, from)
+
+	if len(data) == 3 && strings.HasPrefix(data, "e:") {
+		b.handleMenuChoice(st, from, data[2], cq.ID)
+		return
+	}
+	if len(data) > 2 && (strings.HasPrefix(data, "s:") || strings.HasPrefix(data, "r:")) {
+		b.answer(cq.ID, "")
+		code := data[2:]
+		cmd, label := "/statystyki", "Statystyki — przygotowuję…"
+		if data[0] == 'r' {
+			cmd, label = "/raport", "Raport — przygotowuję…"
+		}
+		b.edit(chat, mid, label, nil)
+		arg := code
+		switch code {
+		case "m":
+			arg = "miesiąc"
+		case "a":
+			arg = "całość"
+		}
+		b.handleGroupCommand(st, from, cmd, arg)
+		return
+	}
+	if strings.HasPrefix(data, "k:") && len(data) > 4 { // zgoda autora na cofnięcie jego wpisu
+		yes := data[2] == 'y'
+		eid := data[4:]
+		te := st.FindEntry(eid)
+		if te == nil || te.Status == core.StatusCancelled {
+			b.answer(cq.ID, "Ten wpis jest już cofnięty.")
+			b.edit(chat, mid, "Ten wpis jest już cofnięty.", nil)
+			return
+		}
+		if from != te.ActorID && from != b.cfg.AdminID {
+			b.answer(cq.ID, "O zgodzie decyduje autor wpisu.")
+			return
+		}
+		b.answer(cq.ID, "")
+		if !yes {
+			b.edit(chat, mid, "Autor nie wyraził zgody — wpis zostaje.", nil)
+			return
+		}
+		what := b.entryDesc(te, st)
+		te.Status, te.AutoPending = core.StatusCancelled, false
+		b.recalc(st)
+		b.save(st)
+		b.edit(chat, mid, "↩️ Cofnięte za zgodą autora: "+what+"\nBilans: "+b.balanceText(st), nil)
+		return
+	}
+	if strings.HasPrefix(data, "p:") { // wybór uczestników rozliczenia przez admina
+		if from != b.cfg.AdminID {
+			b.answer(cq.ID, "Tylko administrator wybiera uczestników.")
+			return
+		}
+		arg := data[2:]
+		if arg == "r" {
+			st.U1ID, st.U2ID = 0, 0
+		} else if pick, err := strconv.ParseInt(arg, 10, 64); err == nil && pick != 0 && pick != st.U1ID && pick != st.U2ID {
+			if st.U1ID == 0 {
+				st.U1ID = pick
+			} else if st.U2ID == 0 {
+				st.U2ID = pick
+			}
+		}
+		if st.U1ID != 0 && st.U2ID != 0 {
+			b.recalc(st)
+		}
+		b.save(st)
+		var txt string
+		var kb tg.Inline
+		if st.U1ID != 0 && st.U2ID != 0 {
+			txt = "✅ Rozliczają się: " + b.name(st.U1ID) + " i " + b.name(st.U2ID) + ".\nPrzypomnienia przychodzą o " + st.PromptTime + " w dni robocze — godzinę i dni zmienisz w panelu: " + b.PanelURL
+			kb = tg.Inline{{{Text: "Zmień wybór", Data: "p:r"}}}
+		} else {
+			txt = "Kto się rozlicza? Wybierz dwie osoby (najpierw pierwszą, potem drugą)."
+			if st.U1ID != 0 {
+				txt += "\nPierwsza: " + b.name(st.U1ID)
+			}
+			for _, m := range st.Members {
+				if m != st.U1ID {
+					kb = append(kb, []tg.Button{{Text: b.name(m), Data: "p:" + strconv.FormatInt(m, 10)}})
+				}
+			}
+		}
+		b.answer(cq.ID, "")
+		b.edit(chat, mid, txt, kb)
+		return
+	}
+	if strings.HasPrefix(data, "f:") { // poprawa / zatwierdzenie wczorajszego automatu
+		a := b.awFor(st, from)
+		if a == nil {
+			b.answer(cq.ID, "To pytanie dotyczy osób rozliczanych w grupie.")
+			return
+		}
+		today := b.today()
+		if data == "f:n" {
+			core.ApprovePendingAutos(st, today)
+			b.save(st)
+			b.answer(cq.ID, "")
+			b.edit(chat, mid, "Zatwierdziłem wczorajsze wpisy automatyczne. Co wpisać za dziś?", b.menuKb())
+			return
+		}
+		var pe *core.Entry
+		for i := range st.Entries {
+			e := &st.Entries[i]
+			if e.AutoPending && e.Status == core.StatusAuto && e.ActorID == from && e.Date != today {
+				pe = e
+				break
+			}
+		}
+		if pe == nil {
+			b.answer(cq.ID, "Nie widzę Twojego wpisu automatycznego do poprawy.")
+			return
+		}
+		*a = await{active: true, step: awType, fixingYesterday: true, actor: from, targetEntryID: pe.ID, targetDate: pe.Date, promptMsg: mid}
+		b.answer(cq.ID, "")
+		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", b.menuKb())
+		return
+	}
+
+	a := b.awFor(st, from)
+	if a == nil || !a.active || a.promptMsg != mid {
+		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /wpis.")
+		return
+	}
+	if data == "c" {
+		*a = await{}
+		b.answer(cq.ID, "")
+		b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /wpis.", nil)
+		return
+	}
+	switch {
+	case strings.HasPrefix(data, "h:") && a.step == awHost:
+		a.typ = core.TypeTogether
+		if data == "h:1" {
+			a.target = st.U1ID
+		} else {
+			a.target = st.U2ID
+		}
+		b.answer(cq.ID, "")
+		b.afterTypeChosen(st, a)
+	case strings.HasPrefix(data, "w:") && a.step == awCrew:
+		n, _ := strconv.Atoi(data[2:])
+		a.crew = uint8(max(0, min(n, core.MaxCrew)))
+		b.answer(cq.ID, "")
+		b.showNotePrompt(st, a)
+	case strings.HasPrefix(data, "n:") && a.step == awNote:
+		b.answer(cq.ID, "")
+		switch data {
+		case "n:+":
+			b.prompt(st, a, "Napisz nazwę nowej budowy"+b.replyHint(), tg.Inline{{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}}})
+		case "n:s":
+			b.prompt(st, a, "Napisz fragment nazwy budowy, której szukasz"+b.replyHint(), tg.Inline{{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}}})
+		case "n:=":
+			b.finalizeEntry(st, a, a.pendingNewSite)
+		case "n:-":
+			b.finalizeEntry(st, a, "")
+		default:
+			i, _ := strconv.Atoi(data[2:])
+			note := ""
+			if i >= 0 && i < len(a.suggested) {
+				note = a.suggested[i]
+			}
+			b.finalizeEntry(st, a, note)
+		}
+	default:
+		b.answer(cq.ID, "")
+	}
+}

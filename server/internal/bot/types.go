@@ -1,0 +1,246 @@
+// Package bot zawiera logikę bota Telegrama: komendy, przepływ wpisu, zgody, harmonogram.
+package bot
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"brygadzista/internal/core"
+	"brygadzista/internal/sysupdate"
+	"brygadzista/internal/tg"
+)
+
+const MaxInstances = 20
+
+// Config — konfiguracja globalna (zapisywana w bazie).
+type Config struct {
+	TgToken       string           `json:"tg_token"`
+	AdminID       int64            `json:"admin_id"`
+	PrivacyWarned bool             `json:"privacy_warned"`
+	Users         map[int64]string `json:"users"`  // id → imię i nazwisko z Telegrama
+	Groups        map[int64]string `json:"groups"` // grupy, do których należy bot: id → tytuł
+}
+
+// Storage — to, czego bot potrzebuje od warstwy zapisu.
+type Storage interface {
+	SaveConfig(*Config) error
+	SaveInstance(*core.Instance) error
+	DeleteInstance(groupID int64) error
+	GetKV(key string) (string, bool)
+	SetKV(key, value string) error
+}
+
+// Kroki oczekiwania na odpowiedź użytkownika.
+const (
+	awNone = iota
+	awType
+	awHost
+	awCrew
+	awNote
+	awNewSite
+)
+
+// await — stan wpisu w toku dla jednej osoby (tylko w pamięci).
+type await struct {
+	active          bool
+	step            int
+	typ             string
+	actor, target   int64
+	fixingYesterday bool
+	targetDate      string
+	targetEntryID   string
+	promptMsg       int64
+	suggested       []string
+	pendingNewSite  string
+	crew, crewHost  uint8
+}
+
+type pendingAction struct {
+	action               string // "zero" | "clean"
+	initiator            int64
+	confirmedA, confirm2 bool
+	expires              time.Time
+}
+
+type awKey struct{ group, user int64 }
+
+// Bot — stan i obsługa.
+type Bot struct {
+	mu      sync.Mutex
+	api     tg.API
+	store   Storage
+	cfg     *Config
+	inst    map[int64]*core.Instance
+	aw      map[awKey]*await
+	pending map[int64]*pendingAction
+	kbSent  map[int64]bool
+
+	Now      func() time.Time
+	PanelURL string
+
+	botUsername string
+	botSeesAll  bool
+	pairCode    string
+	pairFail    int
+
+	Updater sysupdate.Runner
+	Restart func() // restart usługi po aktualizacji (ustawiane w main)
+	updBusy bool
+}
+
+// New tworzy bota. instances — wczytane z bazy.
+func New(api tg.API, store Storage, cfg *Config, instances []*core.Instance) *Bot {
+	if cfg.Users == nil {
+		cfg.Users = map[int64]string{}
+	}
+	if cfg.Groups == nil {
+		cfg.Groups = map[int64]string{}
+	}
+	b := &Bot{api: api, store: store, cfg: cfg, inst: map[int64]*core.Instance{}, aw: map[awKey]*await{},
+		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local"}
+	for _, in := range instances {
+		b.inst[in.GroupID] = in
+	}
+	return b
+}
+
+// SetPairCode ustawia kod parowania administratora (gdy brak admina).
+func (b *Bot) SetPairCode(code string) { b.pairCode = code }
+
+// SetBotInfo zapisuje nazwę bota (do rozpoznawania komend /cmd@bot).
+func (b *Bot) SetBotInfo(username string, canReadAll bool) {
+	b.botUsername = username
+	b.botSeesAll = canReadAll
+}
+
+// ---- pomocnicze ----
+
+func (b *Bot) name(uid int64) string {
+	if n := b.cfg.Users[uid]; n != "" {
+		return n
+	}
+	return fmt.Sprintf("ID %d", uid)
+}
+
+func (b *Bot) today() string { return b.Now().Format("2006-01-02") }
+
+func (b *Bot) save(st *core.Instance) {
+	if err := b.store.SaveInstance(st); err != nil {
+		fmt.Println("błąd zapisu instancji:", err)
+	}
+}
+
+func (b *Bot) saveCfg() {
+	if err := b.store.SaveConfig(b.cfg); err != nil {
+		fmt.Println("błąd zapisu konfiguracji:", err)
+	}
+}
+
+func (b *Bot) recalc(st *core.Instance) { core.Recalculate(st, b.Now()) }
+
+func (b *Bot) send(chat int64, text string, markup any) int64 {
+	id, err := b.api.Send(chat, text, markup)
+	if err != nil {
+		fmt.Println("send:", err)
+	}
+	return id
+}
+
+func (b *Bot) edit(chat, msg int64, text string, markup any) {
+	if msg <= 0 {
+		b.send(chat, text, markup)
+		return
+	}
+	if err := b.api.Edit(chat, msg, text, markup); err != nil {
+		fmt.Println("edit:", err)
+	}
+}
+
+func (b *Bot) answer(id, text string) { _ = b.api.AnswerCallback(id, text) }
+
+func (b *Bot) nameFn() core.Namer { return b.name }
+
+func (b *Bot) groupLabel(st *core.Instance) string {
+	if st.Name != "" {
+		return st.Name
+	}
+	return fmt.Sprintf("grupa %d", st.GroupID)
+}
+
+func (b *Bot) membersText(st *core.Instance) string {
+	var p []string
+	for _, m := range st.Members {
+		p = append(p, b.name(m))
+	}
+	if len(p) == 0 {
+		return "nikogo jeszcze nie widzę"
+	}
+	return strings.Join(p, ", ")
+}
+
+func (b *Bot) balanceText(st *core.Instance) string { return core.BalanceText(st, b.name) }
+func (b *Bot) entryDesc(e *core.Entry, st *core.Instance) string {
+	return core.EntryDesc(e, st, b.name)
+}
+
+func (b *Bot) authorized(st *core.Instance, uid int64) bool {
+	return uid != 0 && (uid == st.U1ID || uid == st.U2ID || uid == b.cfg.AdminID)
+}
+
+func (b *Bot) awFor(st *core.Instance, uid int64) *await {
+	if !st.IsParticipant(uid) {
+		return nil
+	}
+	k := awKey{st.GroupID, uid}
+	a := b.aw[k]
+	if a == nil {
+		a = &await{}
+		b.aw[k] = a
+	}
+	return a
+}
+
+func (b *Bot) noteMember(st *core.Instance, uid int64) {
+	if uid == 0 {
+		return
+	}
+	for _, m := range st.Members {
+		if m == uid {
+			return
+		}
+	}
+	st.Members = append(st.Members, uid)
+	b.save(st)
+}
+
+func (b *Bot) upsertUser(uid int64, name string) {
+	if uid == 0 || name == "" {
+		return
+	}
+	if b.cfg.Users[uid] != name {
+		b.cfg.Users[uid] = name
+		b.saveCfg()
+	}
+}
+
+// RunWithContext uruchamia pętlę odbioru aktualizacji i harmonogram aż do anulowania ctx.
+func (b *Bot) Run(ctx context.Context) {
+	go func() {
+		t := time.NewTicker(15 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				b.mu.Lock()
+				b.CheckSchedule()
+				b.mu.Unlock()
+			}
+		}
+	}()
+	b.pollLoop(ctx)
+}

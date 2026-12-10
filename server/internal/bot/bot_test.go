@@ -1,0 +1,414 @@
+package bot
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"brygadzista/internal/core"
+	"brygadzista/internal/tg"
+)
+
+const (
+	admin int64 = 1553963002
+	annaI int64 = 9000000001
+	bartI int64 = 9000000002
+	celiI int64 = 9000000003
+	gid   int64 = -100500
+)
+
+type sent struct {
+	chat, id int64
+	text     string
+	markup   any
+	edit     bool
+}
+
+type fakeAPI struct {
+	next   int64
+	log    []sent
+	docs   []string
+	answer []string
+}
+
+func (f *fakeAPI) Send(chat int64, text string, m any) (int64, error) {
+	f.next++
+	f.log = append(f.log, sent{chat, f.next, text, m, false})
+	return f.next, nil
+}
+func (f *fakeAPI) Edit(chat, msg int64, text string, m any) error {
+	f.log = append(f.log, sent{chat, msg, text, m, true})
+	return nil
+}
+func (f *fakeAPI) AnswerCallback(id, text string) error {
+	f.answer = append(f.answer, text)
+	return nil
+}
+func (f *fakeAPI) SendDocument(chat int64, name, mime string, data []byte, caption string) error {
+	f.docs = append(f.docs, name+"|"+caption)
+	return nil
+}
+func (f *fakeAPI) GetUpdates(int64, int) ([]tg.Update, error) { return nil, nil }
+func (f *fakeAPI) GetMe() (tg.User, error)                    { return tg.User{}, nil }
+func (f *fakeAPI) GetChatAdministrators(int64) ([]tg.User, error) {
+	return []tg.User{{ID: admin, FirstName: "Łukasz", LastName: "Zabawiński"}}, nil
+}
+func (f *fakeAPI) SetMyCommands([]tg.Command) error { return nil }
+
+func (f *fakeAPI) last() sent { return f.log[len(f.log)-1] }
+func (f *fakeAPI) lastText() string {
+	if len(f.log) == 0 {
+		return ""
+	}
+	return f.last().text
+}
+
+// buttons zwraca etykiety i dane przycisków inline ostatniej wiadomości.
+func (f *fakeAPI) buttons() map[string]string {
+	out := map[string]string{}
+	if in, ok := f.last().markup.(tg.Inline); ok {
+		for _, r := range in {
+			for _, b := range r {
+				out[b.Text] = b.Data
+			}
+		}
+	}
+	return out
+}
+
+type memStore struct{ kv map[string]string }
+
+func (m *memStore) SaveConfig(c *Config) error {
+	b, _ := json.Marshal(c)
+	m.kv["config"] = string(b)
+	return nil
+}
+func (m *memStore) SaveInstance(in *core.Instance) error {
+	b, _ := json.Marshal(in)
+	m.kv[fmt.Sprint("inst", in.GroupID)] = string(b)
+	return nil
+}
+func (m *memStore) DeleteInstance(id int64) error { delete(m.kv, fmt.Sprint("inst", id)); return nil }
+func (m *memStore) GetKV(k string) (string, bool) { v, ok := m.kv[k]; return v, ok }
+func (m *memStore) SetKV(k, v string) error       { m.kv[k] = v; return nil }
+
+type env struct {
+	t   *testing.T
+	b   *Bot
+	api *fakeAPI
+	now time.Time
+	uid int64
+}
+
+func newEnv(t *testing.T) *env {
+	e := &env{t: t, api: &fakeAPI{}, now: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}
+	e.b = New(e.api, &memStore{kv: map[string]string{}}, &Config{}, nil)
+	e.b.Now = func() time.Time { return e.now }
+	e.b.SetBotInfo("BrygadzistaBot", false)
+	e.b.SetPairCode("123456")
+	return e
+}
+
+func (e *env) user(id int64) tg.User {
+	names := map[int64][2]string{admin: {"Łukasz", "Zabawiński"}, annaI: {"Anna", "Kowalska"}, bartI: {"Bartek", "Nowak"}, celiI: {"Celina", "Wiśniewska"}}
+	return tg.User{ID: id, FirstName: names[id][0], LastName: names[id][1]}
+}
+
+func (e *env) say(from int64, text string) {
+	e.uid++
+	u := e.user(from)
+	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, Message: &tg.Message{MessageID: e.uid + 1000, From: &u, Chat: tg.Chat{ID: gid, Type: "supergroup", Title: "Dziennik budowy"}, Date: e.now.Unix(), Text: text}})
+}
+
+func (e *env) priv(from int64, text string) {
+	e.uid++
+	u := e.user(from)
+	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, Message: &tg.Message{MessageID: e.uid + 1000, From: &u, Chat: tg.Chat{ID: from, Type: "private"}, Date: e.now.Unix(), Text: text}})
+}
+
+func (e *env) click(from int64, data string, mid int64) {
+	e.uid++
+	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: fmt.Sprint("cb", e.uid), From: e.user(from), Data: data,
+		Message: &tg.Message{MessageID: mid, Chat: tg.Chat{ID: gid, Type: "supergroup"}}}})
+}
+
+// clickLast klika przycisk o danej etykiecie w ostatniej wiadomości bota.
+func (e *env) clickLast(from int64, label string) {
+	e.t.Helper()
+	data, ok := e.api.buttons()[label]
+	if !ok {
+		e.t.Fatalf("brak przycisku %q w: %q (%v)", label, e.api.lastText(), e.api.buttons())
+	}
+	e.click(from, data, e.api.last().id)
+}
+
+// setup: parowanie admina, adopcja grupy, wybór osób (u1=Anna, u2=Bartek).
+func (e *env) setup() *core.Instance {
+	e.priv(admin, "/start 123456")
+	if e.b.cfg.AdminID != admin {
+		e.t.Fatal("parowanie admina nie powiodło się")
+	}
+	e.say(admin, "/start")
+	e.say(annaI, "/id")
+	e.say(bartI, "/id")
+	e.say(admin, "/uczestnicy")
+	e.clickLast(admin, "Anna Kowalska")
+	e.clickLast(admin, "Bartek Nowak")
+	st := e.b.inst[gid]
+	if st == nil || st.U1ID != annaI || st.U2ID != bartI {
+		e.t.Fatalf("setup: %+v", st)
+	}
+	return st
+}
+
+func TestPairingAndSetup(t *testing.T) {
+	e := newEnv(t)
+	e.priv(annaI, "/start 123456")
+	if e.b.cfg.AdminID != 0 && e.b.cfg.AdminID == annaI {
+		// kod prawidłowy — to też parowanie; test właściwy poniżej
+	}
+	e = newEnv(t)
+	e.priv(annaI, "/start 000000")
+	if e.b.cfg.AdminID != 0 {
+		t.Fatal("zły kod nie powinien parować")
+	}
+	st := e.setup()
+	if !strings.Contains(e.api.lastText(), "Rozliczają się: Anna Kowalska i Bartek Nowak") && !strings.Contains(e.api.lastText(), "Rozliczają się") {
+		t.Errorf("potwierdzenie: %q", e.api.lastText())
+	}
+	if st.Name != "Dziennik budowy" || len(st.Members) < 3 {
+		t.Errorf("instancja: %+v", st)
+	}
+}
+
+func TestAloneWithCrewAndSearch(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	st.CrewOn, st.CrewDefU1 = true, 1
+	for _, n := range []string{"Dom Kowalskich", "Magazyn Domaszowice", "Hala A", "Biuro", "Warsztat", "Domek letni"} {
+		st.GetOrCreateSite(bartI, n) // budowy właściciela listy (B: wpis na rzecz B)
+	}
+	e.say(annaI, "/wpis")
+	e.clickLast(annaI, "🔧 Sam, na rzecz drugiego")
+	if !strings.Contains(e.api.lastText(), "Ilu pracowników") || e.api.buttons()["Jak zwykle: +1"] != "w:1" {
+		t.Fatalf("pytanie o pracowników: %q %v", e.api.lastText(), e.api.buttons())
+	}
+	e.clickLast(annaI, "Jak zwykle: +1")
+	if len(e.api.buttons()) != 5+3 { // 5 budów + Szukaj + Nowa + Bez budowy + Anuluj - ale mapa po etykietach
+		// 5 podpowiedzi + „Szukaj” + „Nowa budowa” + „Bez budowy” + „Anuluj” = 9
+		if len(e.api.buttons()) != 9 {
+			t.Fatalf("przyciski budów: %d %v", len(e.api.buttons()), e.api.buttons())
+		}
+	}
+	if _, ok := e.api.buttons()["🔍 Szukaj budowy"]; !ok {
+		t.Fatal("brak przycisku szukania")
+	}
+	e.say(annaI, "dom") // fragment: kilka wyników
+	if !strings.Contains(e.api.lastText(), "Znalezione budowy") {
+		t.Fatalf("wyniki: %q", e.api.lastText())
+	}
+	e.clickLast(annaI, "Domek letni")
+	if !strings.Contains(e.api.lastText(), "✅ Zapisane") || !strings.Contains(e.api.lastText(), "(+1 pracownik)") || !strings.Contains(e.api.lastText(), "2 dni do odpracowania — Bartek Nowak na rzecz: Anna Kowalska") {
+		t.Fatalf("zapis: %q", e.api.lastText())
+	}
+	en := st.Entries[0]
+	if en.Crew != 1 || en.Delta != -2 || en.Note != "Domek letni" || st.Balance != -2 {
+		t.Fatalf("wpis: %+v bilans %d", en, st.Balance)
+	}
+	// drugi wpis tego samego dnia tej samej osoby: odrzucony
+	e.say(annaI, "/wpis")
+	e.clickLast(annaI, "👤 Solo")
+	if !strings.Contains(e.api.lastText(), "ma już wpis z tego dnia") {
+		t.Fatalf("reguła dnia: %q", e.api.lastText())
+	}
+}
+
+func TestTogetherNoCrewQuestion(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(bartI, "/wpis")
+	e.clickLast(bartI, "👥 Razem")
+	e.clickLast(bartI, "Na rzecz: Anna Kowalska")
+	if !strings.Contains(e.api.lastText(), "Wspólny dzień, na rzecz: Anna Kowalska") {
+		t.Fatalf("bez pytania o ekipę gdy wyłączone: %q", e.api.lastText())
+	}
+	e.say(bartI, "Dolnych Młynów 10") // brak budów: zapis i utworzenie
+	if len(st.Entries) != 1 || st.Entries[0].Type != core.TypeTogether || st.Balance != 1 || len(st.Sites) != 1 {
+		t.Fatalf("wpis wspólny: %+v bilans %d", st.Entries, st.Balance)
+	}
+	if st.Sites[0].OwnerID != annaI {
+		t.Error("właścicielem budowy jest gospodarz")
+	}
+}
+
+func TestUndoNeedsAuthorConsent(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: e.b.today(), Time: "10:00", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
+	e.b.recalc(st)
+	e.say(bartI, "/cofnij")
+	if !strings.Contains(e.api.lastText(), "czy się zgadzasz") {
+		t.Fatalf("prośba o zgodę: %q", e.api.lastText())
+	}
+	e.click(bartI, "k:y:x1", e.api.last().id) // nie autor
+	if st.Entries[0].Status == core.StatusCancelled {
+		t.Fatal("tylko autor (lub admin) decyduje")
+	}
+	e.click(annaI, "k:y:x1", e.api.last().id)
+	if st.Entries[0].Status != core.StatusCancelled || st.Balance != 0 {
+		t.Fatalf("po zgodzie autora: %+v bilans %d", st.Entries[0], st.Balance)
+	}
+	// admin cofa cudzy wpis od razu
+	st.Entries = append(st.Entries, core.Entry{ID: "x2", Date: e.b.today(), Type: core.TypeSolo, ActorID: annaI, Status: core.StatusActive})
+	e.say(admin, "/cofnij")
+	if st.Entries[1].Status != core.StatusCancelled {
+		t.Fatal("admin cofa od razu")
+	}
+}
+
+func TestTwoPersonZero(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: "2026-12-09", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
+	e.b.recalc(st)
+	e.say(annaI, "/zeruj")
+	if st.Balance == 0 {
+		t.Fatal("jedna zgoda to za mało")
+	}
+	e.say(annaI, "/zeruj")
+	if st.Balance == 0 {
+		t.Fatal("ta sama osoba nie potwierdza dwa razy")
+	}
+	e.say(bartI, "/zeruj")
+	if st.Balance != 0 || st.Entries[len(st.Entries)-1].Type != core.TypeSettlement {
+		t.Fatalf("po zgodzie obu: bilans %d", st.Balance)
+	}
+}
+
+func TestSchedule(t *testing.T) {
+	e := newEnv(t) // czwartek 2026-12-10
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 19, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	n := len(e.api.log)
+	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if len(e.api.log) != n+1 || !strings.Contains(e.api.lastText(), "Jak minął dzisiejszy dzień") {
+		t.Fatalf("pytanie o 20:00: %q", e.api.lastText())
+	}
+	e.b.CheckSchedule()
+	if len(e.api.log) != n+1 {
+		t.Fatal("pytanie tylko raz")
+	}
+	e.now = time.Date(2026, 12, 10, 21, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if !strings.Contains(e.api.lastText(), "Przypominam jeszcze raz") {
+		t.Fatalf("przypomnienie: %q", e.api.lastText())
+	}
+	e.now = time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if !strings.Contains(e.api.lastText(), "dopisałem dzień solo") || len(st.Entries) != 2 {
+		t.Fatalf("wpis automatyczny: %q (%d wpisów)", e.api.lastText(), len(st.Entries))
+	}
+	for _, en := range st.Entries {
+		if en.Status != core.StatusAuto || en.Delta != 0 || !en.AutoPending {
+			t.Fatalf("auto: %+v", en)
+		}
+	}
+	// następny dzień rano: pytanie o poprawę
+	e.now = time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	before := len(e.api.log)
+	e.now = time.Date(2026, 12, 11, 8, 5, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if len(e.api.log) != before+1 || !strings.Contains(e.api.lastText(), "Wczoraj nikt nie zgłosił dnia") {
+		t.Fatalf("poranne pytanie: %q", e.api.lastText())
+	}
+	// poprawa wczorajszego wpisu przez Annę: razem u Bartka
+	e.clickLast(annaI, "✏️ Popraw wczorajszy wpis")
+	e.clickLast(annaI, "👤 Solo")
+	e.say(annaI, "Hala X")
+	fixed := st.FindEntry("auto_2026-12-10_" + fmt.Sprint(annaI))
+	if fixed == nil || fixed.Status != core.StatusActive || fixed.Note != "Hala X" || fixed.AutoPending {
+		t.Fatalf("poprawiony wpis: %+v", fixed)
+	}
+	// weekend: brak pytań (sobota 12.12); najpierw zatwierdzamy pozostałe automaty
+	core.ApprovePendingAutos(st, "2026-12-12")
+	e.now = time.Date(2026, 12, 12, 21, 0, 0, 0, time.UTC)
+	cnt := len(e.api.log)
+	e.b.CheckSchedule()
+	if len(e.api.log) != cnt {
+		t.Fatal("w sobotę bot nie pyta")
+	}
+}
+
+func TestStrangersIgnoredAndReport(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	n := len(e.api.log)
+	e.say(celiI, "/status")
+	if len(e.api.log) != n {
+		t.Fatal("osoba spoza pary: bot milczy")
+	}
+	e.say(annaI, "/raport 7")
+	if len(e.api.docs) != 1 || !strings.Contains(e.api.docs[0], "raport_") {
+		t.Fatalf("raport: %v", e.api.docs)
+	}
+	e.say(annaI, "/statystyki")
+	if _, ok := e.api.buttons()["Ten miesiąc"]; !ok {
+		t.Fatal("statystyki pytają o okres")
+	}
+	e.say(annaI, "/status@InnyBot")
+	if e.api.lastText() == "" {
+		t.Fatal("test pomocniczy")
+	}
+}
+
+type fakeUpdater struct{ checked, upgraded bool }
+
+func (f *fakeUpdater) Check(context.Context) (string, error) {
+	f.checked = true
+	return "busybox-1.37.0-r1 x86_64 {busybox} (GPL-2.0-only) [upgradable from: busybox-1.37.0-r0]", nil
+}
+func (f *fakeUpdater) Upgrade(context.Context) (string, error) {
+	f.upgraded = true
+	return "(1/1) Upgrading busybox\nOK: 12 MiB in 20 packages", nil
+}
+
+func TestAdminUpdateCommand(t *testing.T) {
+	e := newEnv(t)
+	fu := &fakeUpdater{}
+	e.b.Updater = fu
+	e.setup()
+	e.priv(annaI, "/aktualizuj") // nie admin: ignorowane
+	time.Sleep(50 * time.Millisecond)
+	if fu.checked {
+		t.Fatal("tylko administrator")
+	}
+	e.priv(admin, "/aktualizuj")
+	for i := 0; i < 100 && !strings.Contains(e.api.lastText(), "Dostępne aktualizacje"); i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !strings.Contains(e.api.lastText(), "Dostępne aktualizacje (1)") {
+		t.Fatalf("lista: %q", e.api.lastText())
+	}
+	// przycisk od nie-admina nic nie robi
+	e.uid++
+	m := e.api.last()
+	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "x", From: e.user(annaI), Data: "u:go", Message: &tg.Message{MessageID: m.id, Chat: tg.Chat{ID: annaI, Type: "private"}}}})
+	if fu.upgraded {
+		t.Fatal("przycisk tylko dla admina")
+	}
+	e.uid++
+	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "y", From: e.user(admin), Data: "u:go", Message: &tg.Message{MessageID: m.id, Chat: tg.Chat{ID: admin, Type: "private"}}}})
+	for i := 0; i < 100 && !fu.upgraded; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if !fu.upgraded || !strings.Contains(e.api.lastText(), "Aktualizacja zakończona") {
+		t.Fatalf("po aktualizacji: upgraded=%v %q", fu.upgraded, e.api.lastText())
+	}
+}

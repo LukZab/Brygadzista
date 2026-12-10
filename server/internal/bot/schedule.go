@@ -1,0 +1,103 @@
+package bot
+
+import "brygadzista/internal/core"
+
+func (b *Bot) missingNames(st *core.Instance, m1, m2 bool) string {
+	if m1 && m2 {
+		return b.name(st.U1ID) + " i " + b.name(st.U2ID)
+	}
+	if m1 {
+		return b.name(st.U1ID)
+	}
+	return b.name(st.U2ID)
+}
+
+func (b *Bot) addAutoSolo(st *core.Instance, date string, uid int64) {
+	if uid == 0 || core.UserCovered(st, date, uid) {
+		return
+	}
+	st.Entries = append(st.Entries, core.Entry{
+		ID: core.AutoEntryID(date, uid), Date: date, Time: b.Now().Format("15:04"), Type: core.TypeSolo, ActorID: uid,
+		Note: "Wpis automatyczny (brak zgłoszenia)", Status: core.StatusAuto, AutoPending: true,
+	})
+}
+
+// CheckSchedule realizuje harmonogram: T (pytanie), T+1h (przypomnienie), T+2h (wpis automatyczny) oraz poranne pytanie o wczorajszy automat.
+// Wywoływać z zablokowanym b.mu.
+func (b *Bot) CheckSchedule() {
+	now := b.Now()
+	today := b.today()
+	nowMin := nowMinutes(now)
+	dow := dowMon1(now)
+
+	for _, st := range b.inst {
+		if st.U1ID == 0 || st.U2ID == 0 {
+			continue
+		}
+		if st.LastSchedDate != today {
+			st.LastSchedDate = today
+			st.RemindedT, st.RemindedT1, st.AutoT2Done, st.YesterdayPrompted = false, false, false, false
+			b.save(st)
+		}
+
+		if !st.YesterdayPrompted && nowMin >= 8*60 {
+			a1, a2 := false, false
+			for i := range st.Entries {
+				e := &st.Entries[i]
+				if e.AutoPending && e.Status == core.StatusAuto && e.Date != today {
+					if e.ActorID == st.U1ID {
+						a1 = true
+					}
+					if e.ActorID == st.U2ID {
+						a2 = true
+					}
+				}
+			}
+			st.YesterdayPrompted = true
+			if a1 || a2 {
+				b.send(st.GroupID, "Wczoraj nikt nie zgłosił dnia, więc dopisałem wpis solo dla: "+b.missingNames(st, a1, a2)+" (bez wpływu na bilans).\n"+
+					"Chcesz go poprawić? Jeśli zaczniesz nowy wpis, wczorajszy automat zostanie zatwierdzony bez zmian.",
+					inlineOf([][2]string{{"✏️ Popraw wczorajszy wpis", "f:y"}, {"➕ Nowy wpis na dziś", "f:n"}}))
+			}
+			b.save(st)
+		}
+
+		if st.ActiveDaysMask&(1<<uint(dow)) == 0 {
+			continue
+		}
+		tMin := parseHM(st.PromptTime)
+		t1 := min(tMin+60, 1437)
+		tAuto := min(tMin+120, 1439)
+		m1 := !core.UserCovered(st, today, st.U1ID)
+		m2 := !core.UserCovered(st, today, st.U2ID)
+
+		switch {
+		case !st.AutoT2Done && nowMin >= tAuto:
+			st.AutoT2Done, st.RemindedT1, st.RemindedT = true, true, true
+			if m1 || m2 {
+				if m1 {
+					b.addAutoSolo(st, today, st.U1ID)
+				}
+				if m2 {
+					b.addAutoSolo(st, today, st.U2ID)
+				}
+				b.send(st.GroupID, "Minęły dwie godziny bez wpisu, więc dopisałem dzień solo dla: "+b.missingNames(st, m1, m2)+" (bez wpływu na bilans). Jutro zapytam, czy chcecie to poprawić.", nil)
+			}
+			b.save(st)
+		case !st.RemindedT1 && nowMin >= t1:
+			st.RemindedT1, st.RemindedT = true, true
+			if m1 || m2 {
+				b.sendMenu(st, "Przypominam jeszcze raz — brak wpisu za dziś: "+b.missingNames(st, m1, m2)+".\nJeśli do "+minToHHMM(tAuto)+" nic nie zgłosicie, dopiszę dzień solo automatycznie.")
+			}
+			b.save(st)
+		case !st.RemindedT && nowMin >= tMin:
+			st.RemindedT = true
+			if m1 && m2 {
+				b.sendMenu(st, "Cześć "+b.name(st.U1ID)+" i "+b.name(st.U2ID)+"! 👷 Jak minął dzisiejszy dzień? Zgłoście wpis poniżej.")
+			} else if m1 || m2 {
+				b.sendMenu(st, b.missingNames(st, m1, m2)+", jak minął Twój dzień? Brakuje dzisiejszego wpisu.")
+			}
+			b.save(st)
+		}
+	}
+}

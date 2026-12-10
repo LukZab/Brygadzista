@@ -200,9 +200,9 @@ func TestStats(t *testing.T) {
 	st := inst()
 	s := st.GetOrCreateSite(A, "Budowa A")
 	add(st, Entry{Date: "2026-12-01", Type: TypeTogether, ActorID: A, TargetID: A, SiteID: s.ID, Crew: 1, CrewHost: 2}) // A:3, B:2 = 5
-	add(st, Entry{Date: "2026-12-02", Type: TypeAlone, ActorID: B, TargetID: A, SiteID: s.ID, Crew: 1})                  // B:2
-	add(st, Entry{Date: "2026-12-03", Type: TypeSolo, ActorID: A, SiteID: s.ID})                                         // A:1
-	add(st, Entry{Date: "2026-12-04", Type: TypeSolo, ActorID: A})                                                       // bez budowy
+	add(st, Entry{Date: "2026-12-02", Type: TypeAlone, ActorID: B, TargetID: A, SiteID: s.ID, Crew: 1})                 // B:2
+	add(st, Entry{Date: "2026-12-03", Type: TypeSolo, ActorID: A, SiteID: s.ID})                                        // A:1
+	add(st, Entry{Date: "2026-12-04", Type: TypeSolo, ActorID: A})                                                      // bez budowy
 	add(st, Entry{Date: "2026-12-05", Type: TypeSolo, ActorID: A, SiteID: s.ID, Status: StatusAuto})
 	add(st, Entry{Date: "2026-12-06", Type: TypeSolo, ActorID: A, SiteID: s.ID, Status: StatusCancelled})
 	r := Stats(st, "")

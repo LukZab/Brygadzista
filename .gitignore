@@ -3,3 +3,7 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+server/*.exe
+server/brygadzista
+server/*.db
+server/*.db-*

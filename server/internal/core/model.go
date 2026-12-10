@@ -69,6 +69,13 @@ type Instance struct {
 	Entries    []Entry `json:"entries"`
 	Sites      []Site  `json:"sites"`
 	NextSiteID uint16  `json:"next_site_id"`
+
+	// Stan harmonogramu dnia.
+	RemindedT         bool   `json:"reminded_t"`
+	RemindedT1        bool   `json:"reminded_t1"`
+	AutoT2Done        bool   `json:"auto_t2_done"`
+	YesterdayPrompted bool   `json:"yesterday_prompted"`
+	LastSchedDate     string `json:"last_sched_date"`
 }
 
 // Namer zwraca czytelną nazwę osoby (imię i nazwisko z Telegrama).
