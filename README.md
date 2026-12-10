@@ -4,7 +4,7 @@ Bot Telegrama działający na mikrokontrolerze **ESP32 DevKit V1**. Zapisuje w d
 
 Ten dokument jest pełną specyfikacją projektu: model danych, zachowanie bota, WebUI, API, budowanie, wgrywanie, testy i pułapki. Specyfikacja pierwotna (pomysł) jest w `BrygadzistaBot ESP32.pdf`; **w razie rozbieżności obowiązuje ten README i kod**.
 
-**Wersja firmware: 1.0.0** (stała `FW_VERSION` na początku `src/main.cpp`; widoczna w WebUI: System → diagnostyka, oraz w `backup_info.json`). Historia zmian: [rozdz. 22](#22-historia-wersji).
+**Wersja firmware: 1.1.0** (stała `FW_VERSION` na początku `src/main.cpp`; widoczna w WebUI: System → diagnostyka, oraz w `backup_info.json`). Historia zmian: [rozdz. 22](#22-historia-wersji).
 
 > Status: od wersji 1.0.0 projekt jest w **fazie produkcyjnej** — urządzenie przechowuje rzeczywiste dane. **Każda zmiana formatu danych (`/config.json`, `/inst_<id>.json`, ZIP backupu) musi zachować zgodność wstecz lub zawierać migrację** (patrz rozdz. 14). Wyświetlacze (ePaper/OLED) zostały **świadomie wykluczone** z projektu.
 
@@ -144,6 +144,7 @@ pio run -e sim -t upload                        # firmware testowy z symulatorem
 | `members` | osoby widziane w tej grupie (max 12) |
 | `active_days_mask` | maska dni, w których bot pyta o wpis: bit `d` = dzień tygodnia `d` (1=pn … 7=nd), domyślnie 0b00111110 = pn–pt |
 | `prompt_time` | godzina pierwszego pytania (domyślnie `20:00`) |
+| `crew_on`, `crew_def_u1`, `crew_def_u2` | pracownicy: czy bot pyta o nich przy wpisie; domyślna liczba pracowników osoby 1 / 2 (podpowiedź) |
 | `balance`, `initial_balance`, `cycle_start_date` | bilans, bilans początkowy ustawiany przez admina, początek bieżącego cyklu |
 | `pair_a`, `pair_b` | para, do której należy bieżący bilans (zmiana pary ⇒ nowy cykl, rozdz. 8) |
 | `entries[]` | wpisy |
@@ -165,14 +166,16 @@ Stan tylko w pamięci (nie zapisywany): oczekiwanie na komentarz/budowę każdeg
 | `site_id`, `note` | budowa (id) i kopia jej nazwy |
 | `status` | `active`, `auto` (wpis automatyczny), `cancelled` (cofnięty) |
 | `auto_pending` | wpis automatyczny jeszcze niezatwierdzony |
+| `crew` | pracownicy osoby wykonującej (0–9): `alone`/`solo` — wykonawca, `together` — **gość** (ten, kto nie jest gospodarzem). Liczą się do bilansu i statystyk. Brak pola = 0 |
+| `crew_host` | pracownicy gospodarza przy `together` (0–9) — tylko statystyki budowy |
 | `delta` | wpływ na bilans (liczony przy przeliczeniu) |
 
 **Typy wpisów** (związane z **konkretnymi osobami**, nie ze slotami — dzięki temu podmiana osób nie przekłamuje historii):
 
 | Typ | Znaczenie | Wpływ na bilans |
 |---|---|---|
-| `together` | obie osoby pracowały razem **u gospodarza** `target_id` | gospodarz = u1 ⇒ **+1**, gospodarz = u2 ⇒ **−1** |
-| `alone` | `actor_id` pracował **sam na rzecz** `target_id` | `target` = u1 ⇒ **+1**, `target` = u2 ⇒ **−1** (tylko gdy actor jest w parze) |
+| `together` | obie osoby pracowały razem **u gospodarza** `target_id` | gospodarz = u1 ⇒ **+(1 + `crew`)**, gospodarz = u2 ⇒ **−(1 + `crew`)** (`crew` = pracownicy gościa) |
+| `alone` | `actor_id` pracował **sam na rzecz** `target_id` | `target` = u1 ⇒ **+(1 + `crew`)**, `target` = u2 ⇒ **−(1 + `crew`)** (tylko gdy actor jest w parze) |
 | `solo` | osoba pracowała osobno u siebie | 0 |
 | `settlement` | rozliczenie — zeruje bilans, otwiera nowy cykl | resetuje do 0 |
 
@@ -188,6 +191,12 @@ Stan tylko w pamięci (nie zapisywany): oczekiwanie na komentarz/budowę każdeg
 - **Zmiana pary osób** (zamiana kolejności nie liczy się): przy pierwszym przeliczeniu po zmianie bot sam dopisuje wpis `settlement` z notatką „Zmiana osób rozliczanych — nowy cykl” (tylko jeśli były już wpisy i zegar jest ważny). Sama zamiana kolejności u1/u2 nie powoduje zerowania, a znak bilansu odwraca się poprawnie, bo liczony jest po ID osób.
 - **Bilans początkowy** — admin ustawia dowolną liczbę całkowitą (−999…999) w WebUI (karta instancji) lub komendą `/bilans N` (N>0: u1 ma do odpracowania N dni na rzecz u2). Obowiązuje do pierwszego rozliczenia/zerowania.
 - **Rozliczenie bilansu przez bota:** `/zeruj` wymaga **zgody obu osób** (15 minut); dopisuje wpis `settlement`. `/wyczysc` (kasuje całą historię) — też zgoda obu osób.
+
+### Pracownicy osób rozliczanych (od 1.1.0)
+
+Osoba może mieć ze sobą pracowników; ich dni liczą się do bilansu jak dni tej osoby. Przykład: „user1 + 1 pracownik” pracuje na rzecz user2 ⇒ 2 osobodni ⇒ bilans zmniejsza się o 2 (`delta = −2`). Przy `together` do bilansu liczą się pracownicy **gościa**; ekipa gospodarza (pracuje u siebie) wchodzi tylko do statystyk. `solo` i `settlement` nie zmieniają bilansu. Wpis automatyczny ma 0 pracowników. Zasady dnia (jeden wpis na osobę) bez zmian. Starsze wpisy bez pola `crew` liczą się jak dotąd (0).
+
+Bot pyta o pracowników tylko gdy w instancji włączono `crew_on` (WebUI: Konfiguracja → karta instancji). Pytanie „👷 Ilu pracowników dodatkowo pracowało dziś z: Imię Nazwisko?” (przyciski `Brak`, `+1`…`+5`, oraz `Jak zwykle: +N` z domyślnej ekipy osoby) pojawia się po wyborze typu/gospodarza, przed wyborem budowy. Przy `together` pytanie dotyczy gościa, a pracownicy gospodarza przyjmują jego domyślną ekipę. W WebUI pola „Pracownicy” są w formularzu wpisu zawsze (domyślnie podpowiada ekipę domyślną).
 
 ### Reguły dnia (ile wpisów jednego dnia)
 
@@ -288,7 +297,7 @@ Każda zmiana wpisu w WebUI jest ogłaszana w grupie: „🖥 Panel WWW — doda
 
 - Budowa należy do osoby; dodaje się ją **raz** (przycisk „Nowa budowa”, komenda `/nowabudowa`, WebUI: karta „Budowy i roboczodni”), potem wybiera przyciskiem/listą. Dzięki temu nazwy są jednolite.
 - Wpis zawiera `site_id` oraz kopię nazwy (`note`) — zmiana nazwy budowy aktualizuje `note` we wszystkich jej wpisach; usunięcie budowy jest możliwe tylko, gdy nie ma przy niej aktywnych wpisów.
-- **Roboczodni:** `together` = 2 (po jednym dniu dla obu osób), `alone` = 1, `solo` = 1. Statystyka grupuje po budowie, pokazuje sumę i podział na osoby.
+- **Roboczodni:** `together` = 2 + `crew` + `crew_host`, `alone` = 1 + `crew`, `solo` = 1 + `crew` (pracownicy liczą się jako osobodni danej osoby). Statystyka grupuje po budowie, pokazuje sumę i podział na osoby.
 - **Do statystyk nie wchodzą:** wpisy cofnięte, automatyczne, rozliczenia oraz **wpisy bez budowy**.
 - Bot: `/statystyki` (okresy: 7/30/90 dni, ten miesiąc, cały okres). WebUI: tabela pod listą budów, zakres „cały okres / miesiąc z kalendarza”.
 
@@ -464,6 +473,9 @@ Zweryfikowane na urządzeniu (symulator): adopcja grupy, odkrywanie członków, 
 ---
 
 ## 22. Historia wersji
+
+### 1.1.0
+- **Pracownicy osób rozliczanych:** pola `crew`/`crew_host` we wpisie, `crew_on`/`crew_def_u1`/`crew_def_u2` w instancji; bilans = ±(1 + pracownicy wykonawcy), statystyki budów liczą osobodni z pracownikami, krok „ilu pracowników” w Telegramie (opcjonalny), pola w WebUI, kolumny `crew`, `crew_host` w CSV. Zmiana tylko dodająca — pliki z 1.0.0 wczytują się bez migracji (brak pola = 0).
 
 ### 1.0.0
 Pierwsze wydanie kompletne funkcjonalnie:

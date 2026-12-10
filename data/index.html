@@ -517,6 +517,17 @@
         <input type="text" id="entryNewSite" placeholder="Nazwa nowej budowy" style="display:none;margin-top:6px;" />
       </div>
 
+      <div id="crewRow" class="grid-2">
+        <div class="field">
+          <label for="entryCrew">Pracownicy: <span id="crewOwnerLabel">-</span> (liczą się do bilansu)</label>
+          <input type="number" id="entryCrew" min="0" max="9" step="1" value="0" />
+        </div>
+        <div class="field" id="crewHostField" style="display:none;">
+          <label for="entryCrewHost">Pracownicy gospodarza: <span id="crewHostLabel">-</span> (tylko statystyki)</label>
+          <input type="number" id="entryCrewHost" min="0" max="9" step="1" value="0" />
+        </div>
+      </div>
+
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
         <button type="button" onclick="resetEntryForm()">Wyczyść formularz</button>
         <button type="button" class="primary" onclick="submitEntryForm()">Zapisz wpis</button>
@@ -834,11 +845,17 @@
       return e.type || "solo";
     }
 
+    function crewTag(n) { n = Number(n); return `(+${n} ${n === 1 ? "pracownik" : "pracowników"})`; }
+
     function typeShortLabel(item) {
       switch (item.type) {
-        case "together": return `Razem, na rzecz: ${userLabelById(item.target_id)}`;
-        case "alone": return `${userLabelById(item.actor_id)} sam, na rzecz: ${userLabelById(item.target_id)}`;
-        case "solo": return `Solo: ${userLabelById(item.actor_id)}`;
+        case "together": {
+          const inst = getActiveInstance() || {};
+          const guest = Number(item.target_id) === Number(inst.u1_id) ? inst.u2_id : inst.u1_id;
+          return `Razem, na rzecz: ${userLabelById(item.target_id)}` + (Number(item.crew) ? `; ${userLabelById(guest)} ${crewTag(item.crew)}` : "") + (Number(item.crew_host) ? `; ${userLabelById(item.target_id)} ${crewTag(item.crew_host)}` : "");
+        }
+        case "alone": return `${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""} sam, na rzecz: ${userLabelById(item.target_id)}`;
+        case "solo": return `Solo: ${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""}`;
         case "settlement": return "Rozliczenie";
         default: return item.type || "?";
       }
@@ -870,11 +887,29 @@
       return { type: p[0], actor: formActor, target: 0 };
     }
 
+    // Pracownicy: wykonawca (alone/solo: osoba pracująca; together: gość, czyli nie gospodarz) i gospodarz (tylko statystyki).
+    function crewOwnerOf(item, inst) {
+      if (item.type === "together") return Number(item.target) === Number(inst.u1_id) ? inst.u2_id : inst.u1_id;
+      return item.actor;
+    }
+    function updateCrewRow() {
+      const inst = getActiveInstance() || {};
+      const t = parseTypeValue();
+      const row = document.getElementById("crewRow");
+      if (t.type === "settlement") { row.style.display = "none"; return; }
+      row.style.display = "";
+      document.getElementById("crewOwnerLabel").textContent = userLabelById(crewOwnerOf(t, inst));
+      const together = t.type === "together";
+      document.getElementById("crewHostField").style.display = together ? "" : "none";
+      if (together) document.getElementById("crewHostLabel").textContent = userLabelById(t.target);
+    }
+
     function renderSiteSelect(selectedId) {
       const sel = document.getElementById("entrySite");
       const inst = getActiveInstance() || {};
       const t = parseTypeValue();
       const row = document.getElementById("siteRow");
+      updateCrewRow();
       if (t.type === "settlement") { row.style.display = "none"; return; }
       row.style.display = "";
       const owner = (t.type === "together" || t.type === "alone") ? t.target : t.actor;
@@ -905,8 +940,9 @@
         if (range === "month" && !String(e.date).startsWith(monthPrefix)) continue;
         const key = Number(e.site_id || 0);
         const s = stats[key] || (stats[key] = { total: 0, per: {}, entries: 0 });
-        const workers = e.type === "together" ? [inst.u1_id, inst.u2_id] : [e.actor_id];
-        workers.forEach((w) => { s.per[w] = (s.per[w] || 0) + 1; s.total += 1; });
+        const guest = Number(e.target_id) === Number(inst.u1_id) ? inst.u2_id : inst.u1_id;
+        const workers = e.type === "together" ? [[e.target_id, 1 + Number(e.crew_host || 0)], [guest, 1 + Number(e.crew || 0)]] : [[e.actor_id, 1 + Number(e.crew || 0)]];
+        workers.forEach(([w, n]) => { s.per[w] = (s.per[w] || 0) + n; s.total += n; });
         s.entries += 1;
       }
       const siteName = (id) => { const s = (inst.sites || []).find((x) => Number(x.id) === Number(id)); return s ? s.name : "(bez budowy)"; };
@@ -1030,6 +1066,8 @@
       document.getElementById("entryStatus").value = entry.status || "active";
       populateActorSelect(entry.actor_id);
       renderSiteSelect(entry.site_id || 0);
+      document.getElementById("entryCrew").value = Number(entry.crew || 0);
+      document.getElementById("entryCrewHost").value = Number(entry.crew_host || 0);
     }
 
     function resetEntryForm() {
@@ -1040,6 +1078,11 @@
       document.getElementById("entryStatus").value = "active";
       populateActorSelect();
       renderSiteSelect(0);
+      const inst0 = getActiveInstance() || {};
+      const t0 = parseTypeValue();
+      const own0 = crewOwnerOf(t0, inst0);
+      document.getElementById("entryCrew").value = own0 === inst0.u1_id ? Number(inst0.crew_def_u1 || 0) : (own0 === inst0.u2_id ? Number(inst0.crew_def_u2 || 0) : 0);
+      document.getElementById("entryCrewHost").value = 0;
     }
 
     async function submitEntryForm() {
@@ -1058,6 +1101,8 @@
           status: document.getElementById("entryStatus").value,
           actor_id: tv.actor,
           target_id: tv.target,
+          crew: tv.type === "settlement" ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
+          crew_host: tv.type === "together" ? Math.max(0, Math.min(9, Number(document.getElementById("entryCrewHost").value || 0))) : 0,
           site_id: siteSel === "new" || siteSel === "0" ? 0 : Number(siteSel),
           new_site: siteSel === "new" ? document.getElementById("entryNewSite").value.trim() : ""
         }
@@ -1246,6 +1291,9 @@
         const t = document.getElementById(`inst_${idx}_time`);
         if (t) inst.prompt_time = t.value || inst.prompt_time;
         const ib = document.getElementById(`inst_${idx}_init`); if (ib) inst.initial_balance = Number(ib.value || 0);
+        const co = document.getElementById(`inst_${idx}_crewon`); if (co) inst.crew_on = co.checked;
+        const c1 = document.getElementById(`inst_${idx}_cd1`); if (c1) inst.crew_def_u1 = Number(c1.value || 0);
+        const c2 = document.getElementById(`inst_${idx}_cd2`); if (c2) inst.crew_def_u2 = Number(c2.value || 0);
         if (document.getElementById(`inst_${idx}_day_0`)) {
           inst.active_days_mask = DAY_LABELS.reduce((m, dl) => m | (document.getElementById(`inst_${idx}_day_${dl.d}`)?.checked ? (1 << dl.d) : 0), 0);
         }
@@ -1286,6 +1334,13 @@
               <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
             </div>
             <div class="field">
+              <label><input type="checkbox" id="inst_${idx}_crewon" ${inst.crew_on ? "checked" : ""} ${dis} /> Pytaj o pracowników przy wpisie w Telegramie</label>
+              <div class="grid-2" style="margin-top:6px;">
+                <div><label for="inst_${idx}_cd1">Domyślnie pracowników: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")}</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} /></div>
+                <div><label for="inst_${idx}_cd2">Domyślnie pracowników: ${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} /></div>
+              </div>
+            </div>
+            <div class="field">
               <label for="inst_${idx}_time">Pytam o wpis o godzinie</label>
               <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
             </div>
@@ -1314,6 +1369,9 @@
           u2_id: Number(document.getElementById(`inst_${idx}_u2`)?.value || 0),
           prompt_time: document.getElementById(`inst_${idx}_time`)?.value || "20:00",
           initial_balance: Number(document.getElementById(`inst_${idx}_init`)?.value || 0),
+          crew_on: !!document.getElementById(`inst_${idx}_crewon`)?.checked,
+          crew_def_u1: Number(document.getElementById(`inst_${idx}_cd1`)?.value || 0),
+          crew_def_u2: Number(document.getElementById(`inst_${idx}_cd2`)?.value || 0),
           active_days: activeDays
         };
       });

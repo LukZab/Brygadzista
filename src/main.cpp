@@ -18,7 +18,7 @@
 // ============================================================================
 static const char* AP_SSID = "Brygadzista-Setup";
 static const char* AP_PASS = "brygadzista123";
-static const char* FW_VERSION = "1.0.0";   // wersja firmware (diagnostyka WebUI, backup_info.json)
+static const char* FW_VERSION = "1.1.0";   // wersja firmware (diagnostyka WebUI, backup_info.json)
 static const char* CONFIG_PATH = "/config.json";
 static const byte DNS_PORT = 53;
 static const size_t MAX_INSTANCES = 3;
@@ -28,7 +28,7 @@ static const size_t MAX_MEMBERS = 12;   // osoby widziane w jednej grupie
 static const char* TG_OFFSET_PATH = "/tg_offset.txt";
 static const int64_t SIM_GROUP_MAX = -1009000000000LL;  // grupy testowe symulatora (tylko ENABLE_SIM)
 
-enum AwaitStep : uint8_t { AW_NONE = 0, AW_TYPE = 1, AW_HOST = 2, AW_NOTE = 3, AW_NEWSITE = 4 };
+enum AwaitStep : uint8_t { AW_NONE = 0, AW_TYPE = 1, AW_HOST = 2, AW_NOTE = 3, AW_NEWSITE = 4, AW_CREW = 5 };
 
 struct UserSlot {
   int64_t user_id = 0;
@@ -62,6 +62,8 @@ struct EntryItem {
   uint16_t site_id = 0;   // budowa przypisana do wpisu (0 = brak)
   String status = "active"; // "active", "auto", "cancelled"
   bool auto_pending = false;
+  uint8_t crew = 0;       // pracownicy osoby wykonującej (alone/solo: actor; together: gość) — liczą się do bilansu i statystyk
+  uint8_t crew_host = 0;  // pracownicy gospodarza przy together (tylko statystyki budowy)
   int delta = 0;
 };
 
@@ -92,6 +94,8 @@ struct AwaitingNoteState {
   String target_date;
   String target_entry_id;
   int64_t prompt_msg_id = 0;     // wiadomość z pytaniem (do edycji po wyborze)
+  uint8_t crew = 0;
+  uint8_t crew_host = 0;
   std::vector<String> suggested_notes;
   String pending_new_site;       // nazwa wpisana podczas wyszukiwania (przycisk „Dodaj nową”)
 };
@@ -107,6 +111,9 @@ struct InstanceState {
   String prompt_time = "20:00";
 
   int balance = 0;
+  bool crew_on = false;      // czy bot pyta o pracowników przy wpisie
+  uint8_t crew_def_u1 = 0;   // domyślna liczba pracowników osoby 1 / 2 (podpowiedź)
+  uint8_t crew_def_u2 = 0;
   int initial_balance = 0;   // bilans początkowy ustawiany przez admina (liczony, dopóki nie ma rozliczenia)
   String cycle_start_date = "1970-01-01";
   uint32_t seq_counter = 0;
@@ -385,8 +392,9 @@ int calcDeltaForEntry(const EntryItem& e, const InstanceState& st) {
   if (e.type != "together" && e.type != "alone") return 0;
   if (st.u1_id == 0 || st.u2_id == 0) return 0;
   if (e.type == "alone" && (e.actor_id == e.target_id || (e.actor_id != st.u1_id && e.actor_id != st.u2_id))) return 0;
-  if (e.target_id == st.u1_id) return 1;
-  if (e.target_id == st.u2_id) return -1;
+  int m = 1 + (int)e.crew;   // dzień osoby + jej pracownicy
+  if (e.target_id == st.u1_id) return m;
+  if (e.target_id == st.u2_id) return -m;
   return 0;
 }
 
@@ -580,6 +588,9 @@ bool saveInstanceState(int idx) {
   doc["u2_id"] = st.u2_id;
   doc["balance"] = st.balance;
   doc["initial_balance"] = st.initial_balance;
+  doc["crew_on"] = st.crew_on;
+  doc["crew_def_u1"] = st.crew_def_u1;
+  doc["crew_def_u2"] = st.crew_def_u2;
   doc["cycle_start_date"] = st.cycle_start_date;
   doc["seq_counter"] = st.seq_counter;
   doc["pair_a"] = st.pair_a;
@@ -604,6 +615,8 @@ bool saveInstanceState(int idx) {
     eo["site_id"] = e.site_id;
     eo["status"] = e.status;
     eo["auto_pending"] = e.auto_pending;
+    if (e.crew) eo["crew"] = e.crew;
+    if (e.crew_host) eo["crew_host"] = e.crew_host;
     eo["delta"] = e.delta;
   }
 
@@ -632,6 +645,9 @@ void loadInstanceState(int idx) {
     String defDate = currentDateStr();
     st.balance = doc["balance"] | 0;
     st.initial_balance = doc["initial_balance"] | 0;
+    st.crew_on = doc["crew_on"] | false;
+    st.crew_def_u1 = doc["crew_def_u1"] | 0;
+    st.crew_def_u2 = doc["crew_def_u2"] | 0;
     st.cycle_start_date = doc["cycle_start_date"] | defDate.c_str();
     st.seq_counter = doc["seq_counter"] | 0;
     st.pair_a = jI64(doc["pair_a"]);
@@ -655,6 +671,8 @@ void loadInstanceState(int idx) {
       e.site_id = eo["site_id"] | 0;
       e.status = eo["status"] | "active";
       e.auto_pending = eo["auto_pending"] | false;
+      e.crew = (uint8_t)constrain((int)(eo["crew"] | 0), 0, 9);
+      e.crew_host = (uint8_t)constrain((int)(eo["crew_host"] | 0), 0, 9);
       e.delta = eo["delta"] | 0;
       st.entries.push_back(e);
     }
@@ -1366,11 +1384,21 @@ String balanceText(const InstanceState& st) {
   return plDays(st.balance) + " do odpracowania — " + b + " na rzecz: " + a;
 }
 
+String plWorkers(int n) { return n == 1 ? String("1 pracownik") : (String(n) + " pracowników"); }
+
+// Drugi uczestnik pary (gość przy together = ten, kto nie jest gospodarzem).
+int64_t guestOf(const EntryItem& e, const InstanceState& st) { return e.target_id == st.u1_id ? st.u2_id : st.u1_id; }
+
 String entryDesc(const EntryItem& e, const InstanceState& st) {
   String d;
-  if (e.type == "together") d = "razem, na rzecz: " + shortName(e.target_id);
-  else if (e.type == "alone") d = shortName(e.actor_id) + " sam, na rzecz: " + shortName(e.target_id);
-  else if (e.type == "solo") d = shortName(e.actor_id) + " solo";
+  String w = e.crew ? " (+" + plWorkers(e.crew) + ")" : String("");
+  if (e.type == "together") {
+    d = "razem, na rzecz: " + shortName(e.target_id);
+    if (e.crew) d += "; " + shortName(guestOf(e, st)) + w;
+    if (e.crew_host) d += "; " + shortName(e.target_id) + " (+" + plWorkers(e.crew_host) + ")";
+  }
+  else if (e.type == "alone") d = shortName(e.actor_id) + w + " sam, na rzecz: " + shortName(e.target_id);
+  else if (e.type == "solo") d = shortName(e.actor_id) + w + " solo";
   else if (e.type == "settlement") d = "rozliczenie (bilans wyzerowany)";
   else d = e.type;
   if (e.note.length()) d += " — „" + e.note + "”";
@@ -1465,8 +1493,8 @@ String statsText(const InstanceState& st, const String& cutoff, const String& la
     Row* r = nullptr;
     for (auto& x : rows) if (x.site == e.site_id) { r = &x; break; }
     if (!r) { rows.push_back({ e.site_id, 0, 0, 0 }); r = &rows.back(); }
-    auto add = [&](int64_t who) { r->total++; all++; if (who == st.u1_id) r->p1++; else if (who == st.u2_id) r->p2++; };
-    if (e.type == "together") { add(st.u1_id); add(st.u2_id); } else add(e.actor_id);
+    auto add = [&](int64_t who, int n) { r->total += n; all += n; if (who == st.u1_id) r->p1 += n; else if (who == st.u2_id) r->p2 += n; };
+    if (e.type == "together") { add(e.target_id, 1 + e.crew_host); add(guestOf(e, st), 1 + e.crew); } else add(e.actor_id, 1 + e.crew);
   }
   std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.total > b.total; });
   String t = "📈 Statystyki — " + groupLabel(st) + " (" + label + ")";
@@ -1563,7 +1591,7 @@ String buildCsvReportFrom(const InstanceState& st, const String& cutoff) {   // 
   csv += "# Brygadzista;group_id=" + String((long long)st.group_id) +
          ";balance=" + String(st.balance) +
          ";cycle_start_date=" + st.cycle_start_date + "\r\n";
-  csv += "group_id;date;time;type;status;auto_pending;delta;actor_id;actor_name;target_id;target_name;note\r\n";
+  csv += "group_id;date;time;type;status;auto_pending;delta;actor_id;actor_name;target_id;target_name;note;crew;crew_host\r\n";
 
   for (const auto& e : st.entries) {
     if (cutoff.length() && e.date < cutoff) continue;
@@ -1578,7 +1606,7 @@ String buildCsvReportFrom(const InstanceState& st, const String& cutoff) {   // 
            escapeCsvField(nameForUserId(e.actor_id)) + ";" +
            String((long long)e.target_id) + ";" +
            escapeCsvField(nameForUserId(e.target_id)) + ";" +
-           escapeCsvField(e.note) + "\r\n";
+           escapeCsvField(e.note) + ";" + String(e.crew) + ";" + String(e.crew_host) + "\r\n";
   }
   return csv;
 }
@@ -1647,6 +1675,40 @@ void showNotePrompt(InstanceState& st, AwaitingNoteState& aw) {
   else aw.prompt_msg_id = tgSend(st.group_id, txt, &kb);
 }
 
+static uint8_t crewDefaultFor(const InstanceState& st, int64_t uid) {
+  return uid == st.u1_id ? st.crew_def_u1 : (uid == st.u2_id ? st.crew_def_u2 : 0);
+}
+
+// Osoba, której pracownicy liczą się do bilansu: przy together — gość (nie gospodarz), w pozostałych — wykonawca.
+static int64_t crewOwnerFor(const InstanceState& st, const AwaitingNoteState& aw) {
+  return aw.type == "together" ? otherUser(st, aw.target_id) : aw.actor_id;
+}
+
+void showCrewPrompt(InstanceState& st, AwaitingNoteState& aw) {
+  aw.step = AW_CREW;
+  int64_t who = crewOwnerFor(st, aw);
+  uint8_t def = crewDefaultFor(st, who);
+  String txt = "👷 Ilu pracowników dodatkowo pracowało dziś z: " + shortName(who) + "?";
+  TgKeyboard kb;
+  std::vector<TgButton> row1, row2;
+  if (def > 0) kb.push_back({ { "Jak zwykle: +" + String(def), "w:" + String(def) } });
+  row1.push_back({ "Brak", "w:0" });
+  for (int n = 1; n <= 3; ++n) row1.push_back({ "+" + String(n), "w:" + String(n) });
+  row2.push_back({ "+4", "w:4" }); row2.push_back({ "+5", "w:5" }); row2.push_back({ "Anuluj", "c" });
+  kb.push_back(row1); kb.push_back(row2);
+  if (aw.prompt_msg_id > 0) tgEdit(st.group_id, aw.prompt_msg_id, txt, &kb);
+  else aw.prompt_msg_id = tgSend(st.group_id, txt, &kb);
+}
+
+// Po wyborze typu (i gospodarza): pytanie o pracowników (gdy włączone w instancji), potem wybór budowy.
+void afterTypeChosen(InstanceState& st, AwaitingNoteState& aw) {
+  aw.crew = 0; aw.crew_host = 0;
+  if (st.crew_on) {
+    if (aw.type == "together") aw.crew_host = crewDefaultFor(st, aw.target_id);   // ekipa gospodarza: tylko statystyki
+    showCrewPrompt(st, aw);
+  } else showNotePrompt(st, aw);
+}
+
 void showHostPrompt(InstanceState& st, AwaitingNoteState& aw) {
   aw.step = AW_HOST;
   String txt = shortName(aw.actor_id) + ", na rzecz kogo dziś pracowaliście?";
@@ -1686,6 +1748,8 @@ void finalizeEntry(int idx, AwaitingNoteState& aw, const String& rawNote) {
   e->target_id = aw.target_id;
   e->note = note;
   e->site_id = site ? site->id : 0;
+  e->crew = aw.crew;
+  e->crew_host = aw.crew_host;
   e->status = "active";
   e->auto_pending = false;
   if (isNew) st.entries.push_back(fresh);
@@ -1731,11 +1795,11 @@ void handleMenuChoice(int idx, int64_t from, char kind, const String& cbId) {
   } else if (kind == 'o') {
     aw->type = "alone";
     aw->target_id = otherUser(st, from);
-    showNotePrompt(st, *aw);
+    afterTypeChosen(st, *aw);
   } else {
     aw->type = "solo";
     aw->target_id = 0;
-    showNotePrompt(st, *aw);
+    afterTypeChosen(st, *aw);
   }
 }
 
@@ -1845,6 +1909,12 @@ void handleCallback(JsonObject cq) {
   if (data.startsWith("h:") && aw->step == AW_HOST) {
     aw->type = "together";
     aw->target_id = (data == "h:1") ? st.u1_id : st.u2_id;
+    tgAnswerCb(cbId);
+    afterTypeChosen(st, *aw);
+    return;
+  }
+  if (data.startsWith("w:") && aw->step == AW_CREW) {
+    aw->crew = (uint8_t)constrain(data.substring(2).toInt(), 0, 9);
     tgAnswerCb(cbId);
     showNotePrompt(st, *aw);
     return;
@@ -2662,6 +2732,9 @@ void handleGetState() {
     io["balance"] = g_inst[i].balance;
     io["cycle_start_date"] = g_inst[i].cycle_start_date;
     io["initial_balance"] = g_inst[i].initial_balance;
+    io["crew_on"] = g_inst[i].crew_on;
+    io["crew_def_u1"] = g_inst[i].crew_def_u1;
+    io["crew_def_u2"] = g_inst[i].crew_def_u2;
     { JsonArray sa = io["sites"].to<JsonArray>(); writeSitesJson(sa, g_inst[i].sites); }
 
     JsonArray eArr = io["entries"].to<JsonArray>();
@@ -2677,6 +2750,8 @@ void handleGetState() {
       eo["site_id"] = e.site_id;
       eo["status"] = e.status;
       eo["auto_pending"] = e.auto_pending;
+      eo["crew"] = e.crew;
+      eo["crew_host"] = e.crew_host;
       eo["delta"] = e.delta;
     }
   }
@@ -2770,6 +2845,11 @@ void handlePostConfig() {
         }
       }
       if (g_inst[i].u2_id == g_inst[i].u1_id) g_inst[i].u2_id = 0;
+      if (g_inst[i].group_id) {
+        if (!io["crew_on"].isNull()) g_inst[i].crew_on = io["crew_on"].as<bool>();
+        if (!io["crew_def_u1"].isNull()) g_inst[i].crew_def_u1 = (uint8_t)constrain(io["crew_def_u1"].as<int>(), 0, 9);
+        if (!io["crew_def_u2"].isNull()) g_inst[i].crew_def_u2 = (uint8_t)constrain(io["crew_def_u2"].as<int>(), 0, 9);
+      }
       int prevInitial = g_inst[i].initial_balance;
       if (g_inst[i].group_id && !io["initial_balance"].isNull()) g_inst[i].initial_balance = constrain(io["initial_balance"].as<int>(), -999, 999);
       if (g_inst[i].group_id) { recalculateInstanceBalance(g_inst[i]); saveInstanceState((int)i); }
@@ -2868,6 +2948,10 @@ void handlePostEntry() {
       return;
     }
   }
+  uint8_t crewN = (uint8_t)constrain((int)(eo["crew"] | 0), 0, 9);
+  uint8_t crewHostN = (uint8_t)constrain((int)(eo["crew_host"] | 0), 0, 9);
+  if (typeStr == "settlement") { crewN = 0; crewHostN = 0; }
+  if (typeStr != "together") crewHostN = 0;
   uint16_t siteId = eo["site_id"] | 0;
   String newSite = eo["new_site"] | ""; newSite.trim();
   Site* site = nullptr;
@@ -2886,12 +2970,14 @@ void handlePostEntry() {
   if (target) {
     target->date = dateStr; target->type = typeStr; target->status = statusStr;
     target->actor_id = actorId; target->target_id = targetId; target->note = noteStr; target->site_id = entrySite;
+    target->crew = crewN; target->crew_host = crewHostN;
     if (statusStr != "auto") target->auto_pending = false;
   } else {
     EntryItem fresh;
     fresh.id = entryId.isEmpty() ? makeGeneratedEntryId("e_", actorId) : entryId;
     fresh.date = dateStr; fresh.time_str = currentTimeStr(); fresh.type = typeStr;
     fresh.status = statusStr; fresh.actor_id = actorId; fresh.target_id = targetId; fresh.note = noteStr; fresh.site_id = entrySite;
+    fresh.crew = crewN; fresh.crew_host = crewHostN;
     fresh.auto_pending = (statusStr == "auto");
     st.entries.push_back(fresh);
   }
@@ -3049,12 +3135,17 @@ void handlePostRestore() {
     e.site_id = eo["site_id"] | 0;
     e.status = eo["status"] | "active";
     e.auto_pending = eo["auto_pending"] | false;
+    e.crew = (uint8_t)constrain((int)(eo["crew"] | 0), 0, 9);
+    e.crew_host = (uint8_t)constrain((int)(eo["crew_host"] | 0), 0, 9);
     e.delta = eo["delta"] | 0;
     st.entries.push_back(e);
   }
   readSitesJson(doc["sites"].as<JsonArray>(), st.sites, st.next_site_id);
   st.seq_counter = doc["seq_counter"] | st.seq_counter;
   if (!doc["initial_balance"].isNull()) st.initial_balance = doc["initial_balance"].as<int>();
+  st.crew_on = doc["crew_on"] | st.crew_on;
+  st.crew_def_u1 = (uint8_t)constrain((int)(doc["crew_def_u1"] | (int)st.crew_def_u1), 0, 9);
+  st.crew_def_u2 = (uint8_t)constrain((int)(doc["crew_def_u2"] | (int)st.crew_def_u2), 0, 9);
 
   recalculateInstanceBalance(st);
   if (!doc["cycle_start_date"].isNull() && String(doc["cycle_start_date"].as<const char*>()).length() >= 10) {
