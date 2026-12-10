@@ -49,7 +49,7 @@ Skrypt:
 
 Panel działa na porcie **80** (zwykły użytkownik dostaje to prawo przez `setcap`). Jeśli kontener na to nie pozwoli, instalator sam przełącza na **8080** i podaje właściwy adres.
 
-Opcje (`bash install.sh --help`): `--ctid`, `--hostname`, `--storage` (dysk kontenera, domyślnie `local-lvm`), `--template-storage`, `--bridge`, `--ip 192.168.1.50/24 --gw …` (domyślnie DHCP), `--port`, `--mem`, `--disk`, `--tz`, `--token`, `-y`. Zmienne środowiskowe: `BRYGADZISTA_REPO=wlasciciel/repo`, `BRYGADZISTA_VERSION=v2.0.0` (domyślnie najnowsze wydanie), `GITHUB_TOKEN` (opcjonalny — podnosi limit API GitHuba; potrzebny tylko dla repozytorium prywatnego).
+Opcje (`bash install.sh --help`): `--ctid`, `--hostname`, `--storage` (dysk kontenera; domyślnie wykrywany: `local-lvm`, `local-zfs` lub pierwszy dostępny), `--template-storage`, `--bridge`, `--ip 192.168.1.50/24 --gw …` (domyślnie DHCP), `--port`, `--mem`, `--disk`, `--tz`, `--token`, `-y`. Zmienne środowiskowe: `BRYGADZISTA_REPO=wlasciciel/repo`, `BRYGADZISTA_VERSION=v2.0.0` (domyślnie najnowsze wydanie), `GITHUB_TOKEN` (opcjonalny — podnosi limit API GitHuba; potrzebny tylko dla repozytorium prywatnego).
 
 Aktualizacja: patrz [niżej](#aktualizacja-brygadzisty).
 
