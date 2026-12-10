@@ -512,14 +512,20 @@ Serwer HTTP (`BRYGADZISTA_ADDR`, domyślnie `:8080`) serwuje ten sam `data/index
 
 ### Etap 4 — instalacja w Proxmoxie (gotowy)
 
-Repozytorium jest prywatne, więc instalacja idzie przez paczkę budowaną na komputerze deweloperskim:
+Instalator pobiera się z GitHuba i uruchamia w konsoli hosta Proxmox:
 
-1. Na PC (Go, Git Bash): `bash server/deploy/make-bundle.sh` → `brygadzista-bundle.tar.gz` (statyczna binarka linux/amd64, `index.html`, `install.sh`, usługa OpenRC).
-2. `scp brygadzista-bundle.tar.gz root@<proxmox>:/root/`
-3. W terminalu Proxmoxa: `tar xzf brygadzista-bundle.tar.gz && bash brygadzista-bundle/install.sh`
+```
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/server/deploy/install.sh)"
+```
 
-Skrypt pyta o token bota (ukryty), tworzy nieuprzywilejowany kontener LXC z Alpine (najnowszy szablon z `pveam`, 128 MB RAM, 2 GB dysku, autostart), doinstalowuje `doas`, `tzdata`, `ca-certificates`, zakłada użytkownika `brygadzista` (bez powłoki), instaluje program w `/usr/local/bin`, panel w `/usr/share/brygadzista`, dane w `/var/lib/brygadzista` (SQLite) i usługę OpenRC z `supervise-daemon` (restart po zakończeniu procesu). Reguła `doas` zezwala użytkownikowi wyłącznie na `apk update` i `apk upgrade --no-progress` — skrypt sprawdza to testem (dozwolone polecenie działa, inne jest odrzucane). Na końcu wypisuje adres panelu (`http://IP:8080`) i polecenie parowania `/start KOD` do bota (kod także w zakładce System). Opcje: `--ctid`, `--ip 192.168.1.50/24 --gw …`, `--storage`, `--bridge`, `--port`, `--mem`, `--disk`, `--tz`, `--token`, `-y` (`bash install.sh --help`).
+Skrypt sam ściąga gotową paczkę (`brygadzista-bundle.tar.gz`: statyczna binarka linux/amd64, `index.html`, usługa OpenRC) z **najnowszego wydania (Releases)** repozytorium. Paczkę buduje GitHub Actions (`.github/workflows/release.yml`) po wypchnięciu tagu: `git tag v2.0.0 && git push origin v2.0.0`. Bez wydania instalator nie ma czego pobrać — pierwsze wydanie trzeba więc utworzyć. Repozytorium jest **prywatne**, więc przed `bash` dodaj token z prawem odczytu (fine-grained PAT: tylko to repozytorium, „Contents: read”): `GITHUB_TOKEN=github_pat_… bash -c "$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" https://raw.githubusercontent.com/LukZab/Brygadzista/main/server/deploy/install.sh)"` (token ustaw wcześniej: `export GITHUB_TOKEN=…`). Po upublicznieniu repozytorium token nie jest potrzebny. Inne źródło: `BRYGADZISTA_REPO=wlasciciel/repo`, `BRYGADZISTA_VERSION=v2.0.0`. Wersja offline: `bash server/deploy/make-bundle.sh` na PC, `scp` paczki na Proxmox, `tar xzf … && bash brygadzista-bundle/install.sh`.
 
-Aktualizacja programu bez dotykania danych: zbuduj nową paczkę i `bash brygadzista-bundle/install.sh --update <CTID>`. Aktualizacja Alpine: komenda `/aktualizuj` w bocie. Konfiguracja usługi: `/etc/conf.d/brygadzista` w kontenerze (token tam jest tylko wartością początkową). Przed pierwszą instalacją warto zrobić snapshot Proxmoxa; panel jest bez hasła — nie wystawiaj portu poza LAN.
+Adres panelu: **`http://brygadzista.local`** (mDNS przez `avahi` w kontenerze; nazwa = `--hostname`) oraz `http://IP`. Panel działa na porcie 80 (zwykły użytkownik dostaje to prawo przez `setcap`); jeśli kontener na to nie pozwoli, instalator sam przełącza na 8080 i sprawdza dostępność.
 
-Brak jeszcze: test na osobnym tokenie (etap 5) — instalator nie był dotąd uruchomiony na prawdziwym Proxmoxie, tylko sprawdzony składniowo (`bash -n`).
+Skrypt pyta o token bota (ukryty), tworzy nieuprzywilejowany kontener LXC z Alpine (najnowszy szablon z `pveam`, 128 MB RAM, 2 GB dysku, autostart), doinstalowuje `doas`, `tzdata`, `ca-certificates`, zakłada użytkownika `brygadzista` (bez powłoki), instaluje program w `/usr/local/bin`, panel w `/usr/share/brygadzista`, dane w `/var/lib/brygadzista` (SQLite) i usługę OpenRC z `supervise-daemon` (restart po zakończeniu procesu). Reguła `doas` zezwala użytkownikowi wyłącznie na `apk update` i `apk upgrade --no-progress` — skrypt sprawdza to testem (dozwolone polecenie działa, inne jest odrzucane). Na końcu wypisuje adres panelu i polecenie parowania `/start KOD` do bota (kod także w zakładce System). Opcje: `--ctid`, `--ip 192.168.1.50/24 --gw …`, `--storage`, `--bridge`, `--port`, `--mem`, `--disk`, `--tz`, `--token`, `-y` (`bash install.sh --help`).
+
+Aktualizacja programu bez dotykania danych: uruchom instalator z opcją `--update <CTID>` (pobierze najnowsze wydanie). Aktualizacja Alpine: komenda `/aktualizuj` w bocie. Konfiguracja usługi: `/etc/conf.d/brygadzista` w kontenerze (token tam jest tylko wartością początkową). Przed pierwszą instalacją warto zrobić snapshot Proxmoxa; panel jest bez hasła — nie wystawiaj portu poza LAN.
+
+Teksty wersji serwerowej używają zwrotu „A dla B” zamiast „A na rzecz: B” (Telegram i panel; firmware ESP32 zostaje przy starych).
+
+Brak jeszcze: test na osobnym tokenie (etap 5) — instalator nie był dotąd uruchomiony na prawdziwym Proxmoxie, tylko sprawdzony składniowo (`bash -n`); avahi i `setcap` w kontenerze nieuprzywilejowanym wymagają sprawdzenia na żywo.

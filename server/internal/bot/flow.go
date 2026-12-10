@@ -18,7 +18,7 @@ func inlineOf(pairs [][2]string) tg.Inline {
 
 func (b *Bot) menuKb() tg.Inline {
 	return tg.Inline{
-		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, na rzecz drugiego", Data: "e:o"}},
+		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla drugiego", Data: "e:o"}},
 		{{Text: "👤 Solo", Data: "e:x"}},
 	}
 }
@@ -52,7 +52,7 @@ func (b *Bot) showHostPrompt(st *core.Instance, a *await) {
 		{{Text: "Na rzecz: " + b.name(st.U2ID), Data: "h:2"}},
 		{{Text: "Anuluj", Data: "c"}},
 	}
-	b.prompt(st, a, b.name(a.actor)+", na rzecz kogo dziś pracowaliście?", kb)
+	b.prompt(st, a, b.name(a.actor)+", dla kogo dziś pracowaliście?", kb)
 }
 
 // prompt edytuje wiadomość z pytaniem (albo wysyła nową i zapamiętuje jej id).
@@ -103,9 +103,9 @@ func (b *Bot) showNotePrompt(st *core.Instance, a *await) {
 	case core.TypeSolo:
 		title = "👤 " + b.name(a.actor) + " — dzień solo"
 	case core.TypeTogether:
-		title = "👥 Wspólny dzień, na rzecz: " + b.name(a.target)
+		title = "👥 Wspólny dzień, dla " + b.name(a.target)
 	default:
-		title = "🔧 " + b.name(a.actor) + " — dzień sam, na rzecz: " + b.name(a.target)
+		title = "🔧 " + b.name(a.actor) + " — dzień sam dla " + b.name(a.target)
 	}
 	txt := title + ".\nWybierz budowę (lista należy do: " + b.name(owner) + ")"
 	more := st.SiteCount(owner) > len(a.suggested)

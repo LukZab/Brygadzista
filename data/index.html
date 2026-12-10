@@ -856,9 +856,9 @@
         case "together": {
           const inst = getActiveInstance() || {};
           const guest = Number(item.target_id) === Number(inst.u1_id) ? inst.u2_id : inst.u1_id;
-          return `Razem, na rzecz: ${userLabelById(item.target_id)}` + (Number(item.crew) ? `; ${userLabelById(guest)} ${crewTag(item.crew)}` : "") + (Number(item.crew_host) ? `; ${userLabelById(item.target_id)} ${crewTag(item.crew_host)}` : "");
+          return `Razem${forW("k")}${userLabelById(item.target_id)}` + (Number(item.crew) ? `; ${userLabelById(guest)} ${crewTag(item.crew)}` : "") + (Number(item.crew_host) ? `; ${userLabelById(item.target_id)} ${crewTag(item.crew_host)}` : "");
         }
-        case "alone": return `${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""} sam, na rzecz: ${userLabelById(item.target_id)}`;
+        case "alone": return `${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""} sam${forW("s")}${userLabelById(item.target_id)}`;
         case "solo": return `Solo: ${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""}`;
         case "settlement": return "Rozliczenie";
         default: return item.type || "?";
@@ -872,8 +872,8 @@
       const a = userLabelById(u1), b = userLabelById(u2);
       const cur = sel.value;
       const opts = [
-        [`together|${u1}`, `👥 Razem, na rzecz: ${a}`], [`together|${u2}`, `👥 Razem, na rzecz: ${b}`],
-        [`alone|${u1}|${u2}`, `🔧 ${a} sam, na rzecz: ${b}`], [`alone|${u2}|${u1}`, `🔧 ${b} sam, na rzecz: ${a}`],
+        [`together|${u1}`, `👥 Razem${forW("k")}${a}`], [`together|${u2}`, `👥 Razem${forW("k")}${b}`],
+        [`alone|${u1}|${u2}`, `🔧 ${a} sam${forW("s")}${b}`], [`alone|${u2}|${u1}`, `🔧 ${b} sam${forW("s")}${a}`],
         ["solo", "👤 Solo (bilans bez zmian)"], ["settlement", "⚖️ Rozliczenie (zeruje bilans)"]
       ];
       sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${escapeHtml(t)}</option>`).join("");
@@ -1334,7 +1334,7 @@
               <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u2_id, 30)}<select id="inst_${idx}_u2" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u2_id, inst.members)}</select></div>
             </div>
             <div class="field">
-              <label for="inst_${idx}_init">Bilans początkowy (dni; dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje na rzecz: ${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")})</label>
+              <label for="inst_${idx}_init">Bilans początkowy (dni; dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje${forW("o")}${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")})</label>
               <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
             </div>
             <div class="field">
@@ -1425,6 +1425,13 @@
       } catch {
         showToast("Błąd zapisu konfiguracji");
       }
+    }
+
+    function forW(k) {
+      const srv = document.body.classList.contains("server");
+      if (k === "k") return srv ? ", dla " : ", na rzecz: ";
+      if (k === "s") return srv ? " dla " : ", na rzecz: ";
+      return srv ? " dla " : " na rzecz: ";
     }
 
     function instSlots() {

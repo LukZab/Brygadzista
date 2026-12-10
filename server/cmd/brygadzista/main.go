@@ -33,7 +33,7 @@ func env(key, def string) string {
 	return def
 }
 
-const version = "2.0.0-dev"
+var version = "2.0.0-dev" // nadpisywane w make-bundle.sh (-ldflags -X main.version=…)
 
 func main() {
 	dbPath := env("BRYGADZISTA_DB", "brygadzista.db")

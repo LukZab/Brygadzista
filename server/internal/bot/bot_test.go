@@ -192,7 +192,7 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 		st.GetOrCreateSite(bartI, n) // budowy właściciela listy (B: wpis na rzecz B)
 	}
 	e.say(annaI, "/wpis")
-	e.clickLast(annaI, "🔧 Sam, na rzecz drugiego")
+	e.clickLast(annaI, "🔧 Sam, dla drugiego")
 	if !strings.Contains(e.api.lastText(), "Ilu pracowników") || e.api.buttons()["Jak zwykle: +1"] != "w:1" {
 		t.Fatalf("pytanie o pracowników: %q %v", e.api.lastText(), e.api.buttons())
 	}
@@ -211,7 +211,7 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 		t.Fatalf("wyniki: %q", e.api.lastText())
 	}
 	e.clickLast(annaI, "Domek letni")
-	if !strings.Contains(e.api.lastText(), "✅ Zapisane") || !strings.Contains(e.api.lastText(), "(+1 pracownik)") || !strings.Contains(e.api.lastText(), "2 dni do odpracowania — Bartek Nowak na rzecz: Anna Kowalska") {
+	if !strings.Contains(e.api.lastText(), "✅ Zapisane") || !strings.Contains(e.api.lastText(), "(+1 pracownik)") || !strings.Contains(e.api.lastText(), "2 dni do odpracowania — Bartek Nowak dla Anna Kowalska") {
 		t.Fatalf("zapis: %q", e.api.lastText())
 	}
 	en := st.Entries[0]
@@ -232,7 +232,7 @@ func TestTogetherNoCrewQuestion(t *testing.T) {
 	e.say(bartI, "/wpis")
 	e.clickLast(bartI, "👥 Razem")
 	e.clickLast(bartI, "Na rzecz: Anna Kowalska")
-	if !strings.Contains(e.api.lastText(), "Wspólny dzień, na rzecz: Anna Kowalska") {
+	if !strings.Contains(e.api.lastText(), "Wspólny dzień, dla Anna Kowalska") {
 		t.Fatalf("bez pytania o ekipę gdy wyłączone: %q", e.api.lastText())
 	}
 	e.say(bartI, "Dolnych Młynów 10") // brak budów: zapis i utworzenie

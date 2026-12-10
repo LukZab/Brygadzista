@@ -8,7 +8,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/brygadzista-bundle"
 B="$STAGE/brygadzista-bundle"
-( cd "$ROOT/server" && GOOS=linux GOARCH="${GOARCH:-amd64}" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$B/brygadzista" ./cmd/brygadzista )
+( cd "$ROOT/server" && GOOS=linux GOARCH="${GOARCH:-amd64}" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION:-$(git -C "$ROOT" describe --tags --always 2>/dev/null || echo dev)}" -o "$B/brygadzista" ./cmd/brygadzista )
 cp "$ROOT/data/index.html" "$B/index.html"
 for f in install.sh brygadzista.initd; do
 	tr -d '\r' < "$ROOT/server/deploy/$f" > "$B/$f"   # pliki muszą mieć końce linii LF

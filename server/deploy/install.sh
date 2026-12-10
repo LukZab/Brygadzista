@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 # Instalator Brygadzisty — uruchamiany w terminalu hosta Proxmox (jako root).
 #
-#   Nowa instalacja:    bash install.sh
-#   Aktualizacja:       bash install.sh --update <CTID>
+#   Prosto z GitHuba (konsola hosta Proxmox):
+#     bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/server/deploy/install.sh)"
+#   (repozytorium prywatne: dodaj GITHUB_TOKEN=<token z prawem odczytu> przed `bash`, patrz README rozdz. 23)
+#   Z rozpakowanej paczki:   bash install.sh
+#   Aktualizacja programu:   bash install.sh --update <CTID>
 #
+# Wersję z Releases pobiera automatycznie, gdy obok skryptu nie ma pliku `brygadzista`.
 # Tworzy nieuprzywilejowany kontener LXC z Alpine Linux, instaluje w nim bota
 # (statyczny plik Go), usługę OpenRC i wąską regułę doas dla `apk update/upgrade`.
-# Skrypt leży w paczce razem z plikami: brygadzista (binarka), index.html, brygadzista.initd.
+# Adres panelu: http://<hostname>.local (mDNS przez avahi) oraz http://<IP>.
 set -euo pipefail
 
-DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || echo /nonexistent)
+REPO="${BRYGADZISTA_REPO:-LukZab/Brygadzista}"
+VERSION="${BRYGADZISTA_VERSION:-latest}"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
 
 CTID="" HOSTNAME_CT="brygadzista" TPL_STORE="local" ROOT_STORE="local-lvm" BRIDGE="vmbr0"
-IPCFG="dhcp" GW="" PORT="8080" MEM="128" DISK="2" TZ_NAME="Europe/Warsaw" TOKEN="" UPDATE_ID="" ASSUME_YES=0
+IPCFG="dhcp" GW="" PORT="80" MEM="128" DISK="2" TZ_NAME="Europe/Warsaw" TOKEN="" UPDATE_ID="" ASSUME_YES=0
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
@@ -28,7 +36,7 @@ Użycie: bash install.sh [opcje]
   --bridge NAZWA         mostek sieciowy (domyślnie: vmbr0)
   --ip CIDR|dhcp         adres IP, np. 192.168.1.50/24 (domyślnie: dhcp)
   --gw ADRES             brama (tylko przy statycznym IP)
-  --port N               port panelu WWW (domyślnie: 8080)
+  --port N               port panelu WWW (domyślnie: 80; gdy nie da się go użyć — 8080)
   --mem MB               pamięć kontenera (domyślnie: 128)
   --disk GB              dysk kontenera (domyślnie: 2)
   --tz STREFA            strefa czasowa (domyślnie: Europe/Warsaw)
@@ -61,6 +69,23 @@ done
 
 [ "$(id -u)" -eq 0 ] || die "uruchom jako root na hoście Proxmox"
 command -v pct >/dev/null || die "brak polecenia pct — to nie jest host Proxmox"
+fetch_bundle() {
+	command -v curl >/dev/null || die "brak curl"
+	local api auth=() url
+	api="https://api.github.com/repos/$REPO/releases/latest"
+	[ "$VERSION" = "latest" ] || api="https://api.github.com/repos/$REPO/releases/tags/$VERSION"
+	[ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+	say "Pobieram paczkę z GitHuba ($REPO, wersja: $VERSION)"
+	url=$(curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" "$api" \
+		| perl -MJSON::PP -e 'local $/; my $j = decode_json(<STDIN>); for (@{$j->{assets}}) { if ($_->{name} eq "brygadzista-bundle.tar.gz") { print $_->{url}; exit } }') \
+		|| die "nie udało się pobrać informacji o wydaniu (repozytorium prywatne? ustaw GITHUB_TOKEN; brak wydania? patrz README)"
+	[ -n "$url" ] || die "wydanie nie zawiera pliku brygadzista-bundle.tar.gz"
+	curl -fsSL "${auth[@]}" -H "Accept: application/octet-stream" -o "$WORK/bundle.tar.gz" "$url" || die "pobieranie paczki nie powiodło się"
+	tar -xzf "$WORK/bundle.tar.gz" -C "$WORK"
+	DIR="$WORK/brygadzista-bundle"
+}
+
+[ -f "$DIR/brygadzista" ] || fetch_bundle
 for f in brygadzista index.html brygadzista.initd; do
 	[ -f "$DIR/$f" ] || die "w paczce brakuje pliku: $f"
 done
@@ -68,6 +93,8 @@ done
 push_app() { # $1 = CTID
 	pct push "$1" "$DIR/brygadzista" /usr/local/bin/brygadzista.new --perms 0755
 	pct exec "$1" -- mv /usr/local/bin/brygadzista.new /usr/local/bin/brygadzista
+	# zezwolenie na port < 1024 dla zwykłego użytkownika (utrata przy podmianie pliku, więc przy każdym wgraniu)
+	pct exec "$1" -- sh -c 'command -v setcap >/dev/null || apk add --no-progress libcap-utils >/dev/null; setcap cap_net_bind_service=+ep /usr/local/bin/brygadzista' || warn "setcap nie powiódł się — port 80 może być niedostępny"
 	pct push "$1" "$DIR/index.html" /usr/share/brygadzista/index.html --perms 0644
 }
 
@@ -131,8 +158,8 @@ for _ in $(seq 1 40); do
 done
 [ "$ok" -eq 1 ] || die "kontener nie ma dostępu do repozytoriów Alpine (sprawdź sieć/DNS/bramę)"
 
-say "Instaluję pakiety (doas, tzdata, ca-certificates)"
-pct exec "$CTID" -- apk add --no-progress doas tzdata ca-certificates
+say "Instaluję pakiety (doas, tzdata, ca-certificates, avahi do adresu .local)"
+pct exec "$CTID" -- apk add --no-progress doas tzdata ca-certificates libcap-utils avahi dbus
 
 say "Tworzę użytkownika i katalogi"
 pct exec "$CTID" -- sh -eu -c '
@@ -147,9 +174,8 @@ push_app "$CTID"
 pct push "$CTID" "$DIR/brygadzista.initd" /etc/init.d/brygadzista --perms 0755
 
 say "Reguła doas: tylko 'apk update' i 'apk upgrade --no-progress'"
-RULES=$(mktemp)
-CONF=$(mktemp)
-trap 'rm -f "$RULES" "$CONF"' EXIT
+RULES="$WORK/rules"
+CONF="$WORK/conf"
 cat > "$RULES" <<'DOAS'
 permit nopass brygadzista as root cmd apk args update
 permit nopass brygadzista as root cmd apk args upgrade --no-progress
@@ -177,6 +203,16 @@ esac
 IP=$(pct exec "$CTID" -- sh -c "ip -4 -o addr show eth0 | awk '{print \$4}' | cut -d/ -f1" | head -1 | tr -d '\r')
 [ -n "$IP" ] || IP="<adres-kontenera>"
 
+panel_url() { if [ "$1" = 80 ]; then echo "http://$HOSTNAME_CT.local"; else echo "http://$HOSTNAME_CT.local:$1"; fi; }
+PANEL_URL=$(panel_url "$PORT")
+
+say "Włączam mDNS ($HOSTNAME_CT.local)"
+pct exec "$CTID" -- sh -eu -c "
+	sed -i 's/^#\?host-name=.*/host-name=$HOSTNAME_CT/; s/^#\?use-ipv6=.*/use-ipv6=no/' /etc/avahi/avahi-daemon.conf
+	rc-update add dbus default >/dev/null; rc-update add avahi-daemon default >/dev/null
+	rc-service dbus start >/dev/null; rc-service avahi-daemon start >/dev/null
+" || warn "avahi się nie uruchomiło — panel będzie dostępny pod adresem IP"
+
 say "Zapisuję konfigurację usługi (/etc/conf.d/brygadzista)"
 cat > "$CONF" <<CONFD
 # Konfiguracja usługi Brygadzista. Po zmianie: rc-service brygadzista restart
@@ -186,7 +222,7 @@ export BRYGADZISTA_DB='/var/lib/brygadzista/brygadzista.db'
 export BRYGADZISTA_TZ='$TZ_NAME'
 export BRYGADZISTA_ADDR=':$PORT'
 export BRYGADZISTA_WEB='/usr/share/brygadzista/index.html'
-export BRYGADZISTA_PANEL_URL='http://$IP:$PORT'
+export BRYGADZISTA_PANEL_URL='$PANEL_URL'
 CONFD
 pct push "$CTID" "$CONF" /etc/conf.d/brygadzista --perms 0640
 pct exec "$CTID" -- chown root:brygadzista /etc/conf.d/brygadzista
@@ -196,11 +232,23 @@ pct exec "$CTID" -- rc-update add brygadzista default
 pct exec "$CTID" -- rc-service brygadzista start
 
 say "Sprawdzam panel WWW"
+wait_panel() {
+	local i
+	for i in $(seq 1 15); do
+		pct exec "$CTID" -- wget -qO- "http://127.0.0.1:$PORT/api/state" >/dev/null 2>&1 && return 0
+		sleep 2
+	done
+	return 1
+}
 up=0
-for _ in $(seq 1 20); do
-	if pct exec "$CTID" -- wget -qO- "http://127.0.0.1:$PORT/api/state" >/dev/null 2>&1; then up=1; break; fi
-	sleep 2
-done
+wait_panel && up=1
+if [ "$up" -ne 1 ] && [ "$PORT" = 80 ]; then
+	warn "port 80 niedostępny dla zwykłego użytkownika w tym kontenerze — przełączam na 8080"
+	PORT=8080; PANEL_URL=$(panel_url "$PORT")
+	pct exec "$CTID" -- sed -i "s|^export BRYGADZISTA_ADDR=.*|export BRYGADZISTA_ADDR=':$PORT'|; s|^export BRYGADZISTA_PANEL_URL=.*|export BRYGADZISTA_PANEL_URL='$PANEL_URL'|" /etc/conf.d/brygadzista
+	pct exec "$CTID" -- rc-service brygadzista restart
+	wait_panel && up=1
+fi
 if [ "$up" -ne 1 ]; then
 	warn "panel nie odpowiada — log usługi:"
 	pct exec "$CTID" -- tail -n 20 /var/log/brygadzista.log || true
@@ -211,7 +259,7 @@ PAIR=$(pct exec "$CTID" -- sh -c "grep -o '/start [0-9]\{6\}' /var/log/brygadzis
 cat <<DONE
 
 $(printf '\033[1;32m')Gotowe.$(printf '\033[0m')
-  Panel WWW:   http://$IP:$PORT   (tylko sieć lokalna, bez hasła)
+  Panel WWW:   $PANEL_URL  lub  http://$IP$([ "$PORT" = 80 ] || echo ":$PORT")   (tylko sieć lokalna, bez hasła)
   Kontener:    pct enter $CTID     log: /var/log/brygadzista.log
   Parowanie:   napisz do bota PRYWATNIE: ${PAIR:-/start KOD   (kod widać w panelu, zakładka System, i w logu)}
   Dalej:       dodaj bota do grupy i napisz tam /start

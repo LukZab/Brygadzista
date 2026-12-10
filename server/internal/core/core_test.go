@@ -245,19 +245,19 @@ func TestTexts(t *testing.T) {
 		t.Fatal("saldo 0")
 	}
 	st.Balance = 2
-	if got := BalanceText(st, name); got != "2 dni do odpracowania — Anna Kowalska na rzecz: Bartek Nowak" {
+	if got := BalanceText(st, name); got != "2 dni do odpracowania — Anna Kowalska dla Bartek Nowak" {
 		t.Fatal(got)
 	}
 	st.Balance = -1
-	if got := BalanceText(st, name); got != "1 dzień do odpracowania — Bartek Nowak na rzecz: Anna Kowalska" {
+	if got := BalanceText(st, name); got != "1 dzień do odpracowania — Bartek Nowak dla Anna Kowalska" {
 		t.Fatal(got)
 	}
 	e := Entry{Type: TypeAlone, ActorID: A, TargetID: B, Crew: 1, Note: "Budowa B"}
-	if got := EntryDesc(&e, st, name); got != "Anna Kowalska (+1 pracownik) sam, na rzecz: Bartek Nowak — „Budowa B”" {
+	if got := EntryDesc(&e, st, name); got != "Anna Kowalska (+1 pracownik) sam dla Bartek Nowak — „Budowa B”" {
 		t.Fatal(got)
 	}
 	e = Entry{Type: TypeTogether, ActorID: A, TargetID: A, Crew: 2, CrewHost: 1}
-	if got := EntryDesc(&e, st, name); got != "razem, na rzecz: Anna Kowalska; Bartek Nowak (+2 pracowników); Anna Kowalska (+1 pracownik)" {
+	if got := EntryDesc(&e, st, name); got != "razem, dla Anna Kowalska; Bartek Nowak (+2 pracowników); Anna Kowalska (+1 pracownik)" {
 		t.Fatal(got)
 	}
 }

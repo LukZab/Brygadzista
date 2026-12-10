@@ -28,9 +28,9 @@ func BalanceText(st *Instance, name Namer) string {
 	}
 	a, b := name(st.U1ID), name(st.U2ID)
 	if st.Balance > 0 {
-		return PlDays(st.Balance) + " do odpracowania — " + a + " na rzecz: " + b
+		return PlDays(st.Balance) + " do odpracowania — " + a + " dla " + b
 	}
-	return PlDays(st.Balance) + " do odpracowania — " + b + " na rzecz: " + a
+	return PlDays(st.Balance) + " do odpracowania — " + b + " dla " + a
 }
 
 // EntryDesc — krótki opis wpisu („razem, na rzecz: B; A (+1 pracownik) — „Budowa””).
@@ -42,7 +42,7 @@ func EntryDesc(e *Entry, st *Instance, name Namer) string {
 	var d string
 	switch e.Type {
 	case TypeTogether:
-		d = "razem, na rzecz: " + name(e.TargetID)
+		d = "razem, dla " + name(e.TargetID)
 		if e.Crew > 0 {
 			d += "; " + name(st.GuestOf(e)) + w
 		}
@@ -50,7 +50,7 @@ func EntryDesc(e *Entry, st *Instance, name Namer) string {
 			d += "; " + name(e.TargetID) + " (+" + PlWorkers(int(e.CrewHost)) + ")"
 		}
 	case TypeAlone:
-		d = name(e.ActorID) + w + " sam, na rzecz: " + name(e.TargetID)
+		d = name(e.ActorID) + w + " sam dla " + name(e.TargetID)
 	case TypeSolo:
 		d = name(e.ActorID) + w + " solo"
 	case TypeSettlement:

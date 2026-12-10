@@ -76,7 +76,7 @@ func (b *Bot) sendHelp(st *core.Instance) {
 		"Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dniówki: pilnuję, ile dni każdy z Was ma jeszcze do odpracowania. Mogę też przygotować raporty.\n\n"+
 		"Codziennie o "+st.PromptTime+" zapytam, jak minął dzień. Wpis możesz też dodać sam w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"+
 		"/menu — pokaż menu pod polem wpisywania\n"+
-		"/wpis — dodaj wpis za dziś (razem / sam na rzecz drugiego / solo)\n"+
+		"/wpis — dodaj wpis za dziś (razem / sam dla drugiego / solo)\n"+
 		"/status — aktualny bilans\n"+
 		"/budowy — lista budów\n"+
 		"/statystyki [miesiąc] — ile roboczodni na której budowie\n"+
@@ -182,7 +182,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		a := strings.TrimSpace(arg)
 		n, err := strconv.Atoi(strings.TrimPrefix(a, "+"))
 		if err != nil {
-			b.send(st.GroupID, fmt.Sprintf("Bilans początkowy: %d (aktualny bilans: %s).\nUstaw: /bilans LICZBA — dodatnia: %s ma do odpracowania tyle dni na rzecz: %s, ujemna: odwrotnie.",
+			b.send(st.GroupID, fmt.Sprintf("Bilans początkowy: %d (aktualny bilans: %s).\nUstaw: /bilans LICZBA — dodatnia: %s ma do odpracowania tyle dni dla %s, ujemna: odwrotnie.",
 				st.InitialBalance, b.balanceText(st), b.name(st.U1ID), b.name(st.U2ID)), nil)
 			return
 		}
