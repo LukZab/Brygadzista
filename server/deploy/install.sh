@@ -13,7 +13,8 @@
 # Adres panelu: http://<hostname>.local (mDNS przez avahi) oraz http://<IP>.
 set -euo pipefail
 
-DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || echo /nonexistent)
+# katalog skryptu (puste przy `bash -c "$(curl …)"` — wtedy paczka jest pobierana z GitHuba)
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); else DIR=/nonexistent; fi
 REPO="${BRYGADZISTA_REPO:-LukZab/Brygadzista}"
 VERSION="${BRYGADZISTA_VERSION:-latest}"
 WORK=$(mktemp -d)
@@ -73,15 +74,18 @@ done
 command -v pct >/dev/null || die "brak polecenia pct — to nie jest host Proxmox"
 fetch_bundle() {
 	command -v curl >/dev/null || die "brak curl"
-	local api auth=() url
+	local api auth=() url tag info
 	api="https://api.github.com/repos/$REPO/releases/latest"
 	[ "$VERSION" = "latest" ] || api="https://api.github.com/repos/$REPO/releases/tags/$VERSION"
 	[ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-	say "Pobieram paczkę z GitHuba ($REPO, wersja: $VERSION)"
-	url=$(curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" "$api" \
-		| perl -MJSON::PP -e 'local $/; my $j = decode_json(<STDIN>); for (@{$j->{assets}}) { if ($_->{name} eq "brygadzista-bundle.tar.gz") { print $_->{url}; exit } }') \
+	say "Szukam wydania na GitHubie ($REPO, wersja: $VERSION)"
+	# parametr t= omija 60-sekundową pamięć podręczną API tuż po opublikowaniu wydania
+	info=$(curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" "$api?t=$(date +%s)" \
+		| perl -MJSON::PP -e 'local $/; my $j = decode_json(<STDIN>); for (@{$j->{assets}}) { if ($_->{name} eq "brygadzista-bundle.tar.gz") { print "$j->{tag_name}\t$_->{url}"; exit } }') \
 		|| die "nie udało się pobrać informacji o wydaniu (brak wydania lub limit API GitHuba? patrz README)"
-	[ -n "$url" ] || die "wydanie nie zawiera pliku brygadzista-bundle.tar.gz"
+	tag=${info%%$'\t'*}; url=${info#*$'\t'}
+	[ -n "$url" ] && [ "$url" != "$info" ] || die "wydanie nie zawiera pliku brygadzista-bundle.tar.gz"
+	say "Pobieram wydanie $tag"
 	curl -fsSL "${auth[@]}" -H "Accept: application/octet-stream" -o "$WORK/bundle.tar.gz" "$url" || die "pobieranie paczki nie powiodło się"
 	tar -xzf "$WORK/bundle.tar.gz" -C "$WORK"
 	DIR="$WORK/brygadzista-bundle"
