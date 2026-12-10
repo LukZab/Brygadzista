@@ -250,6 +250,9 @@
     .pair-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
     .person-col { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .person-col h4 { margin: 0; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+    .sched-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+    .sched-row > .field:first-child { width: 120px; flex: none; }
     .common-box { border-top: 1px dashed var(--border); padding-top: 12px; margin-top: 4px; }
     .common-box h4 { margin: 0 0 8px; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
     #instancesEditor { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 18px; }
@@ -283,6 +286,12 @@
     }
 
     @media (max-width: 720px) {
+      html { font-size: 14px; }
+      .row2 { gap: 8px; }
+      .sched-row > .field:first-child { width: 100px; }
+      .card h2 { font-size: 1rem; }
+      .brand .title { font-size: 1rem; }
+      .kpi .k-val { font-size: 1.7rem !important; }
       header { padding: 10px 14px 14px; position: static; }
       nav { width: 100%; }
       nav button { flex: 1 1 0; padding: 10px 6px; font-size: 0.82rem; white-space: nowrap; }
@@ -304,7 +313,6 @@
       .day-entry-row { flex-direction: column; align-items: stretch; }
       .toast { left: 10px; right: 10px; bottom: 10px; }
       .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-      .kpi .k-val { font-size: 2rem !important; }
     }
     @media (max-width: 420px) {
       .brand .tagline { display: none; }
@@ -1341,10 +1349,17 @@
           <div class="instance-card">
             <div class="inst-title" style="display:flex;align-items:center;gap:8px;"><span class="status-dot ${ready ? "ok" : ""}"></span>#${idx + 1} ${avImg(inst.group_id, 28, false)} <span>${escapeHtml(title)}</span></div>
             <div class="hint" style="margin:0 0 10px;">${hint}</div>
-            <div class="field">
-              <label for="inst_${idx}_gsel">Grupa Telegram</label>
-              <select id="inst_${idx}_gsel" onchange="onGroupPicked(${idx})">${buildGroupSelectHtml(idx, inst.group_id)}</select>
+            <div class="row2">
+              <div class="field">
+                <label for="inst_${idx}_gsel">Grupa Telegram</label>
+                <select id="inst_${idx}_gsel" onchange="onGroupPicked(${idx})">${buildGroupSelectHtml(idx, inst.group_id)}</select>
+              </div>
+              <div class="field">
+                <label for="inst_${idx}_init">Bilans początkowy (dni)</label>
+                <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
+              </div>
             </div>
+            <div class="hint" style="margin:-4px 0 10px;">Bilans dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje${forW("o")}${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}.</div>
             <div class="pair-cols">
               <div class="person-col">
                 <h4>Osoba rozliczana nr 1</h4>
@@ -1360,33 +1375,37 @@
               </div>
             </div>
             <div class="common-box">
-            <h4>Ustawienia wspólne</h4>
-            <div class="field">
-              <label for="inst_${idx}_init">Bilans początkowy (dni; dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje${forW("o")}${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")})</label>
-              <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
-            </div>
-            <div class="field">
-              <label for="inst_${idx}_time">Pytam o wpis o godzinie</label>
-              <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
-            </div>
-            <div class="field">
-              <label>W dni</label>
-              <div class="days-row">${daysHtml}</div>
-            </div>
-            <div class="field">
-              <label class="check"><input type="checkbox" id="inst_${idx}_ah" ${inst.ask_on_holidays ? "checked" : ""} ${dis} /> Pytaj także w polskie święta (domyślnie w święta bot nie pyta)</label>
-            </div>
-            <div class="field">
-              <label class="check"><input type="checkbox" id="inst_${idx}_mon" ${inst.monthly_on !== false ? "checked" : ""} ${dis} /> Wysyłaj podsumowanie miesiąca w grupie (1. dnia miesiąca, ok. 9:00)</label>
-            </div>
-            <div class="field">
-              <label for="inst_${idx}_doff">Dodatkowe dni wolne (daty RRRR-MM-DD oddzielone przecinkami)</label>
-              <input type="text" id="inst_${idx}_doff" placeholder="np. 2027-07-12, 2027-07-13" value="${escapeHtml((inst.days_off || []).join(", "))}" ${dis} />
-            </div>
-            <div class="field" style="margin:0;">
-              <label for="inst_${idx}_ba">Powiadom grupę, gdy bilans osiągnie (dni; 0 = nie powiadamiaj)</label>
-              <input type="number" min="0" max="999" step="1" id="inst_${idx}_ba" value="${Number(inst.balance_alert || 0)}" ${dis} />
-            </div>
+              <h4>Harmonogram i powiadomienia</h4>
+              <div class="sched-row">
+                <div class="field">
+                  <label for="inst_${idx}_time">Pytam o godz.</label>
+                  <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
+                </div>
+                <div class="field" style="flex:1;min-width:0;">
+                  <label>W dni</label>
+                  <div class="days-row">${daysHtml}</div>
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <label class="check"><input type="checkbox" id="inst_${idx}_ah" ${inst.ask_on_holidays ? "checked" : ""} ${dis} /> Pytaj także w święta</label>
+                  <div class="hint" style="margin:0;">Domyślnie w polskie święta bot nie pyta.</div>
+                </div>
+                <div class="field">
+                  <label for="inst_${idx}_doff">Dodatkowe dni wolne</label>
+                  <input type="text" id="inst_${idx}_doff" placeholder="RRRR-MM-DD, …" value="${escapeHtml((inst.days_off || []).join(", "))}" ${dis} />
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field" style="margin:0;">
+                  <label for="inst_${idx}_ba">Powiadom grupę przy bilansie (dni; 0 = wył.)</label>
+                  <input type="number" min="0" max="999" step="1" id="inst_${idx}_ba" value="${Number(inst.balance_alert || 0)}" ${dis} />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label class="check"><input type="checkbox" id="inst_${idx}_mon" ${inst.monthly_on !== false ? "checked" : ""} ${dis} /> Podsumowanie miesiąca w grupie</label>
+                  <div class="hint" style="margin:0;">1. dnia miesiąca, ok. 9:00.</div>
+                </div>
+              </div>
             </div>
           </div>
         `;
