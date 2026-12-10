@@ -10,7 +10,7 @@ Wcześniejsza wersja na mikrokontroler ESP32 jest opisana w [README-ESP32.md](RE
 
 ## Spis treści
 
-1. [Instalacja w Proxmoxie](#1-instalacja-w-proxmoxie)
+1. [Instalacja i aktualizacja w Proxmoxie](#1-instalacja-i-aktualizacja-w-proxmoxie)
 2. [Pierwsze uruchomienie](#2-pierwsze-uruchomienie)
 3. [Idea i pojęcia](#3-idea-i-pojęcia)
 4. [Zasady rozliczania](#4-zasady-rozliczania)
@@ -26,7 +26,7 @@ Wcześniejsza wersja na mikrokontroler ESP32 jest opisana w [README-ESP32.md](RE
 
 ---
 
-## 1. Instalacja w Proxmoxie
+## 1. Instalacja i aktualizacja w Proxmoxie
 
 Przed startem: wejdź w @BotFather, utwórz bota i skopiuj jego **token**. Zrób też snapshot/kopię Proxmoxa, jeśli to nie pierwsza instalacja na hoście.
 
@@ -51,9 +51,36 @@ Panel działa na porcie **80** (zwykły użytkownik dostaje to prawo przez `setc
 
 Opcje (`bash install.sh --help`): `--ctid`, `--hostname`, `--storage` (dysk kontenera, domyślnie `local-lvm`), `--template-storage`, `--bridge`, `--ip 192.168.1.50/24 --gw …` (domyślnie DHCP), `--port`, `--mem`, `--disk`, `--tz`, `--token`, `-y`. Zmienne środowiskowe: `BRYGADZISTA_REPO=wlasciciel/repo`, `BRYGADZISTA_VERSION=v2.0.0` (domyślnie najnowsze wydanie), `GITHUB_TOKEN` (opcjonalny — podnosi limit API GitHuba; potrzebny tylko dla repozytorium prywatnego).
 
-**Aktualizacja programu** (dane w bazie nie są ruszane): ta sama komenda z `--update <CTID>`, np. `bash -c "$(curl -fsSL …/install.sh)" _ --update 105`. **Aktualizacja Alpine:** komenda `/aktualizuj` w bocie (rozdz. 8).
+Aktualizacja: patrz [niżej](#aktualizacja-brygadzisty).
 
 **Instalacja offline:** na PC `bash server/deploy/make-bundle.sh` (wymaga Go) buduje paczkę; `scp` na Proxmox, `tar xzf brygadzista-bundle.tar.gz && bash brygadzista-bundle/install.sh`.
+
+### Aktualizacja Brygadzisty
+
+Są dwie niezależne aktualizacje: **programu** (bot + panel WWW, z wydań GitHuba) i **systemu Alpine** (pakiety, komendą `/aktualizuj`).
+
+**1. Aktualizacja programu** — w konsoli hosta Proxmox:
+
+1. Sprawdź numer kontenera: `pct list` (kolumna `VMID`, nazwa `brygadzista`) oraz aktualną wersję w panelu (*System → Wersja firmware*).
+2. **Zabezpiecz dane** (zalecane, szczególnie przy zmianie wersji głównej): snapshot kontenera (`pct snapshot <CTID> przed-aktualizacja`) albo backup ZIP z panelu (*System → Pobierz backup*).
+3. Uruchom instalator w trybie aktualizacji (nowe wydanie pobierze sam z GitHuba):
+
+   ```
+   bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/server/deploy/install.sh)" _ --update <CTID>
+   ```
+
+   Skrypt zatrzymuje usługę, podmienia program (`/usr/local/bin/brygadzista`), panel WWW (`/usr/share/brygadzista/index.html`) i plik usługi OpenRC, ponownie nadaje programowi prawo do portu 80 (`setcap`) i uruchamia usługę. **Nie rusza** bazy (`/var/lib/brygadzista`), awatarów, tokena ani `/etc/conf.d/brygadzista`. Przerwa w działaniu bota trwa kilka sekund; zaległe wiadomości Telegram dostarczy po starcie.
+4. Sprawdź: w panelu (odśwież stronę klawiszem F5 lub Ctrl+F5) *System → Wersja firmware* pokazuje nową wersję, a bot odpowiada na `/status`. Log: `pct exec <CTID> -- tail -n 30 /var/log/brygadzista.log`.
+
+Konkretna wersja (np. powrót do poprzedniej): dodaj przed `bash` zmienną `BRYGADZISTA_VERSION=v2.0.0`, np. `BRYGADZISTA_VERSION=v2.0.0 bash -c "$(curl …)" _ --update <CTID>`. Powrót do starszej wersji jest bezpieczny tylko, gdy nie zmienił się format danych (patrz historia wersji, rozdz. 13); w razie wątpliwości przywróć snapshot: `pct rollback <CTID> przed-aktualizacja`.
+
+Dane z nowszych wersji wczytują się automatycznie — format jest wstecznie zgodny (nowe pola mają wartości domyślne, a w razie potrzeby migracja odbywa się przy wczytaniu).
+
+**2. Aktualizacja Alpine** — napisz do bota **prywatnie** (jako admin) `/aktualizuj`: bot sprawdzi dostępne pakiety, pokaże listę i zapyta o zgodę (przycisk „Zainstaluj”); po instalacji zaproponuje restart usługi. Nic nie jest instalowane bez Twojej zgody.
+
+**3. Aktualizacja ręczna w kontenerze** (gdy bot jest niedostępny): `pct exec <CTID> -- sh -c 'apk update && apk upgrade'`. Restart usługi: `pct exec <CTID> -- rc-service brygadzista restart`.
+
+**Kto publikuje wydania:** po wypchnięciu tagu `vX.Y.Z` GitHub Actions buduje paczkę i tworzy wydanie (rozdz. 11). Zwykłe `git push` bez tagu nie zmienia tego, co instaluje i aktualizuje skrypt.
 
 ---
 
