@@ -105,6 +105,10 @@ type Bot struct {
 	refreshing    bool
 	Restart       func() // restart usługi po aktualizacji (ustawiane w main)
 	BackupDir     string // katalog kopii lokalnych (ustawiane w main)
+	DBPath        string // ścieżka bazy (diagnostyka)
+	LogPath       string // plik logu usługi (diagnostyka)
+	SchemaVersion func() int
+	tgDownSince   time.Time
 }
 
 // New tworzy bota. instances — wczytane z bazy.
@@ -271,6 +275,7 @@ func (b *Bot) Run(ctx context.Context) {
 				b.CheckSchedule()
 				b.mu.Unlock()
 				go b.maybeBackup()
+				go b.watchdog()
 			}
 		}
 	}()

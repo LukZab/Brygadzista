@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -151,7 +152,7 @@ func (c *Client) call(ctx context.Context, method string, params any, out any) e
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return c.clean(err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
@@ -256,7 +257,7 @@ func (c *Client) SendDocument(chat int64, name, mime string, data []byte, captio
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return c.clean(err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
@@ -328,11 +329,19 @@ func (c *Client) Download(fileID string) ([]byte, error) {
 	}
 	resp, err := c.http.Get(fmt.Sprintf("%s/file/bot%s/%s", c.base, c.token, f.FilePath))
 	if err != nil {
-		return nil, err
+		return nil, c.clean(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("pobieranie pliku: HTTP %d", resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+}
+
+// clean usuwa token z komunikatu błędu (net/http wstawia do niego pełny adres żądania).
+func (c *Client) clean(err error) error {
+	if err == nil || c.token == "" {
+		return err
+	}
+	return errors.New(strings.ReplaceAll(err.Error(), c.token, "<token>"))
 }
