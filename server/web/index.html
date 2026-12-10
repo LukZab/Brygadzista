@@ -401,7 +401,21 @@
           <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież teraz</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
         </div>
 
-        <!--BACKUP_CARD-->
+        <div class="card" id="bkCard">
+          <h2>Kopie dzienne</h2>
+          <div class="hint" style="margin:-4px 0 12px;">Raz dziennie (po 03:15) serwer zapisuje pełną kopię (ZIP: konfiguracja i wszystkie grupy) w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni snapshot/backup w Proxmoxie. Plik ZIP zawiera token bota.</div>
+          <label class="check"><input type="checkbox" id="bkDaily" /> Wykonuj kopię codziennie</label>
+          <div class="field" style="margin-top:10px;max-width:220px;">
+            <label for="bkKeep">Przechowuj (dni)</label>
+            <input type="number" id="bkKeep" min="1" max="3650" step="1" value="60" />
+          </div>
+          <div id="bkLast" class="hint" style="margin:6px 0;"></div>
+          <div id="bkFiles" style="display:grid;gap:4px;font-size:0.84rem;margin-bottom:10px;max-height:180px;overflow:auto;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="primary" onclick="saveBackupConfig()">Zapisz</button>
+            <button type="button" onclick="runBackupNow()">Wykonaj kopię teraz</button>
+          </div>
+        </div>
         </div>
       </div>
 
@@ -1354,7 +1368,37 @@
       return k === "k" ? ", dla " : " dla ";
     }
 
-    // ---- aktualizacje (tryb serwerowy) ----
+    // ---- kopie dzienne ----
+    async function loadBackupStatus() {
+      try {
+        const res = await fetch("/api/backup/status");
+        if (!res.ok) return;
+        const d = await res.json();
+        document.getElementById("bkDir").textContent = d.dir || "-";
+        document.getElementById("bkDaily").checked = !!d.daily;
+        document.getElementById("bkKeep").value = d.keep_days || 60;
+        const last = d.last;
+        document.getElementById("bkLast").textContent = last
+          ? `Ostatnia kopia: ${last.at} (${last.reason}) — ${last.ok ? "OK" : "BŁĄD: " + last.local}`
+          : "Jeszcze nie wykonano kopii.";
+        document.getElementById("bkFiles").innerHTML = (d.files || []).map((f) =>
+          `<div style="display:flex;justify-content:space-between;gap:10px;"><a href="/api/backup/file?name=${encodeURIComponent(f.name)}" style="color:var(--accent);">${escapeHtml(f.name)}</a><span class="hint" style="margin:0;">${Math.round(f.size / 1024)} KB · ${escapeHtml(f.modified)}</span></div>`).join("") || '<span class="hint">Brak plików.</span>';
+      } catch {}
+    }
+
+    async function saveBackupConfig() {
+      const { res, data } = await postJson("/api/backup/config", { daily: document.getElementById("bkDaily").checked, keep_days: Number(document.getElementById("bkKeep").value || 0) });
+      showToast(res.ok ? "Zapisano ustawienia kopii" : (data.err || "Błąd zapisu"));
+      loadBackupStatus();
+    }
+
+    async function runBackupNow() {
+      const { res, data } = await postJson("/api/backup/run");
+      showToast(res.ok && data.ok ? "Kopia wykonana" : (data.err || (data.result && data.result.local) || "Błąd kopii"));
+      loadBackupStatus();
+    }
+
+    // ---- aktualizacje ----
     let updTimer = null;
     let updLoaded = false;
 
@@ -1462,7 +1506,7 @@
 
     function renderDiagnostics() {
       const d = appState.diag || {};
-      if (!updLoaded) { updLoaded = true; loadUpdateState(); }
+      if (!updLoaded) { updLoaded = true; loadUpdateState(); loadBackupStatus(); }
       document.getElementById("diagIp").textContent = d.ip || "-";
       document.getElementById("diagFw").textContent = d.fw || "-";
       document.getElementById("diagMode").textContent = d.mode || "-";

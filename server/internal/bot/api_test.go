@@ -7,8 +7,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func (e *env) http(method, path string, body any) (int, map[string]any, []byte) {
@@ -147,5 +150,71 @@ func TestAPIConfigInstances(t *testing.T) {
 	code, _, _ = e.http("POST", "/api/config", map[string]any{"instances": []any{}})
 	if code != 200 || e.b.inst[gid] != nil {
 		t.Errorf("usuwanie instancji: %d", code)
+	}
+}
+
+func TestBackupDailyAndAPI(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	e.b.BackupDir = t.TempDir()
+	e.b.Version = "test"
+
+	// przed 03:15 nic się nie dzieje
+	e.now = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
+	e.b.maybeBackup()
+	if len(e.b.localBackups()) != 0 {
+		t.Fatal("kopia przed 03:15")
+	}
+	e.now = time.Date(2026, 12, 10, 3, 16, 0, 0, time.UTC)
+	e.b.maybeBackup()
+	files := e.b.localBackups()
+	if len(files) != 1 || files[0]["name"] != "brygadzista_backup_2026-12-10.zip" {
+		t.Fatalf("pliki: %v", files)
+	}
+	// drugi raz tego samego dnia — bez nowej kopii (znacznik w kv)
+	os.Remove(filepath.Join(e.b.BackupDir, "brygadzista_backup_2026-12-10.zip"))
+	e.b.maybeBackup()
+	if len(e.b.localBackups()) != 0 {
+		t.Error("kopia powinna być raz dziennie")
+	}
+	// retencja: stary plik znika, obcy zostaje
+	os.WriteFile(filepath.Join(e.b.BackupDir, "brygadzista_backup_2026-09-01.zip"), []byte("x"), 0o640)
+	os.WriteFile(filepath.Join(e.b.BackupDir, "inne.txt"), []byte("x"), 0o640)
+	code, m, _ := e.http("POST", "/api/backup/run", nil)
+	if code != 200 || m["ok"] != true {
+		t.Fatalf("run: %d %v", code, m)
+	}
+	if _, err := os.Stat(filepath.Join(e.b.BackupDir, "brygadzista_backup_2026-09-01.zip")); err == nil {
+		t.Error("stara kopia powinna zniknąć")
+	}
+	if _, err := os.Stat(filepath.Join(e.b.BackupDir, "inne.txt")); err != nil {
+		t.Error("obcy plik nie może zniknąć")
+	}
+	// status, pobranie, ochrona przed ścieżkami
+	code, m, _ = e.http("GET", "/api/backup/status", nil)
+	if code != 200 || m["last"] == nil || len(m["files"].([]any)) != 1 {
+		t.Errorf("status: %v", m)
+	}
+	code, _, raw := e.http("GET", "/api/backup/file?name=brygadzista_backup_2026-12-10.zip", nil)
+	if code != 200 || len(raw) < 100 {
+		t.Errorf("pobranie: %d", code)
+	}
+	if code, _, _ := e.http("GET", "/api/backup/file?name=../brygadzista.db", nil); code != 404 {
+		t.Errorf("ścieżka powinna być odrzucona: %d", code)
+	}
+	// konfiguracja i wyłączenie
+	if code, _, _ = e.http("POST", "/api/backup/config", map[string]any{"daily": false, "keep_days": 0}); code != 400 {
+		t.Errorf("zła retencja: %d", code)
+	}
+	e.http("POST", "/api/backup/config", map[string]any{"daily": false, "keep_days": 30})
+	e.now = e.now.AddDate(0, 0, 1)
+	e.b.maybeBackup()
+	if len(e.b.localBackups()) != 1 {
+		t.Error("wyłączona kopia dzienna nie powinna działać")
+	}
+	// kopia nie zawiera ustawień kopii zapasowych ani nie psuje przywracania
+	data, _ := e.b.buildBackupZip()
+	if bytes.Contains(data, []byte(`"keep_days":30`)) {
+		t.Error("ustawienia kopii nie powinny trafiać do ZIP")
 	}
 }

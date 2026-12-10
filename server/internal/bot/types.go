@@ -24,6 +24,7 @@ type Config struct {
 	PrivacyWarned bool             `json:"privacy_warned"`
 	Users         map[int64]string `json:"users"`  // id → imię i nazwisko z Telegrama
 	Groups        map[int64]string `json:"groups"` // grupy, do których należy bot: id → tytuł
+	Backup        BackupConfig     `json:"backup"`
 }
 
 // Storage — to, czego bot potrzebuje od warstwy zapisu.
@@ -103,6 +104,7 @@ type Bot struct {
 	botID         int64
 	refreshing    bool
 	Restart       func() // restart usługi po aktualizacji (ustawiane w main)
+	BackupDir     string // katalog kopii lokalnych (ustawiane w main)
 }
 
 // New tworzy bota. instances — wczytane z bazy.
@@ -268,6 +270,7 @@ func (b *Bot) Run(ctx context.Context) {
 				b.mu.Lock()
 				b.CheckSchedule()
 				b.mu.Unlock()
+				go b.maybeBackup()
 			}
 		}
 	}()

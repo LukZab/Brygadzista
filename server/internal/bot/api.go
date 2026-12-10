@@ -1,8 +1,6 @@
 package bot
 
 import (
-	"archive/zip"
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -51,6 +49,10 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("GET /api/backup.zip", b.apiBackupZip)
 	mux.HandleFunc("POST /api/config/restore", b.apiRestoreConfig)
 	mux.HandleFunc("POST /api/restore", b.apiRestoreInstance)
+	mux.HandleFunc("GET /api/backup/status", b.apiBackupStatus)
+	mux.HandleFunc("POST /api/backup/config", b.apiBackupConfig)
+	mux.HandleFunc("POST /api/backup/run", b.apiBackupRun)
+	mux.HandleFunc("GET /api/backup/file", b.apiBackupFile)
 	mux.HandleFunc("GET /api/system/update", b.apiUpdateState)
 	mux.HandleFunc("POST /api/system/update/check", b.apiUpdateCheck)
 	mux.HandleFunc("POST /api/system/update/apply", b.apiUpdateApply)
@@ -549,29 +551,10 @@ func (b *Bot) apiExportCSV(w http.ResponseWriter, r *http.Request) {
 
 // apiBackupZip — pełny backup: config.json + inst_<gid>.json + backup_info.json (ZIP bez kompresji).
 func (b *Bot) apiBackupZip(w http.ResponseWriter, r *http.Request) {
-	b.mu.Lock()
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	add := func(name string, data []byte) {
-		f, _ := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: b.Now()})
-		_, _ = f.Write(data)
-	}
-	cfgJSON, _ := json.Marshal(b.cfg)
-	add("config.json", cfgJSON)
-	n := 0
-	for _, st := range b.sortedInstances() {
-		j, _ := json.Marshal(st)
-		add(fmt.Sprintf("inst_%d.json", st.GroupID), j)
-		n++
-	}
-	info, _ := json.Marshal(map[string]any{"app": "Brygadzista", "firmware": b.Version, "platform": "server", "created": b.Now().Format("2006-01-02 15:04:05"), "instances": n, "format": 1})
-	add("backup_info.json", info)
-	_ = zw.Close()
-	stamp := b.today()
-	b.mu.Unlock()
+	data, name := b.buildBackupZip()
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="brygadzista_backup_`+stamp+`.zip"`)
-	_, _ = w.Write(buf.Bytes())
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write(data)
 }
 
 func (b *Bot) apiRestoreConfig(w http.ResponseWriter, r *http.Request) {

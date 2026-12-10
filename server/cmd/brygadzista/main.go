@@ -76,6 +76,7 @@ func main() {
 		Dir:    env("BRYGADZISTA_UPDATE_DIR", filepath.Join(filepath.Dir(dbPath), "update")),
 		Helper: env("BRYGADZISTA_UPDATE_HELPER", "/usr/local/sbin/brygadzista-update"),
 	}
+	b.BackupDir = env("BRYGADZISTA_BACKUPS", filepath.Join(filepath.Dir(dbPath), "backups"))
 	b.Photos = client
 	b.Avatars = &avatars.Store{Dir: env("BRYGADZISTA_AVATARS", filepath.Join(filepath.Dir(dbPath), "avatars"))}
 	b.WebIndex = env("BRYGADZISTA_WEB", "/usr/share/brygadzista/index.html")
