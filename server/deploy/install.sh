@@ -72,23 +72,41 @@ done
 
 [ "$(id -u)" -eq 0 ] || die "uruchom jako root na hoście Proxmox"
 command -v pct >/dev/null || die "brak polecenia pct — to nie jest host Proxmox"
+# Pobiera paczkę ze strony wydania (github.com, bez limitu API) i sprawdza sumę SHA-256, jeśli wydanie ją zawiera.
+download_release() { # $1 = tag
+	local base="https://github.com/$REPO/releases/download/$1" want got
+	say "Pobieram wydanie $1"
+	curl -fsSL -o "$WORK/bundle.tar.gz" "$base/brygadzista-bundle.tar.gz" || die "pobieranie paczki nie powiodło się"
+	if want=$(curl -fsSL "$base/brygadzista-bundle.tar.gz.sha256" 2>/dev/null | awk '{print tolower($1); exit}') && [ -n "$want" ]; then
+		got=$(sha256sum "$WORK/bundle.tar.gz" | awk '{print $1}')
+		[ "$want" = "$got" ] || die "suma SHA-256 paczki się nie zgadza"
+	fi
+	tar -xzf "$WORK/bundle.tar.gz" -C "$WORK"
+	DIR="$WORK/brygadzista-bundle"
+}
+
 fetch_bundle() {
 	command -v curl >/dev/null || die "brak curl"
-	local api auth=() url tag info
+	local api auth=() tag="" info
 	api="https://api.github.com/repos/$REPO/releases/latest"
 	[ "$VERSION" = "latest" ] || api="https://api.github.com/repos/$REPO/releases/tags/$VERSION"
 	[ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
 	say "Szukam wydania na GitHubie ($REPO, wersja: $VERSION)"
 	# parametr t= omija 60-sekundową pamięć podręczną API tuż po opublikowaniu wydania
-	info=$(curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" "$api?t=$(date +%s)" \
-		| perl -MJSON::PP -e 'local $/; my $j = decode_json(<STDIN>); for (@{$j->{assets}}) { if ($_->{name} eq "brygadzista-bundle.tar.gz") { print "$j->{tag_name}\t$_->{url}"; exit } }') \
-		|| die "nie udało się pobrać informacji o wydaniu (brak wydania lub limit API GitHuba? patrz README)"
-	tag=${info%%$'\t'*}; url=${info#*$'\t'}
-	[ -n "$url" ] && [ "$url" != "$info" ] || die "wydanie nie zawiera pliku brygadzista-bundle.tar.gz"
-	say "Pobieram wydanie $tag"
-	curl -fsSL "${auth[@]}" -H "Accept: application/octet-stream" -o "$WORK/bundle.tar.gz" "$url" || die "pobieranie paczki nie powiodło się"
-	tar -xzf "$WORK/bundle.tar.gz" -C "$WORK"
-	DIR="$WORK/brygadzista-bundle"
+	if info=$(curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" "$api?t=$(date +%s)" 2>/dev/null); then
+		tag=$(printf '%s' "$info" | perl -MJSON::PP -e 'local $/; my $j = decode_json(<STDIN>); for (@{$j->{assets}}) { if ($_->{name} eq "brygadzista-bundle.tar.gz") { print $j->{tag_name}; exit } }' 2>/dev/null) || tag=""
+	fi
+	if [ -z "$tag" ]; then
+		# API odmawia (najczęściej limit 60 zapytań/h z jednego IP) — ustalamy tag ze strony github.com
+		warn "API GitHuba niedostępne (limit zapytań?) — sprawdzam wydanie przez github.com"
+		if [ "$VERSION" = "latest" ]; then
+			tag=$(curl -fsSI "https://github.com/$REPO/releases/latest" | tr -d '\r' | awk 'tolower($1)=="location:" {n=split($2, p, "/"); print p[n]}')
+		else
+			tag="$VERSION"
+		fi
+		[ -n "$tag" ] || die "nie udało się ustalić wydania (brak wydania lub brak dostępu do github.com)"
+	fi
+	download_release "$tag"
 }
 
 [ -f "$DIR/brygadzista" ] || fetch_bundle
