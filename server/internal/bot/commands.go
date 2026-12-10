@@ -76,7 +76,7 @@ func (b *Bot) sendHelp(st *core.Instance) {
 		"Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dniówki: pilnuję, ile dni każdy z Was ma jeszcze do odpracowania. Mogę też przygotować raporty.\n\n"+
 		"Codziennie o "+st.PromptTime+" zapytam, jak minął dzień. Wpis możesz też dodać sam w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"+
 		"/menu — pokaż menu pod polem wpisywania\n"+
-		"/wpis — dodaj wpis za dziś (razem / sam dla drugiego / solo)\n"+
+		"/wpis — dodaj wpis za dziś lub do 7 dni wstecz (razem / sam dla drugiego / solo)\n"+
 		"/status — aktualny bilans\n"+
 		"/budowy — lista budów\n"+
 		"/statystyki [miesiąc] — ile roboczodni na której budowie\n"+

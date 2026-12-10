@@ -279,3 +279,21 @@ func TestAPIHolidaysAndBalanceAlert(t *testing.T) {
 		t.Errorf("ponowne przekroczenie: %d", count())
 	}
 }
+
+func TestAPIRejectsDateBeforeSettlement(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	post := func(entry map[string]any) int {
+		code, _, _ := e.http("POST", "/api/entry", map[string]any{"group_id": st.GroupID, "entry": entry})
+		return code
+	}
+	if c := post(map[string]any{"type": "settlement", "date": "2026-03-10"}); c != 200 {
+		t.Fatalf("rozliczenie: %d", c)
+	}
+	if c := post(map[string]any{"type": "solo", "date": "2026-03-09", "actor_id": st.U1ID}); c != 400 {
+		t.Fatalf("data przed rozliczeniem: %d", c)
+	}
+	if c := post(map[string]any{"type": "solo", "date": "2026-03-10", "actor_id": st.U1ID}); c != 200 {
+		t.Fatalf("data w dniu rozliczenia: %d", c)
+	}
+}

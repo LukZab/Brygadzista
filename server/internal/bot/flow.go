@@ -16,11 +16,35 @@ func inlineOf(pairs [][2]string) tg.Inline {
 	return tg.Inline{row}
 }
 
-func (b *Bot) menuKb() tg.Inline {
+func (b *Bot) typeKb() tg.Inline {
 	return tg.Inline{
 		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla drugiego", Data: "e:o"}},
 		{{Text: "👤 Solo", Data: "e:x"}},
 	}
+}
+
+// menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innego dnia.
+func (b *Bot) menuKb() tg.Inline {
+	return append(b.typeKb(), []tg.Button{{Text: "📅 Inny dzień", Data: "e:d"}})
+}
+
+// maxBackDays — jak daleko wstecz można dopisać wpis z poziomu bota.
+const maxBackDays = 7
+
+// dayPickerKb — przyciski z ostatnimi dniami (od wczoraj), bez dat sprzed rozliczenia.
+func (b *Bot) dayPickerKb(st *core.Instance) tg.Inline {
+	wd := [...]string{"niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."}
+	ls := core.LastSettlementDate(st)
+	var kb tg.Inline
+	for i := 1; i <= maxBackDays; i++ {
+		d := b.Now().AddDate(0, 0, -i)
+		ds := d.Format("2006-01-02")
+		if ls != "" && ds < ls {
+			break
+		}
+		kb = append(kb, []tg.Button{{Text: ds + " (" + wd[d.Weekday()] + ")", Data: "d:" + ds}})
+	}
+	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
 }
 
 func (b *Bot) sendMenu(st *core.Instance, text string) {
@@ -48,8 +72,8 @@ func crewOwner(st *core.Instance, a *await) int64 {
 func (b *Bot) showHostPrompt(st *core.Instance, a *await) {
 	a.step = awHost
 	kb := tg.Inline{
-		{{Text: "Na rzecz: " + b.name(st.U1ID), Data: "h:1"}},
-		{{Text: "Na rzecz: " + b.name(st.U2ID), Data: "h:2"}},
+		{{Text: "Dla: " + b.name(st.U1ID), Data: "h:1"}},
+		{{Text: "Dla: " + b.name(st.U2ID), Data: "h:2"}},
 		{{Text: "Anuluj", Data: "c"}},
 	}
 	b.prompt(st, a, b.name(a.actor)+", dla kogo dziś pracowaliście?", kb)
@@ -197,7 +221,14 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 		return
 	}
 	today := b.today()
-	fixing := a.active && a.step == awType && a.fixingYesterday
+	fixing := a.active && a.step == awType && (a.fixingYesterday || a.customDate)
+	if fixing && a.customDate {
+		if dup := b.duplicateReason(st, a.targetDate, from, kind); dup != "" {
+			b.answer(cbID, "")
+			b.send(st.GroupID, dup, nil)
+			return
+		}
+	}
 	if !fixing {
 		if dup := b.duplicateReason(st, today, from, kind); dup != "" {
 			b.answer(cbID, "")
@@ -252,6 +283,22 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	b.upsertUser(from, cq.From.FullName())
 	b.noteMember(st, from)
 
+	if data == "e:d" { // wpis za inny dzień
+		a := b.awFor(st, from)
+		if a == nil || st.U1ID == 0 || st.U2ID == 0 {
+			b.answer(cq.ID, "Wpisy dodają tylko osoby rozliczane w tej grupie.")
+			return
+		}
+		kb := b.dayPickerKb(st)
+		if len(kb) == 1 {
+			b.answer(cq.ID, "Wszystkie dni z ostatniego tygodnia są sprzed rozliczenia.")
+			return
+		}
+		*a = await{active: true, step: awDay, actor: from, promptMsg: mid}
+		b.answer(cq.ID, "")
+		b.edit(chat, mid, b.name(from)+", za który dzień dopisać wpis? (do "+strconv.Itoa(maxBackDays)+" dni wstecz)", kb)
+		return
+	}
 	if len(data) == 3 && strings.HasPrefix(data, "e:") {
 		b.handleMenuChoice(st, from, data[2], cq.ID)
 		return
@@ -366,7 +413,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		*a = await{active: true, step: awType, fixingYesterday: true, actor: from, targetEntryID: pe.ID, targetDate: pe.Date, promptMsg: mid}
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", b.menuKb())
+		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", b.typeKb())
 		return
 	}
 
@@ -382,6 +429,22 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 	switch {
+	case strings.HasPrefix(data, "d:") && a.step == awDay:
+		d := data[2:]
+		ok := false
+		for _, row := range b.dayPickerKb(st) {
+			if row[0].Data == data {
+				ok = true
+			}
+		}
+		if !ok {
+			b.answer(cq.ID, "Tego dnia nie można wybrać.")
+			return
+		}
+		a.targetDate, a.customDate, a.step = d, true, awType
+		b.answer(cq.ID, "")
+		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", b.typeKb())
+		return
 	case strings.HasPrefix(data, "h:") && a.step == awHost:
 		a.typ = core.TypeTogether
 		if data == "h:1" {

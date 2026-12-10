@@ -142,7 +142,7 @@ Menu pod polem wpisywania: `➕ Wpis` · `📊 Status` · `📈 Statystyki` · `
 |---|---|---|
 | `/start` | admin / wszyscy | w nowej grupie: adopcja (admin); w znanej: pomoc + menu; prywatnie: `/start KOD` paruje admina |
 | `/menu`, `/pomoc` | uprawnieni | klawiatura-menu, opis |
-| `/wpis` | rozliczani | dodaj wpis za dziś (razem / sam dla drugiego / solo) |
+| `/wpis` | rozliczani | dodaj wpis za dziś (razem / sam dla drugiego / solo); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
 | `/status` | uprawnieni | bilans, kto komu, początek cyklu |
 | `/statystyki [okres]` | uprawnieni | roboczodni na budowach (7/30/90 dni, miesiąc, całość) |
 | `/budowy`, `/nowabudowa` | uprawnieni / rozliczani | lista budów, dodanie budowy |
@@ -179,7 +179,7 @@ Sprawdzany co 15 s. Dla każdej skonfigurowanej instancji, przy domyślnych 20:0
 | **T + 2 h** | bot dopisuje `solo` ze statusem `auto` (bez wpływu na bilans i statystyki) i informuje grupę |
 | **następny dzień, od 8:00** | „Wczoraj nikt nie zgłosił dnia…” + `✏️ Popraw wczorajszy wpis` / `➕ Nowy wpis na dziś` |
 
-Wpis wspólny pokrywa obie osoby. Po restarcie usługi bot nadrabia zaległe etapy, każdy tylko raz dziennie. Godzinę T i dni tygodnia ustawia się per instancja w panelu.
+Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba że w instancji włączono „pytaj także w święta”; osobno można zadać własną listę dni wolnych (`days_off`). Wpis wspólny pokrywa obie osoby. Po restarcie usługi bot nadrabia zaległe etapy, każdy tylko raz dziennie. Godzinę T i dni tygodnia ustawia się per instancja w panelu.
 
 ---
 
@@ -201,7 +201,7 @@ Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund p
 
 - **Baza:** SQLite (`/var/lib/brygadzista/brygadzista.db`, czysty Go — bez CGO). Tabela `kv` (konfiguracja JSON, offset Telegrama) i `instances` (jedna instancja = jeden JSON). Format opisany niżej.
 - **Awatary:** `/var/lib/brygadzista/avatars/` (`u_<id>.jpg`, `g_<id>.jpg`).
-- **Backup z panelu:** *System → Pobierz backup (ZIP)* — `brygadzista_backup_RRRR-MM-DD.zip` z `config.json`, `inst_<gid>.json` i `backup_info.json` (**zawiera token bota**); „Przywróć z ZIP” odtwarza konfigurację i instancje. Wersja serwerowa **nie wysyła backupu na FTP** — kopię całego kontenera zapewnia Proxmox (`vzdump`/snapshoty).
+- **Backup z panelu:** *System → Pobierz backup (ZIP)* — `brygadzista_backup_RRRR-MM-DD.zip` z `config.json`, `inst_<gid>.json` i `backup_info.json` (**zawiera token bota**); „Przywróć z ZIP” odtwarza konfigurację i instancje. Dodatkowo **kopia dzienna**: co noc po 03:15 bot zapisuje taki ZIP w `/var/lib/brygadzista/backups/` (katalog: `BRYGADZISTA_BACKUPS`), trzymając domyślnie 60 dni; ustawienia, lista i pobieranie są w panelu (*System → Kopie dzienne*), ręczne uruchomienie też. Błąd kopii kończy się powiadomieniem admina. Kopia nie opuszcza kontenera — pełną ochronę zapewnia snapshot/`vzdump` w Proxmoxie.\n- **Diagnostyka i alarmy:** panel (*System → Diagnostyka*) pokazuje ogon logu (bez tokena), rozmiar bazy, wersję schematu, wolne miejsce. Admin dostaje w prywatnym czacie alarmy: niska ilość miejsca na dysku, przywrócenie łączności z Telegramem po przerwie > 10 min, nowe wydanie programu (raz na tag). Dzienniki: `BRYGADZISTA_LOG`.
 - **`/aktualizuj`** (tylko admin, tylko czat prywatny): bot sprawdza naraz nowe wydanie Brygadzisty na GitHubie (`aktualizacja programu`, z opisem zmian) i pakiety Alpine (`doas apk update`, `apk list -u`), pokazuje podsumowanie i pyta o zgodę (przyciski „Zainstaluj / Anuluj”). Po zgodzie najpierw instaluje pakiety (`doas apk upgrade --no-progress`), potem nową wersję programu, odsyła wynik i **sam restartuje usługę** (`supervise-daemon` podnosi nową wersję; bot znów odpowiada po kilku sekundach). Polecenia są stałe — żadnych dowolnych komend. To samo, co w panelu: *System → Aktualizacje*.
 - **Aktualizacja programu:** `install.sh --update <CTID>` (rozdz. 1).
 
@@ -220,7 +220,7 @@ Konfiguracja (`kv["config"]`): `tg_token`, `admin_id`, `privacy_warned`, `users`
 | `balance`, `initial_balance`, `cycle_start_date` | bilans, bilans początkowy, początek cyklu |
 | `pair_a`, `pair_b` | para, do której należy bieżący bilans (zmiana pary ⇒ nowy cykl) |
 | `entries[]`, `sites[]`, `next_site_id`, `seq_counter` | wpisy, budowy |
-| `reminded_t`, `reminded_t1`, `auto_t2_done`, `yesterday_prompted`, `last_sched_date` | stan harmonogramu dnia |
+| `ask_on_holidays`, `days_off` | czy bot pyta także w święta (domyślnie nie); własne dni wolne `RRRR-MM-DD` |\n| `balance_alert`, `alert_sent` | próg bilansu (0 = wyłączony): po przekroczeniu bot ostrzega grupę raz |\n| `reminded_t`, `reminded_t1`, `auto_t2_done`, `yesterday_prompted`, `last_sched_date` | stan harmonogramu dnia |
 
 Wpis (`entries[]`): `id`, `date` (`RRRR-MM-DD`), `time`, `type` (`together`/`alone`/`solo`/`settlement`), `actor_id`, `target_id` (gospodarz / odbiorca), `site_id`, `note` (kopia nazwy budowy), `status` (`active`/`auto`/`cancelled`), `auto_pending`, `crew` (pracownicy wykonawcy lub gościa), `crew_host` (pracownicy gospodarza, tylko statystyki), `delta`. Budowa (`sites[]`): `id`, `name` (≤ 60 znaków), `norm`, `owner_id`, `last_seq`. Przykład wpisu: `{"id":"e_1796917260_1553963002_186","date":"2026-12-14","time":"20:41","type":"together","actor_id":1553963002,"target_id":1784502463,"note":"Budowa Werów","site_id":3,"status":"active","auto_pending":false,"delta":-1}`.
 
@@ -297,7 +297,7 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
-### 2.0.0 (serwerowa)
+### 2.1.0\nUsunięcie ESP32 z repozytorium, migracje schematu (`PRAGMA user_version`), kopie dzienne ZIP, diagnostyka i alarmy admina, powiadomienie o nowym wydaniu, święta i dni wolne, próg bilansu, wpisy z datą wstecz w bocie (do 7 dni), walidacja daty względem ostatniego rozliczenia (bot i panel), przyciski „Dla: …”.\n\n### 2.0.0 (serwerowa)
 Przepisanie na Go: bot, harmonogram, SQLite, panel WWW, awatary, instalator LXC/Alpine z mDNS, aktualizacje programu i Alpine z panelu i bota, teksty „A dla B”, pracownicy osób rozliczanych. Bez importu danych z ESP32.
 
 ### Wersje ESP32 (1.0.0, 1.1.0)

@@ -40,6 +40,7 @@ type Storage interface {
 const (
 	awNone = iota
 	awType
+	awDay
 	awHost
 	awCrew
 	awNote
@@ -53,6 +54,7 @@ type await struct {
 	typ             string
 	actor, target   int64
 	fixingYesterday bool
+	customDate      bool
 	targetDate      string
 	targetEntryID   string
 	promptMsg       int64

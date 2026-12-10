@@ -62,3 +62,17 @@ func UserCovered(st *Instance, date string, uid int64) bool {
 	}
 	return false
 }
+
+// LastSettlementDate zwraca datę ostatniego aktywnego rozliczenia ("" gdy brak).
+// Wpisy liczą się w kolejności dopisywania, więc wpis z datą wcześniejszą
+// trafiłby do bieżącego cyklu — dlatego takich dat nie przyjmujemy.
+func LastSettlementDate(st *Instance) string {
+	d := ""
+	for i := range st.Entries {
+		e := &st.Entries[i]
+		if e.Type == TypeSettlement && e.Status != StatusCancelled {
+			d = e.Date
+		}
+	}
+	return d
+}

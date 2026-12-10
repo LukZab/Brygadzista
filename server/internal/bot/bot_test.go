@@ -231,7 +231,7 @@ func TestTogetherNoCrewQuestion(t *testing.T) {
 	st := e.setup()
 	e.say(bartI, "/wpis")
 	e.clickLast(bartI, "👥 Razem")
-	e.clickLast(bartI, "Na rzecz: Anna Kowalska")
+	e.clickLast(bartI, "Dla: Anna Kowalska")
 	if !strings.Contains(e.api.lastText(), "Wspólny dzień, dla Anna Kowalska") {
 		t.Fatalf("bez pytania o ekipę gdy wyłączone: %q", e.api.lastText())
 	}
@@ -448,5 +448,47 @@ func TestScheduleSkipsHolidaysAndDaysOff(t *testing.T) {
 	e.b.CheckSchedule()
 	if len(e.api.log) != n {
 		t.Fatal("dzień wolny instancji: bez pytania")
+	}
+}
+
+func TestBackdatedEntry(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	yesterday := e.b.Now().AddDate(0, 0, -2).Format("2006-01-02")
+	e.say(bartI, "/wpis")
+	e.clickLast(bartI, "📅 Inny dzień")
+	e.click(bartI, "d:"+yesterday, e.api.last().id)
+	if !strings.Contains(e.api.lastText(), yesterday) {
+		t.Fatalf("po wyborze dnia: %q", e.api.lastText())
+	}
+	e.clickLast(bartI, "👤 Solo")
+	e.say(bartI, "Dolnych Młynów 10")
+	if len(st.Entries) != 1 || st.Entries[0].Date != yesterday || st.Entries[0].Type != core.TypeSolo {
+		t.Fatalf("wpis za wczoraj: %+v", st.Entries)
+	}
+	// ten sam dzień drugi raz: reguła dnia
+	e.say(bartI, "/wpis")
+	e.clickLast(bartI, "📅 Inny dzień")
+	e.click(bartI, "d:"+yesterday, e.api.last().id)
+	e.clickLast(bartI, "👤 Solo")
+	if !strings.Contains(e.api.lastText(), "ma już wpis z tego dnia") {
+		t.Fatalf("duplikat: %q", e.api.lastText())
+	}
+	// data spoza zakresu i przyszła: odrzucone
+	e.say(bartI, "/wpis")
+	e.clickLast(bartI, "📅 Inny dzień")
+	mid := e.api.last().id
+	for _, d := range []string{e.b.Now().AddDate(0, 0, -30).Format("2006-01-02"), e.b.Now().AddDate(0, 0, 1).Format("2006-01-02")} {
+		e.click(bartI, "d:"+d, mid)
+		if strings.Contains(e.api.lastText(), "Co wtedy było") {
+			t.Fatalf("data %s nie powinna przejść", d)
+		}
+	}
+	// po rozliczeniu nie można cofnąć się przed jego datę
+	st.Entries = append(st.Entries, core.Entry{ID: "s1", Date: e.b.Now().AddDate(0, 0, -1).Format("2006-01-02"), Type: core.TypeSettlement, Status: core.StatusActive})
+	e.b.recalc(st)
+	kb := e.b.dayPickerKb(st)
+	if len(kb) != 2 {
+		t.Fatalf("po rozliczeniu wczoraj tylko ten dzień jest do wyboru: %+v", kb)
 	}
 }

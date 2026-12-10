@@ -370,6 +370,14 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	if in.Type != core.TypeTogether {
 		crewHost = 0
 	}
+	if in.Type != core.TypeSettlement && in.Status != core.StatusCancelled {
+		if old := st.FindEntry(in.ID); old == nil || old.Date != in.Date {
+			if ls := core.LastSettlementDate(st); ls != "" && in.Date < ls {
+				fail(w, 400, "data wpisu jest sprzed ostatniego rozliczenia ("+ls+")")
+				return
+			}
+		}
+	}
 	note := strings.TrimSpace(in.Note)
 	var siteID uint16
 	if in.Type != core.TypeSettlement {
