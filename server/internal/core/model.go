@@ -58,8 +58,10 @@ type Instance struct {
 	AskOnHolidays bool     `json:"ask_on_holidays"`
 	DaysOff       []string `json:"days_off"`
 	// Próg bilansu: 0 = wyłączone; powiadomienie, gdy |bilans| osiągnie próg (AlertSent blokuje powtórki do spadku poniżej progu).
-	BalanceAlert int  `json:"balance_alert"`
-	AlertSent    bool `json:"alert_sent"`
+	BalanceAlert int    `json:"balance_alert"`
+	MonthlyOff   bool   `json:"monthly_off"`  // wyłączone podsumowanie miesięczne (domyślnie włączone)
+	LastMonthly  string `json:"last_monthly"` // miesiąc RRRR-MM, za który wysłano podsumowanie
+	AlertSent    bool   `json:"alert_sent"`
 
 	Balance        int    `json:"balance"`
 	InitialBalance int    `json:"initial_balance"`

@@ -47,6 +47,7 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("POST /api/site/delete", b.apiDeleteSite)
 	mux.HandleFunc("GET /api/export.csv", b.apiExportCSV)
 	mux.HandleFunc("GET /api/backup.zip", b.apiBackupZip)
+	mux.HandleFunc("GET /api/audit", b.apiAudit)
 	mux.HandleFunc("POST /api/config/restore", b.apiRestoreConfig)
 	mux.HandleFunc("POST /api/restore", b.apiRestoreInstance)
 	mux.HandleFunc("GET /api/diag", b.apiDiag)
@@ -110,7 +111,7 @@ func instanceView(st *core.Instance) map[string]any {
 		"active_days_mask": st.ActiveDaysMask, "prompt_time": st.PromptTime, "balance": st.Balance,
 		"cycle_start_date": st.CycleStartDate, "initial_balance": st.InitialBalance,
 		"crew_on": st.CrewOn, "crew_on_u1": st.CrewAsks(st.U1ID), "crew_on_u2": st.CrewAsks(st.U2ID), "crew_def_u1": st.CrewDefU1, "crew_def_u2": st.CrewDefU2,
-		"ask_on_holidays": st.AskOnHolidays, "days_off": daysOff, "balance_alert": st.BalanceAlert,
+		"ask_on_holidays": st.AskOnHolidays, "days_off": daysOff, "balance_alert": st.BalanceAlert, "monthly_on": !st.MonthlyOff,
 		"sites": sites, "entries": entries,
 	}
 }
@@ -204,6 +205,7 @@ type instCfg struct {
 	AskOnHolidays  *bool     `json:"ask_on_holidays"`
 	DaysOff        *[]string `json:"days_off"`
 	BalanceAlert   *int      `json:"balance_alert"`
+	MonthlyOn      *bool     `json:"monthly_on"`
 }
 
 func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
@@ -237,6 +239,7 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 				st = b.adoptGroup(ic.GroupID, title)
 			}
 			prevInitial := st.InitialBalance
+			prevSnap := b.cfgSnap(st)
 			st.U1ID, st.U2ID = ic.U1ID, ic.U2ID
 			if st.U2ID == st.U1ID {
 				st.U2ID = 0
@@ -287,18 +290,25 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 					st.DaysOff = st.DaysOff[len(st.DaysOff)-400:]
 				}
 			}
+			if ic.MonthlyOn != nil {
+				st.MonthlyOff = !*ic.MonthlyOn
+			}
 			if ic.BalanceAlert != nil {
 				st.BalanceAlert = max(0, min(999, *ic.BalanceAlert))
 				st.AlertSent = false
 			}
 			b.recalc(st)
 			b.save(st)
+			if snap := b.cfgSnap(st); snap != prevSnap {
+				b.audit("panel", 0, st.GroupID, "ustawienia", "było: "+prevSnap+" → jest: "+snap)
+			}
 			if st.InitialBalance != prevInitial {
 				b.send(st.GroupID, fmt.Sprintf("🖥 Panel WWW — ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
 			}
 		}
 		for g := range b.inst {
 			if !keep[g] {
+				b.audit("panel", 0, g, "usunięcie instancji", b.inst[g].Name)
 				delete(b.inst, g)
 				_ = b.store.DeleteInstance(g)
 			}
@@ -437,6 +447,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	b.recalc(st)
 	if in.Type == core.TypeSettlement && in.Status != core.StatusCancelled && !wasSettlement {
 		b.send(st.GroupID, "⚖️ W panelu WWW zapisano rozliczenie bilansu ("+in.Date+").\nBilans: "+b.balanceText(st)+"\nNowy cykl liczymy od "+st.CycleStartDate+".", nil)
+		b.audit("panel", 0, st.GroupID, "rozliczenie", in.Date+", bilans po: "+b.balanceText(st))
 	} else {
 		cur := st.FindEntry(curID)
 		var msg string
@@ -449,6 +460,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 			msg = "🖥 Panel WWW — zmieniono wpis (" + in.Date + "): " + b.entryDesc(cur, st) + "\nByło: " + beforeDesc
 		}
 		b.send(st.GroupID, msg+"\nBilans: "+b.balanceText(st), nil)
+		b.audit("panel", 0, st.GroupID, "wpis", strings.TrimPrefix(msg, "🖥 Panel WWW — ")+" | bilans: "+b.balanceText(st))
 	}
 	b.save(st)
 	writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance})
@@ -484,6 +496,7 @@ func (b *Bot) apiDeleteEntry(w http.ResponseWriter, r *http.Request) {
 		if e.Status != core.StatusCancelled {
 			b.send(st.GroupID, "🖥 Panel WWW — usunięto wpis ("+e.Date+"): "+desc+"\nBilans: "+b.balanceText(st), nil)
 		}
+		b.audit("panel", 0, st.GroupID, "usunięcie wpisu", e.Date+": "+desc)
 		b.save(st)
 		writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance, "cycle_start_date": st.CycleStartDate})
 		return
@@ -617,6 +630,7 @@ func (b *Bot) apiRestoreConfig(w http.ResponseWriter, r *http.Request) {
 		b.cfg.AdminID = in.AdminID
 	}
 	b.saveCfg()
+	b.audit("panel", 0, 0, "przywrócenie konfiguracji", "z pliku ZIP")
 	writeJSON(w, 200, map[string]any{"ok": true, "restarting": false})
 }
 
@@ -639,5 +653,13 @@ func (b *Bot) apiRestoreInstance(w http.ResponseWriter, r *http.Request) {
 	b.recalc(in)
 	b.inst[gid] = in
 	b.save(in)
+	b.audit("panel", 0, gid, "przywrócenie instancji", strconv.Itoa(len(in.Entries))+" wpisów z pliku ZIP")
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// cfgSnap — czytelny skrót ustawień instancji (do dziennika zmian).
+func (b *Bot) cfgSnap(st *core.Instance) string {
+	return fmt.Sprintf("osoby %s/%s, godz. %s, dni %v, bilans pocz. %d, pracownicy %v/%v (dom. %d/%d), święta %v, wolne %v, próg %d, miesięczne %v",
+		b.name(st.U1ID), b.name(st.U2ID), st.PromptTime, st.ActiveDaysMask, st.InitialBalance,
+		st.CrewAsks(st.U1ID), st.CrewAsks(st.U2ID), st.CrewDefU1, st.CrewDefU2, st.AskOnHolidays, st.DaysOff, st.BalanceAlert, !st.MonthlyOff)
 }

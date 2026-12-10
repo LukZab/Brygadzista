@@ -207,6 +207,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	pid := a.promptMsg
 	*a = await{}
 	b.save(st)
+	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+" | bilans: "+b.balanceText(st))
 	b.edit(st.GroupID, pid, done, nil)
 }
 
@@ -343,6 +344,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		te.Status, te.AutoPending = core.StatusCancelled, false
 		b.recalc(st)
 		b.save(st)
+		b.audit("telegram", from, st.GroupID, "cofnięcie wpisu", what+" (za zgodą autora)")
 		b.edit(chat, mid, "↩️ Cofnięte za zgodą autora: "+what+"\nBilans: "+b.balanceText(st), nil)
 		return
 	}

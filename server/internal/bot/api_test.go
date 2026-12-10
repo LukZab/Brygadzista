@@ -9,9 +9,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"brygadzista/internal/core"
 )
 
 func (e *env) http(method, path string, body any) (int, map[string]any, []byte) {
@@ -315,5 +318,57 @@ func TestAPICrewPerPerson(t *testing.T) {
 	e.http("POST", "/api/config", cfg)
 	if st.CrewOn || st.CrewAsks(annaI) {
 		t.Fatalf("obie wyłączone: %+v", st)
+	}
+}
+
+func TestMonthlySummary(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 1, 10, 0, 0, 0, e.now.Location())
+	st.Entries = append(st.Entries,
+		core.Entry{ID: "m1", Date: "2026-11-10", Type: core.TypeSolo, ActorID: annaI, Status: core.StatusActive},
+		core.Entry{ID: "m2", Date: "2026-11-11", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
+	e.b.recalc(st)
+	txt, ok := e.b.monthlyText(st, "2026-11")
+	if !ok || !strings.Contains(txt, "listopad 2026") || !strings.Contains(txt, "Wpisów: 2") {
+		t.Fatalf("podsumowanie: %v %q", ok, txt)
+	}
+	if _, ok := e.b.monthlyText(st, "2026-10"); ok {
+		t.Error("pusty miesiąc nie ma podsumowania")
+	}
+	n := len(e.api.log)
+	e.b.mu.Lock()
+	e.b.checkMonthly(st, e.now, 10*60)
+	e.b.checkMonthly(st, e.now, 10*60)
+	e.b.mu.Unlock()
+	if len(e.api.log) != n+1 {
+		t.Fatalf("podsumowanie raz: %d", len(e.api.log)-n)
+	}
+	st.LastMonthly = ""
+	st.MonthlyOff = true
+	e.b.mu.Lock()
+	e.b.checkMonthly(st, e.now, 10*60)
+	e.b.mu.Unlock()
+	if len(e.api.log) != n+1 {
+		t.Fatal("wyłączone podsumowanie")
+	}
+}
+
+func TestAuditLog(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.http("POST", "/api/entry", map[string]any{"group_id": st.GroupID, "entry": map[string]any{"type": "solo", "actor_id": st.U1ID}})
+	code, m, _ := e.http("GET", "/api/audit?group_id="+strconv.FormatInt(st.GroupID, 10), nil)
+	rows, _ := m["rows"].([]any)
+	if code != 200 || len(rows) != 1 || !strings.Contains(rows[0].(map[string]any)["detail"].(string), "dodano wpis") {
+		t.Fatalf("dziennik: %d %v", code, m)
+	}
+	e.say(bartI, "/wpis")
+	e.clickLast(bartI, "👤 Solo")
+	e.say(bartI, "Dolnych Młynów 10")
+	_, m, _ = e.http("GET", "/api/audit", nil)
+	rows, _ = m["rows"].([]any)
+	if len(rows) != 2 || rows[0].(map[string]any)["source"] != "telegram" {
+		t.Fatalf("wpis z Telegramu w dzienniku: %v", m)
 	}
 }

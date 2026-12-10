@@ -82,3 +82,21 @@ func TestMigrations(t *testing.T) {
 		t.Error("nowszy schemat powinien dać błąd")
 	}
 }
+
+func TestAuditStore(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "a.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for i := 0; i < 3; i++ {
+		if err := s.AddAudit(core.AuditRow{TS: "2026-12-10 10:00:0" + string(rune('0'+i)), Source: "panel", GroupID: int64(i % 2), Action: "wpis", Detail: "d"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, _ := s.ListAudit(0, 10)
+	one, _ := s.ListAudit(0+1, 10)
+	if len(all) != 3 || all[0].ID < all[1].ID || len(one) != 1 {
+		t.Fatalf("audit: %+v / %+v", all, one)
+	}
+}

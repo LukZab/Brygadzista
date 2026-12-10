@@ -78,6 +78,7 @@ func (b *Bot) sendHelp(st *core.Instance) {
 		"/menu — pokaż menu pod polem wpisywania\n"+
 		"/wpis — dodaj wpis za dziś lub do 7 dni wstecz (razem / sam dla drugiego / solo)\n"+
 		"/status — aktualny bilans\n"+
+		"/podsumowanie — podsumowanie poprzedniego miesiąca (wysyłam je też sam 1. dnia miesiąca)\n"+
 		"/budowy — lista budów\n"+
 		"/statystyki [miesiąc] — ile roboczodni na której budowie\n"+
 		"/ostatni — ostatni wpis\n"+
@@ -153,6 +154,9 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			return
 		}
 		b.sendMenu(st, b.name(uid)+", co wpisać za dzisiaj?")
+	case "/podsumowanie":
+		n := b.Now()
+		b.sendMonthly(st, time.Date(n.Year(), n.Month(), 1, 0, 0, 0, 0, n.Location()).AddDate(0, -1, 0).Format("2006-01"))
 	case "/status":
 		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate, nil)
 	case "/statystyki":
@@ -275,6 +279,7 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 		le.Status, le.AutoPending = core.StatusCancelled, false
 		b.recalc(st)
 		b.save(st)
+		b.audit("telegram", uid, st.GroupID, "cofnięcie wpisu", what)
 		b.send(st.GroupID, "↩️ Cofnięte: "+what+"\nBilans: "+b.balanceText(st), nil)
 		return
 	}
@@ -343,11 +348,13 @@ func (b *Bot) cmdTwoPerson(st *core.Instance, uid int64, cmd string, participant
 		st.Entries = append(st.Entries, core.Entry{ID: "z_" + core.NewEntryID(now, uid)[2:], Date: b.today(), Time: now.Format("15:04"), Type: core.TypeSettlement,
 			ActorID: uid, Note: "Rozliczenie — bilans wyzerowany za zgodą obu osób", Status: core.StatusActive})
 		b.recalc(st)
+		b.audit("telegram", uid, st.GroupID, "rozliczenie", "bilans wyzerowany za zgodą obu osób")
 		b.send(st.GroupID, "✅ Bilans wyzerowany. Nowy cykl liczymy od "+st.CycleStartDate+".", nil)
 	} else {
 		st.Entries = nil
 		st.Balance = 0
 		st.CycleStartDate = b.today()
+		b.audit("telegram", uid, st.GroupID, "wyczyszczenie historii", "za zgodą obu osób")
 		b.send(st.GroupID, "🧹 Historia wyczyszczona. Zaczynamy od nowa, od "+st.CycleStartDate+".", nil)
 	}
 	delete(b.pending, st.GroupID)

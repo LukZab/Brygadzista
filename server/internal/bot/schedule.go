@@ -61,6 +61,8 @@ func (b *Bot) CheckSchedule() {
 			b.save(st)
 		}
 
+		b.checkMonthly(st, now, nowMin)
+
 		if !core.IsWorkday(st, today) {
 			continue
 		}

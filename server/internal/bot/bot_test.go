@@ -79,7 +79,10 @@ func (f *fakeAPI) buttons() map[string]string {
 	return out
 }
 
-type memStore struct{ kv map[string]string }
+type memStore struct {
+	kv    map[string]string
+	audit []core.AuditRow
+}
 
 func (m *memStore) SaveConfig(c *Config) error {
 	b, _ := json.Marshal(c)
@@ -91,9 +94,19 @@ func (m *memStore) SaveInstance(in *core.Instance) error {
 	m.kv[fmt.Sprint("inst", in.GroupID)] = string(b)
 	return nil
 }
-func (m *memStore) DeleteInstance(id int64) error { delete(m.kv, fmt.Sprint("inst", id)); return nil }
-func (m *memStore) GetKV(k string) (string, bool) { v, ok := m.kv[k]; return v, ok }
-func (m *memStore) SetKV(k, v string) error       { m.kv[k] = v; return nil }
+func (m *memStore) DeleteInstance(id int64) error  { delete(m.kv, fmt.Sprint("inst", id)); return nil }
+func (m *memStore) GetKV(k string) (string, bool)  { v, ok := m.kv[k]; return v, ok }
+func (m *memStore) AddAudit(r core.AuditRow) error { m.audit = append(m.audit, r); return nil }
+func (m *memStore) ListAudit(g int64, n int) ([]core.AuditRow, error) {
+	var out []core.AuditRow
+	for i := len(m.audit) - 1; i >= 0 && len(out) < n; i-- {
+		if g == 0 || m.audit[i].GroupID == g {
+			out = append(out, m.audit[i])
+		}
+	}
+	return out, nil
+}
+func (m *memStore) SetKV(k, v string) error { m.kv[k] = v; return nil }
 
 type env struct {
 	t   *testing.T

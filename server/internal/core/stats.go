@@ -13,7 +13,10 @@ type SiteStat struct {
 // Stats liczy roboczodni na budowach od daty cutoff (pusty = cały okres), malejąco po sumie.
 // Pomija wpisy cofnięte, automatyczne, rozliczenia i wpisy bez budowy.
 // together = (1 + CrewHost) gospodarza + (1 + Crew) gościa; alone/solo = 1 + Crew.
-func Stats(st *Instance, cutoff string) []SiteStat {
+func Stats(st *Instance, cutoff string) []SiteStat { return StatsRange(st, cutoff, "") }
+
+// StatsRange jak Stats, ale z górną granicą (włącznie; pusta = bez granicy).
+func StatsRange(st *Instance, cutoff, to string) []SiteStat {
 	idx := map[uint16]*SiteStat{}
 	var order []uint16
 	for i := range st.Entries {
@@ -21,7 +24,7 @@ func Stats(st *Instance, cutoff string) []SiteStat {
 		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.SiteID == 0 {
 			continue
 		}
-		if cutoff != "" && e.Date < cutoff {
+		if cutoff != "" && e.Date < cutoff || to != "" && e.Date > to {
 			continue
 		}
 		r := idx[e.SiteID]

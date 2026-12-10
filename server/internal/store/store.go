@@ -35,6 +35,8 @@ func Open(path string) (*Store, error) {
 var migrations = []string{
 	`CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 	 CREATE TABLE IF NOT EXISTS instances (group_id INTEGER PRIMARY KEY, data TEXT NOT NULL);`,
+	`CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, source TEXT NOT NULL, actor TEXT NOT NULL DEFAULT '', group_id INTEGER NOT NULL DEFAULT 0, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+	 CREATE INDEX IF NOT EXISTS audit_group ON audit (group_id, id);`,
 }
 
 func migrate(db *sql.DB) error {
@@ -142,6 +144,47 @@ func (s *Store) LoadInstances() ([]*core.Instance, error) {
 			return nil, err
 		}
 		out = append(out, in)
+	}
+	return out, rows.Err()
+}
+
+const auditKeep = 5000
+
+// AddAudit dopisuje wpis dziennika zmian i przycina go do ostatnich auditKeep pozycji.
+func (s *Store) AddAudit(r core.AuditRow) error {
+	res, err := s.db.Exec(`INSERT INTO audit (ts, source, actor, group_id, action, detail) VALUES (?,?,?,?,?,?)`,
+		r.TS, r.Source, r.Actor, r.GroupID, r.Action, r.Detail)
+	if err != nil {
+		return err
+	}
+	if id, e := res.LastInsertId(); e == nil && id%100 == 0 {
+		_, _ = s.db.Exec(`DELETE FROM audit WHERE id <= ?`, id-auditKeep)
+	}
+	return nil
+}
+
+// ListAudit zwraca najnowsze wpisy (groupID 0 = wszystkie grupy), od najnowszego.
+func (s *Store) ListAudit(groupID int64, limit int) ([]core.AuditRow, error) {
+	q := `SELECT id, ts, source, actor, group_id, action, detail FROM audit`
+	var args []any
+	if groupID != 0 {
+		q += ` WHERE group_id = ?`
+		args = append(args, groupID)
+	}
+	q += ` ORDER BY id DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []core.AuditRow
+	for rows.Next() {
+		var r core.AuditRow
+		if err := rows.Scan(&r.ID, &r.TS, &r.Source, &r.Actor, &r.GroupID, &r.Action, &r.Detail); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
 	}
 	return out, rows.Err()
 }

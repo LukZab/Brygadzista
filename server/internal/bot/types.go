@@ -34,6 +34,8 @@ type Storage interface {
 	DeleteInstance(groupID int64) error
 	GetKV(key string) (string, bool)
 	SetKV(key, value string) error
+	AddAudit(core.AuditRow) error
+	ListAudit(groupID int64, limit int) ([]core.AuditRow, error)
 }
 
 // Kroki oczekiwania na odpowiedź użytkownika.
