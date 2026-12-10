@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"brygadzista/internal/avatars"
 	"brygadzista/internal/core"
 	"brygadzista/internal/sysupdate"
 	"brygadzista/internal/tg"
@@ -87,8 +88,19 @@ type Bot struct {
 	pairFail    int
 
 	Updater sysupdate.Runner
-	Restart func() // restart usługi po aktualizacji (ustawiane w main)
-	updBusy bool
+
+	// Panel WWW / odświeżanie.
+	Avatars       *avatars.Store
+	Photos        tg.Photos
+	WebIndex      string       // ścieżka do index.html
+	OnTokenChange func(string) // wywoływane po zmianie tokenu w panelu (main restartuje usługę)
+	started       time.Time
+	Version       string
+	lastOK        time.Time
+	botID         int64
+	refreshing    bool
+	Restart       func() // restart usługi po aktualizacji (ustawiane w main)
+	updBusy       bool
 }
 
 // New tworzy bota. instances — wczytane z bazy.
@@ -100,7 +112,7 @@ func New(api tg.API, store Storage, cfg *Config, instances []*core.Instance) *Bo
 		cfg.Groups = map[int64]string{}
 	}
 	b := &Bot{api: api, store: store, cfg: cfg, inst: map[int64]*core.Instance{}, aw: map[awKey]*await{},
-		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local"}
+		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local", started: time.Now()}
 	for _, in := range instances {
 		b.inst[in.GroupID] = in
 	}
@@ -111,9 +123,8 @@ func New(api tg.API, store Storage, cfg *Config, instances []*core.Instance) *Bo
 func (b *Bot) SetPairCode(code string) { b.pairCode = code }
 
 // SetBotInfo zapisuje nazwę bota (do rozpoznawania komend /cmd@bot).
-func (b *Bot) SetBotInfo(username string, canReadAll bool) {
-	b.botUsername = username
-	b.botSeesAll = canReadAll
+func (b *Bot) SetBotInfo(username string, id int64, canReadAll bool) {
+	b.botUsername, b.botID, b.botSeesAll = username, id, canReadAll
 }
 
 // ---- pomocnicze ----
@@ -239,6 +250,23 @@ func (b *Bot) Run(ctx context.Context) {
 				b.mu.Lock()
 				b.CheckSchedule()
 				b.mu.Unlock()
+			}
+		}
+	}()
+	go func() { // odświeżanie nazw i zdjęć: po starcie i co 6 godzin
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(5 * time.Second):
+		}
+		t := time.NewTicker(6 * time.Hour)
+		defer t.Stop()
+		for {
+			b.RefreshAll()
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
 			}
 		}
 	}()

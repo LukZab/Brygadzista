@@ -288,6 +288,9 @@ func (b *Bot) pollLoop(ctx context.Context) {
 			continue
 		}
 		fails = 0
+		b.mu.Lock()
+		b.lastOK = time.Now()
+		b.mu.Unlock()
 		for _, u := range ups {
 			offset = u.UpdateID + 1
 			if known {

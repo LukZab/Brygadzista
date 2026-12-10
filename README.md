@@ -494,7 +494,7 @@ Pierwsze wydanie kompletne funkcjonalnie:
 
 Katalog `server/` zawiera przepisanie projektu na aplikację w **Go** (jeden statyczny plik wykonywalny) do uruchomienia w kontenerze **LXC Alpine** na Proxmoxie. Dane w SQLite, dostęp tylko z LAN, bez hasła, bez importu danych z ESP32 (dane przepisywane ręcznie). Administrator ma aktualizować Alpine komendą bota (`/aktualizuj`, tylko czat prywatny, wąska reguła `doas` dla `apk`). Firmware ESP32 (katalog główny) zostaje jako rezerwa.
 
-Etapy: **1. rdzeń logiki (`server/internal/core`) z testami — gotowy** · **2. bot Telegrama (`server/internal/bot`, `tg`, `store`, `cmd/brygadzista`) — gotowy** · 3. API zgodne z `data/index.html` + SQLite · 4. skrypt instalacji Alpine (OpenRC, `doas`) · 5. test na osobnym tokenie, przełączenie bota.
+Etapy: **1. rdzeń logiki (`server/internal/core`) z testami — gotowy** · **2. bot Telegrama (`server/internal/bot`, `tg`, `store`, `cmd/brygadzista`) — gotowy** · **3. API HTTP zgodne z `data/index.html` + awatary — gotowy** · 4. skrypt instalacji Alpine (OpenRC, `doas`) · 5. test na osobnym tokenie, przełączenie bota.
 
 Etap 1 (`go test ./...` w `server/`): bilans i pracownicy, rozliczenia i zmiana pary, reguły dnia, budowy (5 ostatnich + wyszukiwanie), statystyki, teksty (odmiana dni/pracowników). Różnica względem ESP32: normalizacja nazw budów składa także polskie znaki (`ł→l`, `ó→o`…) i małe litery Unicode — wyszukiwanie „mlynow” znajdzie „Młynów” (firmware ESP32 normalizuje tylko ASCII).
 
@@ -506,4 +506,8 @@ Uruchomienie (do testów): `BRYGADZISTA_TOKEN=<token> BRYGADZISTA_DB=./brygadzis
 
 **`/aktualizuj`** (tylko administrator, tylko czat prywatny): bot wykonuje `doas apk update` i `apk list -u`, pokazuje listę pakietów i pyta o zgodę (przyciski „Zainstaluj / Anuluj”); po zgodzie uruchamia `doas apk upgrade` (w tle, wynik wraca na czat) i oferuje restart usługi (proces kończy się, OpenRC go podnosi). Polecenia są stałe — żadnych dowolnych komend; wymagana reguła `doas` tylko dla `apk update` i `apk upgrade` (etap 4).
 
-Brak jeszcze (kolejne etapy): API HTTP i WebUI (ustawienia instancji, w tym `crew_on`, edycja wpisów), awatary, skrypt instalacyjny Alpine.
+### Etap 3 — panel WWW na serwerze (gotowy)
+
+Serwer HTTP (`BRYGADZISTA_ADDR`, domyślnie `:8080`) serwuje ten sam `data/index.html` (`BRYGADZISTA_WEB`, domyślnie `/usr/share/brygadzista/index.html`) i API zgodne z firmware: `GET /api/state`, `/api/avatar`, `/api/export.csv`, `/api/backup.zip`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wszystkie zmiany wpisów z panelu są ogłaszane w grupie („🖥 Panel WWW — …”), konflikt dnia daje HTTP 409. Panel wykrywa tryb serwerowy po `diag.platform == "server"`: ukrywa Wi-Fi/mDNS, backup FTP i reset fabryczny (klasa `esp-only`), liczba slotów instancji do 20. Zmiana tokena w panelu zapisuje go i restartuje usługę. Backup ZIP ma ten sam układ co na ESP32 (`config.json`, `inst_<gid>.json`, `backup_info.json`). Awatary w `BRYGADZISTA_AVATARS` (domyślnie `avatars/` obok bazy). Testy: `server/internal/bot/api_test.go`.
+
+Brak jeszcze: skrypt instalacyjny Alpine (etap 4), test na osobnym tokenie (etap 5).

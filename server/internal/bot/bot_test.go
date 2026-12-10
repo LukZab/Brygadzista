@@ -107,7 +107,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, api: &fakeAPI{}, now: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}
 	e.b = New(e.api, &memStore{kv: map[string]string{}}, &Config{}, nil)
 	e.b.Now = func() time.Time { return e.now }
-	e.b.SetBotInfo("BrygadzistaBot", false)
+	e.b.SetBotInfo("BrygadzistaBot", 42, false)
 	e.b.SetPairCode("123456")
 	return e
 }
@@ -411,4 +411,11 @@ func TestAdminUpdateCommand(t *testing.T) {
 	if !fu.upgraded || !strings.Contains(e.api.lastText(), "Aktualizacja zakończona") {
 		t.Fatalf("po aktualizacji: upgraded=%v %q", fu.upgraded, e.api.lastText())
 	}
+}
+
+func (f *fakeAPI) GetChat(c int64) (tg.Chat, error) {
+	return tg.Chat{ID: c, Title: "Dziennik budowy"}, nil
+}
+func (f *fakeAPI) GetChatMember(c, u int64) (tg.User, error) {
+	return tg.User{ID: u, FirstName: "Imię", LastName: fmt.Sprint(u)}, nil
 }

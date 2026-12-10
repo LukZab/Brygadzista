@@ -36,6 +36,9 @@ type Chat struct {
 	ID    int64  `json:"id"`
 	Type  string `json:"type"`
 	Title string `json:"title"`
+	Photo *struct {
+		SmallFileID string `json:"small_file_id"`
+	} `json:"photo"`
 }
 
 type Message struct {
@@ -94,6 +97,8 @@ type API interface {
 	GetMe() (User, error)
 	GetChatAdministrators(chat int64) ([]User, error)
 	SetMyCommands(cmds []Command) error
+	GetChat(chat int64) (Chat, error)
+	GetChatMember(chat, user int64) (User, error)
 }
 
 // Client — prawdziwy klient HTTP.
@@ -260,4 +265,74 @@ func (c *Client) SendDocument(chat int64, name, mime string, data []byte, captio
 		return fmt.Errorf("telegram sendDocument: %s", ar.Description)
 	}
 	return nil
+}
+
+func (c *Client) GetChat(chat int64) (Chat, error) {
+	var ch Chat
+	err := c.call(context.Background(), "getChat", map[string]any{"chat_id": chat}, &ch)
+	return ch, err
+}
+
+func (c *Client) GetChatMember(chat, user int64) (User, error) {
+	var res struct {
+		User User `json:"user"`
+	}
+	err := c.call(context.Background(), "getChatMember", map[string]any{"chat_id": chat, "user_id": user}, &res)
+	return res.User, err
+}
+
+// Photos — pobieranie zdjęć profilowych (osoby, bot, grupy).
+type Photos interface {
+	UserPhotoFileID(user int64) (string, error)
+	ChatPhotoFileID(chat int64) (string, error)
+	Download(fileID string) ([]byte, error)
+}
+
+// UserPhotoFileID zwraca file_id małego zdjęcia profilowego ("" gdy brak).
+func (c *Client) UserPhotoFileID(user int64) (string, error) {
+	var res struct {
+		Photos [][]struct {
+			FileID string `json:"file_id"`
+			Width  int    `json:"width"`
+		} `json:"photos"`
+	}
+	if err := c.call(context.Background(), "getUserProfilePhotos", map[string]any{"user_id": user, "limit": 1}, &res); err != nil {
+		return "", err
+	}
+	if len(res.Photos) == 0 || len(res.Photos[0]) == 0 {
+		return "", nil
+	}
+	best := res.Photos[0][0]
+	for _, p := range res.Photos[0] { // najmniejsze zdjęcie o szerokości >= 160 (inaczej największe z dostępnych)
+		if p.Width >= 160 && (best.Width < 160 || p.Width < best.Width) {
+			best = p
+		}
+	}
+	return best.FileID, nil
+}
+
+func (c *Client) ChatPhotoFileID(chat int64) (string, error) {
+	ch, err := c.GetChat(chat)
+	if err != nil || ch.Photo == nil {
+		return "", err
+	}
+	return ch.Photo.SmallFileID, nil
+}
+
+func (c *Client) Download(fileID string) ([]byte, error) {
+	var f struct {
+		FilePath string `json:"file_path"`
+	}
+	if err := c.call(context.Background(), "getFile", map[string]any{"file_id": fileID}, &f); err != nil {
+		return nil, err
+	}
+	resp, err := c.http.Get(fmt.Sprintf("%s/file/bot%s/%s", c.base, c.token, f.FilePath))
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("pobieranie pliku: HTTP %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 }

@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
+	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 	_ "time/tzdata" // strefy czasowe wbudowane (Alpine bez pakietu tzdata)
 
+	"brygadzista/internal/avatars"
 	"brygadzista/internal/bot"
 	"brygadzista/internal/core"
 	"brygadzista/internal/store"
@@ -29,6 +32,8 @@ func env(key, def string) string {
 	}
 	return def
 }
+
+const version = "2.0.0-dev"
 
 func main() {
 	dbPath := env("BRYGADZISTA_DB", "brygadzista.db")
@@ -65,13 +70,22 @@ func main() {
 	b.Now = func() time.Time { return time.Now().In(loc) }
 	b.PanelURL = env("BRYGADZISTA_PANEL_URL", "http://brygadzista.local")
 	b.Updater = sysupdate.Apk{}
+	b.Photos = client
+	b.Avatars = &avatars.Store{Dir: env("BRYGADZISTA_AVATARS", filepath.Join(filepath.Dir(dbPath), "avatars"))}
+	b.WebIndex = env("BRYGADZISTA_WEB", "/usr/share/brygadzista/index.html")
+	b.Version = version
+	b.OnTokenChange = func(t string) {
+		cfg.TgToken = t
+		_ = d.SaveConfig(cfg)
+		go func() { time.Sleep(700 * time.Millisecond); os.Exit(0) }()
+	}
 	b.Restart = func() { time.Sleep(500 * time.Millisecond); os.Exit(0) } // OpenRC (supervise-daemon) uruchomi usługę ponownie
 
 	me, err := client.GetMe()
 	if err != nil {
 		log.Fatalf("getMe (sprawdź token i dostęp do internetu): %v", err)
 	}
-	b.SetBotInfo(me.Username, me.CanReadAllGroupMessages)
+	b.SetBotInfo(me.Username, me.ID, me.CanReadAllGroupMessages)
 	if err := client.SetMyCommands(bot.BotCommands()); err != nil {
 		log.Println("setMyCommands:", err)
 	}
@@ -85,6 +99,16 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	srv := &http.Server{Addr: env("BRYGADZISTA_ADDR", ":8080"), Handler: b.Handler()}
+	go func() {
+		log.Printf("panel WWW: %s", srv.Addr)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Printf("serwer HTTP: %v", err)
+		}
+	}()
 	b.Run(ctx)
+	shCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(shCtx)
 	log.Println("zatrzymano")
 }

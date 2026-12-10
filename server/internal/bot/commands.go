@@ -117,7 +117,8 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			b.send(st.GroupID, "Odświeżanie danych zleca administrator.", nil)
 			return
 		}
-		b.send(st.GroupID, "Dane osób i grup uzupełniam na bieżąco z wiadomości — nic więcej nie trzeba odświeżać.", nil)
+		b.send(st.GroupID, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
+		go b.RefreshAll()
 		return
 	case "/uczestnicy":
 		if !admin {
@@ -451,6 +452,9 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 	switch cmd {
 	case "/status", "/pomoc":
 		b.send(from, b.adminOverview(), nil)
+	case "/odswiez":
+		b.send(from, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
+		go b.RefreshAll()
 	case "/aktualizuj":
 		b.cmdUpdate(from)
 	}
