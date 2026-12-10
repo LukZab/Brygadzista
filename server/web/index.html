@@ -406,6 +406,7 @@
         </div>
         <div class="hint" style="margin:-4px 0 12px;">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
         <div id="instancesEditor" class="grid-3"></div>
+        <div id="instancesHint" class="hint" style="margin:12px 0 0;"></div>
       </div>
 
       <div class="card">
@@ -737,14 +738,14 @@
       const sel = document.getElementById("instanceSelect");
       const prev = sel.value;
       const insts = appState.instances || [];
-      sel.innerHTML = insts
-        .map((inst, idx) => {
-          const gid = Number(inst.group_id || 0);
-          const gtitle = inst.name || (typeof groupTitleById === "function" ? groupTitleById(gid) : "");
-          const txt = gid ? (gtitle ? `${gtitle}` : `Grupa ${gid}`) : `Slot #${idx + 1} (wolny)`;
-          return `<option value="${gid}">${escapeHtml(txt)}</option>`;
-        })
-        .join("");
+      const configured = insts.filter((inst) => Number(inst.group_id || 0) !== 0);
+      sel.innerHTML = configured.length
+        ? configured.map((inst) => {
+            const gid = Number(inst.group_id);
+            const gtitle = inst.name || (typeof groupTitleById === "function" ? groupTitleById(gid) : "");
+            return `<option value="${gid}">${escapeHtml(gtitle || `Grupa ${gid}`)}</option>`;
+          }).join("")
+        : `<option value="0">Brak grup — dodaj w zakładce Konfiguracja</option>`;
       if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
         sel.value = prev;
       } else {
@@ -1304,6 +1305,13 @@
         }
       });
       const insts = appState.instances || [];
+      {
+        const usedIds = new Set(insts.filter((i) => i.group_id).map((i) => Number(i.group_id)));
+        const free = (appState.groups || []).filter((g) => !usedIds.has(Number(g.id)));
+        const hint = document.getElementById("instancesHint");
+        if (hint) hint.innerHTML = `<b>Jak dodać kolejną instancję (grupę)?</b> 1) Dodaj bota do nowej grupy na Telegramie. 2) Napisz w niej <b>/start</b>. 3) Naciśnij „🔄 Odśwież z Telegramu” — pojawi się tu nowa karta do skonfigurowania (wybierz grupę i dwie osoby, potem „Zapisz”). Obecnie: ${usedIds.size} z ${Math.min(20, usedIds.size + free.length)} znanych grup skonfigurowanych` +
+          (free.length ? `; czeka na konfigurację: ${free.map((g) => escapeHtml(g.title || String(g.id))).join(", ")}.` : ".") + ` Maksymalnie 20 grup.`;
+      }
       if (instSlots() === 0) {
         box.innerHTML = '<div class="hint">Brak grup. Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tutaj.</div>';
         return;
