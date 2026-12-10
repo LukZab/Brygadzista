@@ -277,11 +277,34 @@
     }
 
     @media (max-width: 720px) {
-      header { padding: 10px 14px 14px; }
-      .cal-weekdays, .cal-grid { gap: 4px; }
-      .day-cell { min-height: 82px; padding: 5px; }
+      header { padding: 10px 14px 14px; position: static; }
+      nav { width: 100%; }
+      nav button { flex: 1 1 0; padding: 10px 6px; font-size: 0.82rem; white-space: nowrap; }
+      main { padding: 14px 10px 40px; }
+      .card { padding: 14px 12px; }
+      .grid-2 { grid-template-columns: 1fr; gap: 12px; }
+      .toolbar, .toolbar-group { width: 100%; }
+      .toolbar-group > select, .toolbar-group > button { flex: 1 1 auto; }
+      .toolbar-group > select { min-width: 0 !important; width: 100% !important; }
+      button, select, input[type="time"], input[type="number"], input[type="text"] { min-height: 42px; }
+      input[type="checkbox"] { width: 24px; height: 24px; }
+      label.check { gap: 10px; align-items: flex-start; }
+      .cal-weekdays, .cal-grid { gap: 3px; }
+      .day-cell { min-height: 64px; padding: 4px; font-size: 0.74rem; }
       .person { grid-template-columns: 1fr; }
+      .modal-backdrop { padding: 0; align-items: flex-end; }
+      .modal { max-width: none; border-radius: 16px 16px 0 0; max-height: 94vh; }
+      .day-entry-row { flex-direction: column; align-items: stretch; }
+      .toast { left: 10px; right: 10px; bottom: 10px; }
+      .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .kpi .k-val { font-size: 2rem !important; }
     }
+    @media (max-width: 420px) {
+      .brand .tagline { display: none; }
+      .day-cell { min-height: 54px; font-size: 0.68rem; }
+      .cal-weekdays { font-size: 0.64rem; }
+    }
+    .table-wrap { overflow-x: auto; }
   </style>
 </head>
 <body>
@@ -436,6 +459,16 @@
         <div class="hint" style="margin:0 0 6px;">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
         <pre id="dgLog" class="hint" style="white-space:pre-wrap;margin:0 0 10px;max-height:260px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.76rem;"></pre>
         <button type="button" onclick="loadDiag()">Odśwież diagnostykę</button>
+      </div>
+
+      <div class="card" id="auditCard">
+        <h2>Dziennik zmian</h2>
+        <div class="hint" style="margin:-4px 0 10px;">Kto i kiedy zmienił wpisy, rozliczenia i ustawienia (z panelu i z Telegramu). Przechowywane ostatnie 5000 pozycji.</div>
+        <div class="toolbar-group" style="margin-bottom:10px;">
+          <select id="auditGroup" style="width:auto;min-width:200px;" onchange="loadAudit()"></select>
+          <button type="button" onclick="loadAudit()">Odśwież</button>
+        </div>
+        <div class="table-wrap"><div id="auditRows" style="display:grid;gap:6px;font-size:0.82rem;min-width:0;"></div></div>
       </div>
 
       <div class="card" id="updCard">
@@ -928,7 +961,7 @@
         <tr><td>${escapeHtml(siteName(k))}</td><td>${escapeHtml(siteOwner(k))}</td>
         <td><b>${stats[k].total}</b></td><td>${stats[k].per[inst.u1_id] || 0}</td><td>${stats[k].per[inst.u2_id] || 0}</td><td>${stats[k].entries}</td></tr>`).join("");
       const statsHtml = rows
-        ? `<table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Roboczodni</th><th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th><th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table>`
+        ? `<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Roboczodni</th><th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th><th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<div class="hint">Brak wpisów w wybranym okresie.</div>`;
       const ownerBlock = (uid) => {
         const list = (inst.sites || []).filter((s) => Number(s.owner) === Number(uid));
@@ -1263,6 +1296,7 @@
         const c1 = document.getElementById(`inst_${idx}_cd1`); if (c1) inst.crew_def_u1 = Number(c1.value || 0);
         const c2 = document.getElementById(`inst_${idx}_cd2`); if (c2) inst.crew_def_u2 = Number(c2.value || 0);
         const ah = document.getElementById(`inst_${idx}_ah`); if (ah) inst.ask_on_holidays = ah.checked;
+        const mon = document.getElementById(`inst_${idx}_mon`); if (mon) inst.monthly_on = mon.checked;
         const doff = document.getElementById(`inst_${idx}_doff`); if (doff) inst.days_off = parseDaysOff(doff.value);
         const ba = document.getElementById(`inst_${idx}_ba`); if (ba) inst.balance_alert = Number(ba.value || 0);
         if (document.getElementById(`inst_${idx}_day_0`)) {
@@ -1333,6 +1367,9 @@
               <label class="check"><input type="checkbox" id="inst_${idx}_ah" ${inst.ask_on_holidays ? "checked" : ""} ${dis} /> Pytaj także w polskie święta (domyślnie w święta bot nie pyta)</label>
             </div>
             <div class="field">
+              <label class="check"><input type="checkbox" id="inst_${idx}_mon" ${inst.monthly_on !== false ? "checked" : ""} ${dis} /> Wysyłaj podsumowanie miesiąca w grupie (1. dnia miesiąca, ok. 9:00)</label>
+            </div>
+            <div class="field">
               <label for="inst_${idx}_doff">Dodatkowe dni wolne (daty RRRR-MM-DD oddzielone przecinkami)</label>
               <input type="text" id="inst_${idx}_doff" placeholder="np. 2027-07-12, 2027-07-13" value="${escapeHtml((inst.days_off || []).join(", "))}" ${dis} />
             </div>
@@ -1370,6 +1407,7 @@
           crew_def_u1: Number(document.getElementById(`inst_${idx}_cd1`)?.value || 0),
           crew_def_u2: Number(document.getElementById(`inst_${idx}_cd2`)?.value || 0),
           ask_on_holidays: !!document.getElementById(`inst_${idx}_ah`)?.checked,
+          monthly_on: document.getElementById(`inst_${idx}_mon`) ? document.getElementById(`inst_${idx}_mon`).checked : true,
           days_off: parseDaysOff(document.getElementById(`inst_${idx}_doff`)?.value || ""),
           balance_alert: Number(document.getElementById(`inst_${idx}_ba`)?.value || 0),
           active_days: activeDays
@@ -1437,6 +1475,27 @@
         const log = document.getElementById("dgLog");
         log.textContent = d.log || d.log_error || "(brak logu)";
         log.scrollTop = log.scrollHeight;
+      } catch {}
+    }
+
+    // ---- dziennik zmian ----
+    async function loadAudit() {
+      const sel = document.getElementById("auditGroup");
+      const gi = (appState.instances || []).filter((i) => i.group_id);
+      if (sel.options.length !== gi.length + 1) {
+        const keep = sel.value;
+        sel.innerHTML = `<option value="0">Wszystkie grupy</option>` + (appState.instances || []).filter((i) => i.group_id).map((i) =>
+          `<option value="${i.group_id}">${escapeHtml(i.name || String(i.group_id))}</option>`).join("");
+        sel.value = keep || "0";
+      }
+      try {
+        const res = await fetch(`/api/audit?limit=200&group_id=${encodeURIComponent(sel.value || 0)}`);
+        if (!res.ok) return;
+        const d = await res.json();
+        document.getElementById("auditRows").innerHTML = (d.rows || []).map((r) =>
+          `<div style="background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;">` +
+          `<div class="hint" style="margin:0 0 2px;">${escapeHtml(r.ts)} · ${r.source === "panel" ? "🖥 panel" : "💬 Telegram"}${r.actor ? " · " + escapeHtml(r.actor) : ""} · <b style="color:var(--text);">${escapeHtml(r.action)}</b></div>` +
+          `<div style="overflow-wrap:anywhere;">${escapeHtml(r.detail)}</div></div>`).join("") || '<span class="hint">Brak zapisanych zmian.</span>';
       } catch {}
     }
 
@@ -1578,7 +1637,7 @@
 
     function renderDiagnostics() {
       const d = appState.diag || {};
-      if (!updLoaded) { updLoaded = true; loadUpdateState(); loadBackupStatus(); loadDiag(); }
+      if (!updLoaded) { updLoaded = true; loadUpdateState(); loadBackupStatus(); loadDiag(); loadAudit(); }
       document.getElementById("diagIp").textContent = d.ip || "-";
       document.getElementById("diagFw").textContent = d.fw || "-";
       document.getElementById("diagMode").textContent = d.mode || "-";
