@@ -103,7 +103,6 @@ type Bot struct {
 	botID         int64
 	refreshing    bool
 	Restart       func() // restart usługi po aktualizacji (ustawiane w main)
-	updBusy       bool
 }
 
 // New tworzy bota. instances — wczytane z bazy.

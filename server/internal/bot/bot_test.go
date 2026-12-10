@@ -389,10 +389,10 @@ func TestAdminUpdateCommand(t *testing.T) {
 		t.Fatal("tylko administrator")
 	}
 	e.priv(admin, "/aktualizuj")
-	for i := 0; i < 100 && !strings.Contains(e.api.lastText(), "Dostępne aktualizacje"); i++ {
+	for i := 0; i < 100 && !strings.Contains(e.api.lastText(), "aktualizacje systemu"); i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if !strings.Contains(e.api.lastText(), "Dostępne aktualizacje (1)") {
+	if !strings.Contains(e.api.lastText(), "aktualizacje systemu (1)") {
 		t.Fatalf("lista: %q", e.api.lastText())
 	}
 	// przycisk od nie-admina nic nie robi

@@ -39,16 +39,42 @@ func (u *updState) logf(s string) {
 	u.mu.Unlock()
 }
 
-// start uruchamia zadanie w tle; false, gdy inne już trwa.
-func (b *Bot) startJob(kind string, fn func(logf func(string)) error) bool {
+// beginBusy rezerwuje jedyne dozwolone naraz zadanie aktualizacji (panel i bot dzielą blokadę).
+func (b *Bot) beginBusy(kind string) bool {
 	u := b.upd
 	u.mu.Lock()
+	defer u.mu.Unlock()
 	if u.running {
-		u.mu.Unlock()
 		return false
 	}
 	u.running, u.kind, u.log, u.ok = true, kind, nil, nil
-	u.mu.Unlock()
+	return true
+}
+
+func (b *Bot) endBusy() {
+	b.upd.mu.Lock()
+	b.upd.running = false
+	b.upd.mu.Unlock()
+}
+
+// updateSummary — ostatnio sprawdzone: pakiety Alpine, nowsze wydanie programu (nil = brak) i błędy.
+func (b *Bot) updateSummary() (pkgs []string, app *selfupdate.Release, appErr, apkErr string) {
+	u := b.upd
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.latest != nil && selfupdate.Newer(b.Version, u.latest.Tag) {
+		r := *u.latest
+		app = &r
+	}
+	return append([]string(nil), u.packages...), app, u.latestErr, u.apkErr
+}
+
+// start uruchamia zadanie w tle; false, gdy inne już trwa.
+func (b *Bot) startJob(kind string, fn func(logf func(string)) error) bool {
+	u := b.upd
+	if !b.beginBusy(kind) {
+		return false
+	}
 	go func() {
 		err := fn(u.logf)
 		u.mu.Lock()
@@ -173,21 +199,22 @@ func (b *Bot) apiUpdateApply(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-func (b *Bot) updateApp(logf func(string)) error {
+// installApp pobiera i instaluje najnowsze wydanie (bez restartu). installed=false, gdy wersja jest już aktualna.
+func (b *Bot) installApp(logf func(string)) (tag string, installed bool, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	logf("Pobieram informacje o najnowszym wydaniu…")
 	rel, err := b.AppUpdater.Latest(ctx)
 	if err != nil {
-		return err
+		return "", false, err
 	}
 	if !selfupdate.Newer(b.Version, rel.Tag) {
 		logf("Zainstalowana wersja (" + b.Version + ") jest aktualna.")
-		return nil
+		return rel.Tag, false, nil
 	}
 	logf("Pobieram " + rel.Tag + "…")
 	if err := b.AppUpdater.Download(ctx, rel); err != nil {
-		return err
+		return "", false, err
 	}
 	logf("Instaluję…")
 	out, err := b.AppUpdater.Install(ctx)
@@ -195,9 +222,17 @@ func (b *Bot) updateApp(logf func(string)) error {
 		logf(out)
 	}
 	if err != nil {
+		return "", false, err
+	}
+	return rel.Tag, true, nil
+}
+
+func (b *Bot) updateApp(logf func(string)) error {
+	tag, installed, err := b.installApp(logf)
+	if err != nil || !installed {
 		return err
 	}
-	logf("Zainstalowano " + rel.Tag + ". Usługa uruchamia się ponownie…")
+	logf("Zainstalowano " + tag + ". Usługa uruchamia się ponownie…")
 	if b.Restart != nil {
 		go b.Restart()
 	}

@@ -460,42 +460,61 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 	}
 }
 
-// cmdUpdate: /aktualizuj — tylko administrator, tylko czat prywatny. Sprawdza aktualizacje Alpine i pyta o zgodę.
+// cmdUpdate: /aktualizuj — tylko administrator, tylko czat prywatny. Sprawdza aktualizacje Alpine i samego Brygadzisty
+// i pyta o zgodę na instalację wszystkiego, co jest dostępne.
 func (b *Bot) cmdUpdate(from int64) {
-	if b.Updater == nil {
-		b.send(from, "Aktualizacja systemu nie jest tu dostępna.", nil)
+	if b.Updater == nil && b.AppUpdater == nil {
+		b.send(from, "Aktualizacja nie jest tu dostępna.", nil)
 		return
 	}
-	if b.updBusy {
+	if !b.beginBusy("bot") {
 		b.send(from, "Aktualizacja już trwa — poczekaj na wynik.", nil)
 		return
 	}
-	b.updBusy = true
-	b.send(from, "Sprawdzam dostępne aktualizacje systemu (apk update)…", nil)
-	go func() { // apk działa w tle — nie blokujemy obsługi wiadomości
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		out, err := b.Updater.Check(ctx)
-		b.mu.Lock()
-		b.updBusy = false
-		b.mu.Unlock()
-		if err != nil {
-			b.send(from, "Nie udało się sprawdzić aktualizacji:\n"+sysupdate.Tail(out, 1500), nil)
+	b.send(from, "Sprawdzam dostępne aktualizacje (Brygadzista na GitHubie i pakiety Alpine)…", nil)
+	go func() { // sprawdzanie działa w tle — nie blokujemy obsługi wiadomości
+		b.checkAll(func(string) {})
+		b.endBusy()
+		pkgs, app, appErr, apkErr := b.updateSummary()
+		var parts []string
+		avail := false
+		switch {
+		case b.AppUpdater == nil:
+		case appErr != "":
+			parts = append(parts, "Brygadzista: nie udało się sprawdzić wydań ("+appErr+")")
+		case app != nil:
+			s := "Brygadzista: zainstalowana " + b.Version + ", dostępna nowsza " + app.Tag
+			if app.Notes != "" {
+				s += "\n" + sysupdate.Tail(app.Notes, 500)
+			}
+			parts = append(parts, s)
+			avail = true
+		default:
+			parts = append(parts, "Brygadzista: wersja "+b.Version+" jest aktualna.")
+		}
+		switch {
+		case b.Updater == nil:
+		case apkErr != "":
+			parts = append(parts, "Alpine: nie udało się sprawdzić aktualizacji:\n"+apkErr)
+		case len(pkgs) > 0:
+			parts = append(parts, fmt.Sprintf("Alpine: dostępne aktualizacje systemu (%d):\n%s", len(pkgs), sysupdate.Tail(strings.Join(pkgs, "\n"), 2000)))
+			avail = true
+		default:
+			parts = append(parts, "Alpine: system jest aktualny.")
+		}
+		msg := strings.Join(parts, "\n\n")
+		if !avail {
+			b.send(from, msg, nil)
 			return
 		}
-		if strings.TrimSpace(out) == "" {
-			b.send(from, "System jest aktualny — nie ma pakietów do aktualizacji.", nil)
-			return
-		}
-		n := len(strings.Split(strings.TrimSpace(out), "\n"))
-		b.send(from, fmt.Sprintf("Dostępne aktualizacje (%d):\n%s\n\nPrzed instalacją warto zrobić snapshot kontenera w Proxmoxie. Zainstalować?", n, sysupdate.Tail(out, 2500)),
+		b.send(from, msg+"\n\nPrzed instalacją warto zrobić snapshot kontenera w Proxmoxie. Zainstalować wszystko? (usługa uruchomi się ponownie)",
 			tg.Inline{{{Text: "✅ Zainstaluj", Data: "u:go"}, {Text: "Anuluj", Data: "u:no"}}})
 	}()
 }
 
 // handleAdminCallback obsługuje przyciski aktualizacji w czacie prywatnym.
 func (b *Bot) handleAdminCallback(cq *tg.CallbackQuery) {
-	if cq.From.ID != b.cfg.AdminID || cq.Message == nil || b.Updater == nil {
+	if cq.From.ID != b.cfg.AdminID || cq.Message == nil || (b.Updater == nil && b.AppUpdater == nil) {
 		b.answer(cq.ID, "")
 		return
 	}
@@ -506,34 +525,58 @@ func (b *Bot) handleAdminCallback(cq *tg.CallbackQuery) {
 		b.edit(chat, mid, "Aktualizacja anulowana.", nil)
 	case "u:go":
 		b.answer(cq.ID, "")
-		if b.updBusy {
+		if !b.beginBusy("bot") {
 			return
 		}
-		b.updBusy = true
-		b.edit(chat, mid, "Instaluję aktualizacje (apk upgrade)… to może potrwać kilka minut.", nil)
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
-			defer cancel()
-			out, err := b.Updater.Upgrade(ctx)
-			b.mu.Lock()
-			b.updBusy = false
-			b.mu.Unlock()
-			if err != nil {
-				b.send(chat, "❌ Aktualizacja nie powiodła się:\n"+out, nil)
-				return
-			}
-			var kb any
-			if b.Restart != nil {
-				kb = tg.Inline{{{Text: "🔄 Zrestartuj usługę", Data: "u:rs"}}}
-			}
-			b.send(chat, "✅ Aktualizacja zakończona:\n"+out+"\n\nJeśli zaktualizowano jądro lub libc, zrestartuj kontener z poziomu Proxmoxa.", kb)
-		}()
+		b.edit(chat, mid, "Instaluję aktualizacje… to może potrwać kilka minut.", nil)
+		go b.runBotUpdate(chat)
 	case "u:rs":
 		b.answer(cq.ID, "")
 		b.edit(chat, mid, "Restartuję usługę…", nil)
 		if b.Restart != nil {
 			go b.Restart()
 		}
+	}
+}
+
+// runBotUpdate: najpierw pakiety Alpine, na końcu program (jego instalacja kończy się restartem usługi).
+func (b *Bot) runBotUpdate(chat int64) {
+	defer b.endBusy()
+	pkgs, app, _, _ := b.updateSummary()
+	var done []string
+	if b.Updater != nil && len(pkgs) > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
+		out, err := b.Updater.Upgrade(ctx)
+		cancel()
+		if err != nil {
+			b.send(chat, "❌ Aktualizacja pakietów Alpine nie powiodła się:\n"+out, nil)
+			return
+		}
+		done = append(done, "✅ Alpine zaktualizowany:\n"+out)
+	}
+	restart := false
+	if b.AppUpdater != nil && app != nil {
+		tag, installed, err := b.installApp(func(string) {})
+		if err != nil {
+			b.send(chat, strings.Join(append(done, "❌ Aktualizacja Brygadzisty nie powiodła się: "+err.Error()), "\n\n"), nil)
+			return
+		}
+		if installed {
+			done = append(done, "✅ Brygadzista zaktualizowany do "+tag+". Usługa uruchamia się ponownie — za chwilę bot znów odpowie.")
+			restart = b.Restart != nil
+		}
+	}
+	if len(done) == 0 {
+		b.send(chat, "Nie było nic do zainstalowania.", nil)
+		return
+	}
+	var kb any
+	if !restart && b.Restart != nil {
+		kb = tg.Inline{{{Text: "🔄 Zrestartuj usługę", Data: "u:rs"}}}
+	}
+	b.send(chat, strings.Join(done, "\n\n")+"\n\nAktualizacja zakończona. Jeśli zaktualizowano jądro lub libc, zrestartuj kontener z poziomu Proxmoxa.", kb)
+	if restart {
+		go b.Restart()
 	}
 }
 

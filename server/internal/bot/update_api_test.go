@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"brygadzista/internal/selfupdate"
+	"brygadzista/internal/tg"
 )
 
 type fakeApk struct{ upgraded atomic.Bool }
@@ -96,4 +97,39 @@ func TestAPISystemUpdate(t *testing.T) {
 	if app.installed.Load() {
 		t.Error("nie powinno instalować tej samej wersji")
 	}
+}
+
+func TestBotUpdateBoth(t *testing.T) {
+	e := newEnv(t)
+	e.b.Version = "v2.0.0"
+	apk, app := &fakeApk{}, &fakeApp{}
+	e.b.Updater, e.b.AppUpdater = apk, app
+	var restarted atomic.Bool
+	e.b.Restart = func() { restarted.Store(true) }
+	e.setup()
+
+	e.priv(admin, "/aktualizuj")
+	for i := 0; i < 200 && !strings.Contains(e.api.lastText(), "Zainstalować wszystko"); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	txt := e.api.lastText()
+	if !strings.Contains(txt, "dostępna nowsza v9.0.0") || !strings.Contains(txt, "aktualizacje systemu (1)") {
+		t.Fatalf("podsumowanie: %q", txt)
+	}
+	e.uid++
+	m := e.api.last()
+	e.b.ProcessUpdate(tgCallback(e, e.uid, "u:go", m.id))
+	for i := 0; i < 300 && !restarted.Load(); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !apk.upgraded.Load() || !app.installed.Load() || !restarted.Load() {
+		t.Fatalf("apk=%v app=%v restart=%v", apk.upgraded.Load(), app.installed.Load(), restarted.Load())
+	}
+	if !strings.Contains(e.api.lastText(), "zaktualizowany do v9.0.0") {
+		t.Errorf("wynik: %q", e.api.lastText())
+	}
+}
+
+func tgCallback(e *env, uid int64, data string, mid int64) tg.Update {
+	return tg.Update{UpdateID: uid, CallbackQuery: &tg.CallbackQuery{ID: "cb", From: e.user(admin), Data: data, Message: &tg.Message{MessageID: mid, Chat: tg.Chat{ID: admin, Type: "private"}}}}
 }

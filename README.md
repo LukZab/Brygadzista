@@ -67,7 +67,7 @@ Są dwie niezależne aktualizacje: **programu** (bot + panel WWW, z wydań GitHu
 3. **Zainstaluj nową wersję** — usługa pobiera paczkę z wydania (weryfikuje sumę SHA-256), instaluje ją i sama się restartuje; panel czeka na powrót usługi (kilka sekund) i odświeża stronę. **Zainstaluj aktualizacje systemu** uruchamia `apk upgrade`; postęp widać w oknie logu. Nic nie jest instalowane bez kliknięcia i potwierdzenia, a naraz działa tylko jedno zadanie.
 4. *Zrestartuj usługę* — ręczny restart, gdyby był potrzebny.
 
-Aktualizacja programu nie rusza bazy (`/var/lib/brygadzista`), awatarów, tokena ani `/etc/conf.d/brygadzista`. Alpine można też aktualizować komendą `/aktualizuj` w bocie (tylko admin, czat prywatny, z przyciskiem zgody).
+Aktualizacja programu nie rusza bazy (`/var/lib/brygadzista`), awatarów, tokena ani `/etc/conf.d/brygadzista`. Wszystko (program i Alpine) można też zaktualizować komendą `/aktualizuj` w bocie (tylko admin, czat prywatny, z przyciskiem zgody).
 
 **Jak to działa (bezpieczeństwo):** usługa działa jako zwykły użytkownik, więc sama nie może podmienić programu w `/usr/local/bin`. Paczkę zapisuje w `/var/lib/brygadzista/update/`, a instalację wykonuje pomocniczy skrypt roota `/usr/local/sbin/brygadzista-update`, wywoływany przez `doas` (osobna reguła tylko dla tego skryptu, obok `apk update` i `apk upgrade --no-progress`). Skrypt czyta wyłącznie `bundle.tar.gz` z tego katalogu, wypakowuje z niego cztery znane pliki, odrzuca dowiązania symboliczne i pliki inne niż ELF/zwykłe, po czym podmienia program, panel i plik usługi oraz nadaje programowi prawo do portu 80. Restart robi usługa (kończy proces, `supervise-daemon` uruchamia nową wersję).
 
@@ -153,7 +153,7 @@ Menu pod polem wpisywania: `➕ Wpis` · `📊 Status` · `📈 Statystyki` · `
 | `/uczestnicy` | admin | wybór dwóch osób rozliczanych |
 | `/bilans [N]` | admin | pokaż / ustaw bilans początkowy |
 | `/odswiez` | admin | odśwież grupy, osoby, zdjęcia z Telegrama |
-| `/aktualizuj` | admin, czat prywatny | aktualizacja Alpine (rozdz. 8) |
+| `/aktualizuj` | admin, czat prywatny | aktualizacja Brygadzisty i Alpine (rozdz. 8) |
 | `/id` | wszyscy | ID czatu i znane osoby |
 
 „Uprawnieni” = dwie osoby rozliczane i admin; reszta grupy jest ignorowana. Komendy w czacie prywatnym obsługuje tylko admin.
@@ -202,7 +202,7 @@ Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund p
 - **Baza:** SQLite (`/var/lib/brygadzista/brygadzista.db`, czysty Go — bez CGO). Tabela `kv` (konfiguracja JSON, offset Telegrama) i `instances` (jedna instancja = jeden JSON). Format pól wpisów, budów i instancji jest zgodny z ESP32 (README-ESP32, rozdz. 7 i 14). **Zmiany formatu muszą być wstecznie zgodne** (nowe pola z wartością domyślną lub migracja przy wczytywaniu).
 - **Awatary:** `/var/lib/brygadzista/avatars/` (`u_<id>.jpg`, `g_<id>.jpg`).
 - **Backup z panelu:** *System → Pobierz backup (ZIP)* — `brygadzista_backup_RRRR-MM-DD.zip` z `config.json`, `inst_<gid>.json` i `backup_info.json` (**zawiera token bota**); „Przywróć z ZIP” odtwarza konfigurację i instancje. Wersja serwerowa **nie wysyła backupu na FTP** — kopię całego kontenera zapewnia Proxmox (`vzdump`/snapshoty).
-- **`/aktualizuj`** (tylko admin, tylko czat prywatny): bot wykonuje `doas apk update` i `apk list -u`, pokazuje listę pakietów i pyta o zgodę (przyciski); po zgodzie uruchamia `doas apk upgrade --no-progress` w tle, odsyła wynik i proponuje restart usługi (proces kończy się, OpenRC go podnosi). Polecenia są stałe — żadnych dowolnych komend.
+- **`/aktualizuj`** (tylko admin, tylko czat prywatny): bot sprawdza naraz nowe wydanie Brygadzisty na GitHubie (`aktualizacja programu`, z opisem zmian) i pakiety Alpine (`doas apk update`, `apk list -u`), pokazuje podsumowanie i pyta o zgodę (przyciski „Zainstaluj / Anuluj”). Po zgodzie najpierw instaluje pakiety (`doas apk upgrade --no-progress`), potem nową wersję programu, odsyła wynik i **sam restartuje usługę** (`supervise-daemon` podnosi nową wersję; bot znów odpowiada po kilku sekundach). Polecenia są stałe — żadnych dowolnych komend. To samo, co w panelu: *System → Aktualizacje*.
 - **Aktualizacja programu:** `install.sh --update <CTID>` (rozdz. 1).
 
 ---
