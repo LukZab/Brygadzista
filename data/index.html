@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brygadzista — Panel WebUI</title>
+  <style>
+    :root {
+      --bg: #12161b;
+      --card: #1b2129;
+      --card-2: #141920;
+      --border: #2b3340;
+      --text: #eef1f5;
+      --muted: #8b96a6;
+      --accent: #ffc21a;
+      --accent-2: #ffd666;
+      --accent-text: #1a1400;
+      --ok: #39d08a;
+      --warn: #ff9f1a;
+      --bad: #ff5d5d;
+      --radius: 14px;
+      --shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 85% -10%, rgba(255, 194, 26, 0.07), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- nagłówek z paskiem ostrzegawczym ---------- */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px max(20px, calc((100% - 1240px) / 2 + 20px)) 14px;
+      background: rgba(18, 22, 27, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    header::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: -1px;
+      height: 5px;
+      background: repeating-linear-gradient(-45deg, var(--accent) 0 12px, #15181d 12px 24px);
+      opacity: 0.9;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand .logo {
+      width: 38px; height: 38px;
+      display: grid; place-items: center;
+      font-size: 1.35rem;
+      background: var(--accent);
+      color: var(--accent-text);
+      border-radius: 50%;
+      overflow: hidden;
+      box-shadow: 0 0 0 3px rgba(255, 194, 26, 0.18);
+    }
+
+    .brand .title { font-weight: 800; font-size: 1.15rem; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.1; }
+    .brand .tagline { font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; }
+
+    .brand span.badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(255, 194, 26, 0.1);
+      border: 1px solid rgba(255, 194, 26, 0.35);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    nav { display: flex; gap: 6px; background: var(--card-2); padding: 4px; border-radius: 999px; border: 1px solid var(--border); }
+    nav button { border: 0; background: transparent; border-radius: 999px; padding: 7px 16px; color: var(--muted); }
+    nav button:hover { color: var(--text); border: 0; }
+    nav button.active { background: var(--accent); color: var(--accent-text); }
+
+    /* ---------- przyciski i pola ---------- */
+    button {
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #222a34;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    button:hover { border-color: var(--accent); }
+    button:active { transform: translateY(1px); }
+    button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-2); }
+    button.danger { background: rgba(255, 93, 93, 0.12); color: #ff8a8a; border-color: rgba(255, 93, 93, 0.5); }
+    button.danger:hover { background: var(--bad); color: #1a0000; border-color: var(--bad); }
+    button.ghost { background: transparent; }
+
+    main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 56px; }
+    .hidden { display: none !important; }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent 40%), var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--accent); }
+
+    .card .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+
+    .card.danger-zone { border-color: rgba(255, 93, 93, 0.45); background: linear-gradient(180deg, rgba(255,93,93,0.06), transparent 60%), var(--card); }
+    .card.danger-zone h2::before { background: var(--bad); }
+
+    .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    .toolbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+
+    .kpi {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .kpi { text-align: center; }
+    .kpi .k-sub { font-size: 0.86rem; color: var(--muted); margin-top: 2px; }
+    .kpi .k-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+    .kpi .k-val { font-size: 1.35rem; font-weight: 800; margin-top: 3px; }
+
+    /* ---------- kalendarz ---------- */
+    .cal-weekdays, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+    .cal-weekdays div { text-align: center; font-size: 0.72rem; color: var(--muted); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; padding-bottom: 4px; }
+
+    .day-cell {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      min-height: 114px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .day-cell:hover { border-color: rgba(255, 194, 26, 0.6); transform: translateY(-1px); }
+    .day-cell.empty { background: transparent; border-style: dashed; opacity: 0.35; cursor: default; }
+    .day-cell.empty:hover { transform: none; border-color: var(--border); }
+    .day-cell.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px rgba(255, 194, 26, 0.12); }
+
+    .day-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: 800; }
+
+    .entry-chip {
+      font-size: 0.72rem;
+      padding: 4px 7px;
+      border-radius: 7px;
+      background: rgba(255, 194, 26, 0.13);
+      border-left: 3px solid var(--accent);
+      word-break: break-word;
+    }
+    .entry-chip.solo { background: rgba(139, 150, 166, 0.14); border-left-color: #8b96a6; }
+    .entry-chip.auto { background: rgba(255, 159, 26, 0.1); border-left-style: dashed; border-left-color: var(--warn); }
+    .entry-chip.cancelled { opacity: 0.45; text-decoration: line-through; border-left-color: var(--bad); }
+
+    /* ---------- układ i formularze ---------- */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .row-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    label { font-size: 0.76rem; color: var(--muted); font-weight: 600; letter-spacing: 0.02em; }
+
+    input, select, textarea {
+      font-family: inherit;
+      font-size: 0.88rem;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      width: 100%;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 194, 26, 0.16); }
+    input[readonly] { opacity: 0.7; }
+
+    .token-wrap { display: flex; gap: 6px; }
+    .token-wrap input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; }
+
+    .days-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .day-toggle {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.78rem; color: var(--text);
+      background: var(--card-2); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    }
+    .day-toggle input { width: auto; margin: 0; accent-color: var(--accent); }
+
+    .person {
+      display: grid; grid-template-columns: 1fr; gap: 10px;
+      background: var(--card-2); padding: 10px; border-radius: 12px; border: 1px solid var(--border);
+    }
+    .person .tgname { font-size: 0.78rem; color: var(--accent-2); margin: 0 0 2px; }
+    .person .uid { font-family: ui-monospace, Consolas, monospace; font-size: 0.74rem; color: var(--muted); }
+
+    .instance-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .instance-card .inst-title { font-weight: 800; margin-bottom: 4px; }
+
+    .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
+    .status-dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .status-dot.bad { background: var(--bad); }
+
+    /* ---------- okno modalne i toast ---------- */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(5, 8, 12, 0.75); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal { width: 100%; max-width: 540px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; max-height: 92vh; overflow-y: auto; box-shadow: var(--shadow); }
+    .day-entries-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
+    .day-entry-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; font-size: 0.82rem; }
+
+    .toast {
+      position: fixed; right: 18px; bottom: 18px;
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--accent); border-left-width: 5px;
+      padding: 11px 16px; border-radius: 12px;
+      font-size: 0.86rem; z-index: 100; box-shadow: var(--shadow);
+    }
+
+    @media (max-width: 720px) {
+      header { padding: 10px 14px 14px; }
+      .cal-weekdays, .cal-grid { gap: 4px; }
+      .day-cell { min-height: 82px; padding: 5px; }
+      .person { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" id="brandLogo">👷</div>
+      <div>
+        <div class="title">Brygadzista</div>
+        <div class="tagline">rachmistrz waszych dniówek</div>
+      </div>
+      <span class="badge" id="brandBot">bot offline</span>
+    </div>
+    <nav>
+      <button id="tabCalendar" class="active" onclick="switchTab('calendar')">📅 Kalendarz</button>
+      <button id="tabConfig" onclick="switchTab('config')">⚙️ Konfiguracja</button>
+      <button id="tabSystem" onclick="switchTab('system')">🛠 System</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="viewCalendar">
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <label for="instanceSelect" style="margin:0;">Instancja</label>
+            <span id="instAvatar" style="display:inline-flex;"></span>
+            <select id="instanceSelect" style="width:auto; min-width:210px;" onchange="onInstanceChanged()"></select>
+            <button type="button" class="primary" onclick="openNewEntryModal()">+ Dodaj wpis</button>
+            <button type="button" onclick="exportSelectedInstanceCsv()">Eksportuj CSV</button>
+          </div>
+
+          <div class="toolbar-group">
+            <button type="button" onclick="changeMonth(-1)">&lt; Poprzedni</button>
+            <strong id="monthLabel" style="min-width:130px; text-align:center;">-</strong>
+            <button type="button" onclick="changeMonth(1)">Następny &gt;</button>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi">
+            <div class="k-label">Bilans cyklu (od ostatniego 0)</div>
+            <div class="k-val" id="kpiBalance" style="font-size:2.6rem;line-height:1.1;">0</div>
+            <div class="k-sub" id="kpiBalanceDir">-</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Start bieżącego cyklu</div>
+            <div class="k-val" id="kpiCycleStart">-</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Uczestnicy instancji</div>
+            <div class="k-val" id="kpiUsers" style="font-size:0.98rem;justify-content:center;">-</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Harmonogram</div>
+            <div class="k-val" id="kpiSchedule" style="font-size:0.98rem;">-</div>
+          </div>
+        </div>
+
+        <div class="cal-weekdays">
+          <div>Pn</div><div>Wt</div><div>Śr</div><div>Cz</div><div>Pt</div><div>So</div><div>Nd</div>
+        </div>
+        <div id="calendarGrid" class="cal-grid"></div>
+      </div>
+      <div class="card" style="margin-top:18px;">
+        <h2>Budowy i roboczodni</h2>
+        <div id="sitesBox"></div>
+      </div>
+    </section>
+
+    <section id="viewConfig" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Sieć i Telegram</h2>
+          <div class="row-2">
+            <div class="field">
+              <label for="wifiSsid">Nazwa sieci Wi-Fi (SSID)</label>
+              <input type="text" id="wifiSsid" placeholder="np. MojaSiecLAN" />
+            </div>
+            <div class="field">
+              <label for="wifiPass">Hasło Wi-Fi (puste = bez zmian)</label>
+              <input type="password" id="wifiPass" placeholder="••••••••" autocomplete="new-password" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="mdnsName">Adres w sieci lokalnej (http://&lt;nazwa&gt;.local)</label>
+            <input type="text" id="mdnsName" placeholder="brygadzista" />
+          </div>
+          <div class="field">
+            <label for="tgToken">Token bota Telegram (od @BotFather)</label>
+            <div class="token-wrap">
+              <input type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" spellcheck="false" />
+              <button type="button" class="ghost" id="tgTokenToggle" onclick="toggleToken()">Pokaż</button>
+              <button type="button" class="ghost" onclick="copyToken()">Kopiuj</button>
+            </div>
+          </div>
+          <div class="hint">Zmiana SSID, hasła Wi-Fi lub adresu .local zapisuje konfigurację i restartuje ESP32. Zmiana tokena łączy bota ponownie bez restartu.</div>
+        </div>
+
+        <div class="card">
+          <h2>Administrator</h2>
+          <div class="field">
+            <label for="adminIdInput">ID administratora (Telegram)</label>
+            <input type="text" inputmode="numeric" id="adminIdInput" placeholder="uzupełni się po sparowaniu bota" readonly />
+          </div>
+          <div class="hint" id="adminHint"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2>Grupy i rozliczenia (maks. 3)</h2>
+          <button type="button" onclick="refreshFromTelegram()">🔄 Odśwież z Telegramu</button>
+        </div>
+        <div class="hint" style="margin:-4px 0 12px;">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
+        <div id="instancesEditor" class="grid-3"></div>
+      </div>
+
+      <div class="card">
+        <h2>Rozpoznani użytkownicy</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu.</div>
+        <div id="usersPoolList" style="display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(340px,1fr));"></div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="primary" onclick="saveConfig()">💾 Zapisz konfigurację</button>
+      </div>
+    </section>
+
+    <section id="viewSystem" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Stan urządzenia</h2>
+          <div id="diagBox" style="font-size:0.88rem; display:grid; gap:7px;">
+            <div><strong>Wersja firmware:</strong> <span id="diagFw">-</span></div>
+            <div><strong>Adres IP:</strong> <span id="diagIp">-</span></div>
+            <div><strong>Tryb sieci:</strong> <span id="diagMode">-</span></div>
+            <div><strong>Wolna pamięć:</strong> <span id="diagHeap">-</span></div>
+            <div><strong>Czas (NTP):</strong> <span id="diagNtp">-</span></div>
+            <div><strong>Bot Telegram:</strong> <span id="diagTg">-</span></div>
+            <div><strong>Ostatni backup FTP:</strong> <span id="diagFtp">-</span></div>
+            <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
+          </div>
+          <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież teraz</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
+        </div>
+
+        <div class="card">
+          <h2>Backup FTP</h2>
+          <div class="row-2">
+            <div class="field">
+              <label for="ftpHost">Host / IP serwera FTP</label>
+              <input type="text" id="ftpHost" placeholder="192.168.1.50" />
+            </div>
+            <div class="field">
+              <label for="ftpPort">Port FTP</label>
+              <input type="number" id="ftpPort" value="21" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="ftpUser">Użytkownik FTP</label>
+              <input type="text" id="ftpUser" placeholder="ftp_user" />
+            </div>
+            <div class="field">
+              <label for="ftpPass">Hasło FTP (puste = bez zmian)</label>
+              <input type="password" id="ftpPass" placeholder="••••••••" autocomplete="new-password" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="ftpDir">Katalog zdalny na serwerze</label>
+            <input type="text" id="ftpDir" placeholder="/Brygadzista/backups" />
+          </div>
+          <label class="day-toggle" style="margin-bottom:12px;">
+            <input type="checkbox" id="ftpOnChange" /> Wysyłaj backup po każdej zmianie
+          </label>
+          <div class="hint" style="margin:0 0 10px;">Na serwer trafia jedno archiwum <b>ZIP</b> z pełnym backupem: konfiguracja urządzenia (Wi-Fi, token, FTP, osoby, grupy) i wszystkie instancje (wpisy, budowy, bilans). Nazwa: <code>brygadzista_backup_RRRR-MM-DD.zip</code> (w ciągu dnia nadpisywany). Kopie starsze niż 60 dni są automatycznie usuwane z serwera.</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="testFtpConnection()">Testuj połączenie</button>
+            <button type="button" onclick="forceFtpBackup()">Wyślij pełny backup (ZIP)</button>
+            <button type="button" class="primary" onclick="saveConfig()">Zapisz</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Kopie zapasowe (ZIP)</h2>
+        <div class="hint" style="margin:0 0 10px;">Kopia zapasowa to jedno archiwum ZIP z konfiguracją urządzenia i wszystkimi instancjami. Nazwa pliku zawiera bieżącą datę.</div>
+        <div style="margin-bottom:14px;"><button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz backup (ZIP)</button></div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="restoreZipFile">Przywróć wszystko z backupu ZIP (konfiguracja + instancje)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="restoreZipFile" accept=".zip,application/zip" style="flex:1;min-width:220px;" /><button type="button" class="primary" onclick="restoreFromZip()">Przywróć z ZIP</button></div>
+        </div>
+      </div>
+
+      <div class="card danger-zone">
+        <h2>Strefa niebezpieczna — reset fabryczny</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Kasuje konfigurację, grupy, rozpoznane osoby i wszystkie wpisy. Tej operacji nie można cofnąć — najpierw pobierz kopię konfiguracji. Po resecie urządzenie uruchomi się ponownie (bez zachowanego Wi-Fi wystartuje w trybie punktu dostępowego <b>Brygadzista-Setup</b>).</div>
+        <div class="row-2" style="align-items:end;">
+          <label class="day-toggle" style="margin-bottom:10px;">
+            <input type="checkbox" id="resetKeepWifi" checked /> Zachowaj ustawienia Wi-Fi i adres .local
+          </label>
+          <div class="field">
+            <label for="resetConfirm">Wpisz RESET, aby potwierdzić</label>
+            <input type="text" id="resetConfirm" placeholder="RESET" autocomplete="off" />
+          </div>
+        </div>
+        <button type="button" class="danger" onclick="factoryReset()">Przywróć ustawienia fabryczne</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="entryModalBackdrop" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 id="modalTitle" style="margin:0;">Wpisy dnia</h2>
+        <button type="button" onclick="closeEntryModal()">Zamknij</button>
+      </div>
+
+      <div id="modalDayEntries" class="day-entries-list"></div>
+
+      <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;" />
+
+      <h3 id="formEntryHeading" style="margin:0 0 10px; font-size:0.95rem;">Nowy wpis</h3>
+      <input type="hidden" id="editEntryId" />
+
+      <div class="row-2">
+        <div class="field">
+          <label for="entryDate">Data (YYYY-MM-DD)</label>
+          <input type="date" id="entryDate" />
+        </div>
+        <div class="field">
+          <label for="entryType">Typ wpisu</label>
+          <select id="entryType" onchange="renderSiteSelect()"></select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="entryActor">Osoba (wykonawca / autor wpisu)</label>
+          <select id="entryActor" onchange="renderSiteSelect()"></select>
+        </div>
+        <div class="field">
+          <label for="entryStatus">Status wpisu</label>
+          <select id="entryStatus">
+            <option value="active">active</option>
+            <option value="auto">auto</option>
+            <option value="cancelled">cancelled (cofnięty)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field" id="siteRow">
+        <label for="entrySite">Budowa (właściciel: <span id="siteOwnerLabel">-</span>)</label>
+        <select id="entrySite" onchange="onSiteChange()"></select>
+        <input type="text" id="entryNewSite" placeholder="Nazwa nowej budowy" style="display:none;margin-top:6px;" />
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" onclick="resetEntryForm()">Wyczyść formularz</button>
+        <button type="button" class="primary" onclick="submitEntryForm()">Zapisz wpis</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const DAY_LABELS = [
+      { d: 1, name: "Pn" },
+      { d: 2, name: "Wt" },
+      { d: 3, name: "Śr" },
+      { d: 4, name: "Cz" },
+      { d: 5, name: "Pt" },
+      { d: 6, name: "So" },
+      { d: 7, name: "Nd" }
+    ];
+
+    let appState = {
+      wifi_ssid: "",
+      mdns_name: "brygadzista",
+      admin_id: 0,
+      users: Array.from({ length: 12 }, (_, i) => ({ slot: `user${i + 1}`, user_id: 0, label: "" })),
+      ftp: { host: "", port: 21, user: "", dir: "/Brygadzista/backups", on_change: true },
+      ftp_last_status: "brak",
+      diag: { ip: "-", mode: "-", free_heap: 0, ntp_time: "-", ftp_last_status: "brak" },
+      instances: [
+        { group_id: 0, u1_id: 0, u2_id: 0, active_days_mask: 0b00111110, prompt_time: "20:00", balance: 0, cycle_start_date: "-", entries: [] },
+        { group_id: 0, u1_id: 0, u2_id: 0, active_days_mask: 0b00111110, prompt_time: "20:00", balance: 0, cycle_start_date: "-", entries: [] },
+        { group_id: 0, u1_id: 0, u2_id: 0, active_days_mask: 0b00111110, prompt_time: "20:00", balance: 0, cycle_start_date: "-", entries: [] }
+      ]
+    };
+
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth();
+    let selectedDateStr = formatDateYMD(new Date());
+    let diagTimerId = null;
+
+    function formatDateYMD(dt) {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const d = String(dt.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function ensureSixUsers(rawUsers) {
+      const arr = Array.isArray(rawUsers) ? rawUsers : [];
+      return Array.from({ length: 12 }, (_, i) => {
+        const u = arr[i] || {};
+        return {
+          slot: `user${i + 1}`,
+          user_id: u.user_id !== undefined && u.user_id !== null ? Number(u.user_id) : 0,
+          label: u.label ? String(u.label) : "",
+          tg_name: u.tg_name ? String(u.tg_name) : ""
+        };
+      });
+    }
+
+    function userLabelById(uid) {
+      const num = Number(uid || 0);
+      if (!num) return "-";
+      const found = (appState.users || []).find((u) => Number(u.user_id) === num);
+      const nm = found ? (found.label || found.tg_name) : ""; return nm || `ID ${num}`;
+    }
+
+    function getActiveInstance() {
+      const sel = document.getElementById("instanceSelect");
+      const targetGid = sel ? Number(sel.value) : 0;
+      const list = appState.instances || [];
+      return list.find((x) => Number(x.group_id) === targetGid) || list.find((x) => Number(x.group_id) !== 0) || list[0];
+    }
+
+    function switchTab(tab) {
+      for (const t of ["calendar", "config", "system"]) {
+        const view = document.getElementById("view" + t.charAt(0).toUpperCase() + t.slice(1));
+        const btn = document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1));
+        if (view) view.classList.toggle("hidden", tab !== t);
+        if (btn) btn.classList.toggle("active", tab === t);
+      }
+
+      if (tab === "config" || tab === "system") {
+        renderConfigForm();
+      }
+      if (tab === "system") {
+        refreshDiagnostics(true);
+        startDiagnosticsAutoRefresh();
+      } else {
+        stopDiagnosticsAutoRefresh();
+      }
+      if (tab === "calendar") renderAll();
+    }
+
+    function isConfigTabVisible() {
+      const sec = document.getElementById("viewSystem");
+      return sec && !sec.classList.contains("hidden");
+    }
+
+    function toggleToken() {
+      const inp = document.getElementById("tgToken");
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      document.getElementById("tgTokenToggle").textContent = show ? "Ukryj" : "Pokaż";
+    }
+
+    async function copyToken() {
+      const v = document.getElementById("tgToken").value;
+      if (!v) { showToast("Brak tokena do skopiowania"); return; }
+      try { await navigator.clipboard.writeText(v); showToast("Token skopiowany do schowka"); }
+      catch { const i = document.getElementById("tgToken"); i.type = "text"; i.select(); showToast("Zaznaczono token — skopiuj ręcznie (Ctrl+C)"); }
+    }
+
+    async function factoryReset() {
+      if (document.getElementById("resetConfirm").value.trim() !== "RESET") {
+        showToast("Wpisz RESET w polu potwierdzenia");
+        return;
+      }
+      if (!confirm("Na pewno przywrócić ustawienia fabryczne? Konfiguracja, grupy i wszystkie wpisy zostaną skasowane.")) return;
+      try {
+        const res = await fetch("/api/factory_reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirm: "RESET", keep_wifi: document.getElementById("resetKeepWifi").checked })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error();
+        showToast("Reset wykonany — urządzenie uruchamia się ponownie...");
+        setTimeout(() => location.reload(), 9000);
+      } catch {
+        showToast("Reset nie powiódł się");
+      }
+    }
+
+
+    function startDiagnosticsAutoRefresh() {
+      stopDiagnosticsAutoRefresh();
+      diagTimerId = setInterval(() => {
+        if (!isConfigTabVisible()) {
+          stopDiagnosticsAutoRefresh();
+          return;
+        }
+        refreshDiagnostics(true);
+      }, 10000);
+    }
+
+    function stopDiagnosticsAutoRefresh() {
+      if (diagTimerId !== null) {
+        clearInterval(diagTimerId);
+        diagTimerId = null;
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stopDiagnosticsAutoRefresh();
+      else if (isConfigTabVisible()) {
+        refreshDiagnostics(true);
+        startDiagnosticsAutoRefresh();
+      }
+    });
+
+    async function loadInitialState() {
+      try {
+        const res = await fetch("/api/state");
+        if (res.ok) {
+          const data = await res.json();
+          appState = { ...appState, ...data };
+          appState.users = ensureSixUsers(appState.users);
+          renderDiagnostics();
+        }
+      } catch {}
+      renderAll();
+    }
+
+    function renderAll() {
+      renderInstanceSelector();
+      renderCalendar();
+    }
+
+    function renderInstanceSelector() {
+      const sel = document.getElementById("instanceSelect");
+      const prev = sel.value;
+      const insts = appState.instances || [];
+      sel.innerHTML = insts
+        .map((inst, idx) => {
+          const gid = Number(inst.group_id || 0);
+          const gtitle = inst.name || (typeof groupTitleById === "function" ? groupTitleById(gid) : "");
+          const txt = gid ? (gtitle ? `${gtitle}` : `Grupa ${gid}`) : `Slot #${idx + 1} (wolny)`;
+          return `<option value="${gid}">${escapeHtml(txt)}</option>`;
+        })
+        .join("");
+      if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+        sel.value = prev;
+      } else {
+        const firstValid = insts.find((x) => Number(x.group_id) !== 0);
+        if (firstValid) sel.value = String(firstValid.group_id);
+      }
+      onInstanceChanged();
+    }
+
+    function onInstanceChanged() {
+      const inst = getActiveInstance() || {};
+      {
+        const bal = Number(inst.balance ?? 0);
+        document.getElementById("kpiBalance").textContent = String(Math.abs(bal));
+        const dir = document.getElementById("kpiBalanceDir");
+        if (bal === 0) dir.textContent = "saldo wyrównane";
+        else {
+          const from = bal > 0 ? inst.u1_id : inst.u2_id, to = bal > 0 ? inst.u2_id : inst.u1_id;
+          dir.innerHTML = `${escapeHtml(userLabelById(from))} → ${escapeHtml(userLabelById(to))}`;
+        }
+      }
+      document.getElementById("kpiCycleStart").textContent = inst.cycle_start_date || "-";
+      document.getElementById("kpiUsers").innerHTML = [inst.u1_id, inst.u2_id].map((u) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:12px;">${avImg(u, 24)}${escapeHtml(userLabelById(u))}</span>`).join("");
+      renderSitesCard();
+      refreshTypeOptions();
+      const ia = document.getElementById("instAvatar"); if (ia) ia.innerHTML = avImg(inst.group_id, 30, false);
+      document.getElementById("kpiSchedule").textContent =
+        `pytam o ${inst.prompt_time || "20:00"}`;
+      renderCalendar();
+    }
+
+    function changeMonth(delta) {
+      currentMonth += delta;
+      if (currentMonth < 0) { currentMonth = 11; currentYear -= 1; }
+      else if (currentMonth > 11) { currentMonth = 0; currentYear += 1; }
+      renderCalendar();
+      renderSitesCard();
+    }
+
+    function renderCalendar() {
+      const monthNames = [
+        "Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
+        "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"
+      ];
+      document.getElementById("monthLabel").textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+      const inst = getActiveInstance() || { entries: [] };
+      const entries = Array.isArray(inst.entries) ? inst.entries : [];
+      const byDate = {};
+      for (const e of entries) {
+        if (!byDate[e.date]) byDate[e.date] = [];
+        byDate[e.date].push(e);
+      }
+
+      const firstDay = new Date(currentYear, currentMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const todayStr = formatDateYMD(new Date());
+
+      const grid = document.getElementById("calendarGrid");
+      let html = "";
+      for (let i = 0; i < startOffset; i++) html += `<div class="day-cell empty"></div>`;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ymd = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const dayItems = byDate[ymd] || [];
+        const isToday = ymd === todayStr ? "today" : "";
+
+        const chips = dayItems.map((item) => {
+          const cls = [
+            "entry-chip",
+            item.type === "solo" ? "solo" : "",
+            item.status === "auto" || item.auto_pending ? "auto" : "",
+            item.status === "cancelled" ? "cancelled" : ""
+          ].filter(Boolean).join(" ");
+          const shortType = typeShortLabel(item);
+          return `<div class="${cls}"><div style="font-weight:700;">${escapeHtml(item.note || "(bez nazwy budowy)")}</div><div style="font-size:0.72rem;opacity:0.8;">${escapeHtml(shortType)}</div></div>`;
+        }).join("");
+
+        html += `
+          <div class="day-cell ${isToday}" onclick="openDayModal('${ymd}')">
+            <div class="day-head">
+              <span>${d}</span>
+              <span style="font-size:0.7rem; color:var(--muted);">${dayItems.length ? dayItems.length : ""}</span>
+            </div>
+            ${chips}
+          </div>
+        `;
+      }
+      grid.innerHTML = html;
+    }
+
+    async function refreshFromTelegram() {
+      try {
+        const r = await fetch("/api/refresh", { method: "POST" });
+        if (!r.ok) throw new Error();
+        showToast("Odświeżam dane z Telegramu — to potrwa kilkanaście sekund");
+        setTimeout(async () => {
+          const fresh = await fetch("/api/state");
+          if (fresh.ok) { appState = { ...appState, ...(await fresh.json()) }; renderConfigForm(); renderInstanceSelector(); }
+        }, 20000);
+      } catch { showToast("Nie udało się zlecić odświeżenia"); }
+    }
+
+    function entryTypeValue(e) {
+      if (e.type === "together") return `together|${e.target_id}`;
+      if (e.type === "alone") return `alone|${e.actor_id}|${e.target_id}`;
+      return e.type || "solo";
+    }
+
+    function typeShortLabel(item) {
+      switch (item.type) {
+        case "together": return `Razem, na rzecz: ${userLabelById(item.target_id)}`;
+        case "alone": return `${userLabelById(item.actor_id)} sam, na rzecz: ${userLabelById(item.target_id)}`;
+        case "solo": return `Solo: ${userLabelById(item.actor_id)}`;
+        case "settlement": return "Rozliczenie";
+        default: return item.type || "?";
+      }
+    }
+
+    function refreshTypeOptions() {
+      const sel = document.getElementById("entryType");
+      const inst = getActiveInstance() || {};
+      const u1 = inst.u1_id, u2 = inst.u2_id;
+      const a = userLabelById(u1), b = userLabelById(u2);
+      const cur = sel.value;
+      const opts = [
+        [`together|${u1}`, `👥 Razem, na rzecz: ${a}`], [`together|${u2}`, `👥 Razem, na rzecz: ${b}`],
+        [`alone|${u1}|${u2}`, `🔧 ${a} sam, na rzecz: ${b}`], [`alone|${u2}|${u1}`, `🔧 ${b} sam, na rzecz: ${a}`],
+        ["solo", "👤 Solo (bilans bez zmian)"], ["settlement", "⚖️ Rozliczenie (zeruje bilans)"]
+      ];
+      sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${escapeHtml(t)}</option>`).join("");
+      if (cur && opts.some((o) => o[0] === cur)) sel.value = cur;
+      renderSiteSelect();
+    }
+
+    // Typ z formularza -> {type, actor, target}
+    function parseTypeValue() {
+      const v = document.getElementById("entryType").value;
+      const p = v.split("|");
+      const formActor = Number(document.getElementById("entryActor").value || 0);
+      if (p[0] === "together") return { type: "together", actor: formActor, target: Number(p[1]) };
+      if (p[0] === "alone") return { type: "alone", actor: Number(p[1]), target: Number(p[2]) };
+      return { type: p[0], actor: formActor, target: 0 };
+    }
+
+    function renderSiteSelect(selectedId) {
+      const sel = document.getElementById("entrySite");
+      const inst = getActiveInstance() || {};
+      const t = parseTypeValue();
+      const row = document.getElementById("siteRow");
+      if (t.type === "settlement") { row.style.display = "none"; return; }
+      row.style.display = "";
+      const owner = (t.type === "together" || t.type === "alone") ? t.target : t.actor;
+      const keep = selectedId !== undefined ? String(selectedId) : sel.value;
+      const mine = (inst.sites || []).filter((s) => Number(s.owner) === Number(owner));
+      document.getElementById("siteOwnerLabel").textContent = userLabelById(owner);
+      sel.innerHTML = `<option value="0">— bez budowy —</option>` +
+        mine.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("") +
+        `<option value="new">➕ Nowa budowa…</option>`;
+      if (Array.from(sel.options).some((o) => o.value === keep)) sel.value = keep;
+      onSiteChange();
+    }
+
+    function onSiteChange() {
+      document.getElementById("entryNewSite").style.display = document.getElementById("entrySite").value === "new" ? "" : "none";
+    }
+
+    function renderSitesCard() {
+      const box = document.getElementById("sitesBox");
+      if (!box) return;
+      const inst = getActiveInstance() || {};
+      if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz instancję.</div>`; return; }
+      const range = document.getElementById("statsRange")?.value || "all";
+      const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
+      const stats = {};
+      for (const e of (inst.entries || [])) {
+        if (e.status === "cancelled" || e.status === "auto" || e.type === "settlement" || !Number(e.site_id || 0)) continue;   // wpisy bez budowy nie wchodzą do statystyk
+        if (range === "month" && !String(e.date).startsWith(monthPrefix)) continue;
+        const key = Number(e.site_id || 0);
+        const s = stats[key] || (stats[key] = { total: 0, per: {}, entries: 0 });
+        const workers = e.type === "together" ? [inst.u1_id, inst.u2_id] : [e.actor_id];
+        workers.forEach((w) => { s.per[w] = (s.per[w] || 0) + 1; s.total += 1; });
+        s.entries += 1;
+      }
+      const siteName = (id) => { const s = (inst.sites || []).find((x) => Number(x.id) === Number(id)); return s ? s.name : "(bez budowy)"; };
+      const siteOwner = (id) => { const s = (inst.sites || []).find((x) => Number(x.id) === Number(id)); return s ? userLabelById(s.owner) : "—"; };
+      const rows = Object.keys(stats).sort((a, b) => stats[b].total - stats[a].total).map((k) => `
+        <tr><td>${escapeHtml(siteName(k))}</td><td>${escapeHtml(siteOwner(k))}</td>
+        <td><b>${stats[k].total}</b></td><td>${stats[k].per[inst.u1_id] || 0}</td><td>${stats[k].per[inst.u2_id] || 0}</td><td>${stats[k].entries}</td></tr>`).join("");
+      const statsHtml = rows
+        ? `<table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Roboczodni</th><th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th><th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table>`
+        : `<div class="hint">Brak wpisów w wybranym okresie.</div>`;
+      const ownerBlock = (uid) => {
+        const list = (inst.sites || []).filter((s) => Number(s.owner) === Number(uid));
+        return `<div style="margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${avImg(uid, 26)}<b>${escapeHtml(userLabelById(uid))}</b></div>
+          ${list.map((s) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0;"><span style="flex:1;">${escapeHtml(s.name)}</span>
+            <button type="button" onclick="renameSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
+          <div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="newSite_${uid}" placeholder="Nowa budowa" style="flex:1;" /><button type="button" class="primary" onclick="addSite(${uid})">Dodaj</button></div>
+        </div>`;
+      };
+      box.innerHTML = `
+        <div class="grid-2">${[inst.u1_id, inst.u2_id].filter(Boolean).map(ownerBlock).join("")}</div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:6px 0 14px;" />
+        <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>Roboczodni na budowach</b>
+            <select id="statsRange" style="width:auto;" onchange="renderSitesCard()"><option value="all" ${range === "all" ? "selected" : ""}>cały okres</option><option value="month" ${range === "month" ? "selected" : ""}>miesiąc z kalendarza</option></select></div>${statsHtml}</div>`;
+    }
+
+    async function sitePost(path, body, okMsg) {
+      const inst = getActiveInstance();
+      try {
+        const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), ...body }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) { showToast(data.err ? `Błąd: ${data.err}` : "Błąd zapisu budowy"); return; }
+        const fresh = await fetch("/api/state");
+        if (fresh.ok) appState = { ...appState, ...(await fresh.json()) };
+        renderCalendar(); renderSitesCard();
+        showToast(okMsg);
+      } catch { showToast("Brak połączenia z ESP32"); }
+    }
+
+    function addSite(uid) {
+      const name = (document.getElementById(`newSite_${uid}`).value || "").trim();
+      if (!name) return;
+      sitePost("/api/site", { name, owner_id: uid }, "Dodano budowę");
+    }
+    function renameSite(id) {
+      const inst = getActiveInstance() || {};
+      const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
+      const name = prompt("Nowa nazwa budowy:", s ? s.name : "");
+      if (name && name.trim()) sitePost("/api/site", { id, name: name.trim() }, "Zmieniono nazwę");
+    }
+    function deleteSite(id) {
+      if (confirm("Usunąć budowę? (możliwe tylko, gdy nie ma przy niej wpisów)")) sitePost("/api/site/delete", { id }, "Usunięto budowę");
+    }
+
+    function populateActorSelect(selectedUid) {
+      const sel = document.getElementById("entryActor");
+      const inst = getActiveInstance() || {};
+      const candidates = [inst.u1_id, inst.u2_id]
+        .map((x) => Number(x || 0))
+        .filter((v, idx, arr) => v !== 0 && arr.indexOf(v) === idx);
+
+      if (!candidates.length) {
+        sel.innerHTML = `<option value="0">Najpierw wskaż dwie osoby w konfiguracji</option>`;
+        return;
+      }
+      sel.innerHTML = candidates
+        .map((uid) => `<option value="${uid}">${escapeHtml(userLabelById(uid))}</option>`)
+        .join("");
+      if (selectedUid && candidates.includes(Number(selectedUid))) sel.value = String(selectedUid);
+      renderSiteSelect();
+    }
+
+    function openDayModal(ymd) {
+      selectedDateStr = ymd;
+      document.getElementById("modalTitle").textContent = `Wpisy dnia ${ymd}`;
+      document.getElementById("entryDate").value = ymd;
+      resetEntryForm();
+      populateActorSelect();
+      renderModalDayEntries(ymd);
+      document.getElementById("entryModalBackdrop").classList.remove("hidden");
+    }
+
+    function openNewEntryModal() {
+      openDayModal(selectedDateStr || formatDateYMD(new Date()));
+    }
+
+    function closeEntryModal() {
+      document.getElementById("entryModalBackdrop").classList.add("hidden");
+    }
+
+    function renderModalDayEntries(ymd) {
+      const inst = getActiveInstance() || { entries: [] };
+      const items = (inst.entries || []).filter((e) => e.date === ymd);
+      const box = document.getElementById("modalDayEntries");
+
+      if (!items.length) {
+        box.innerHTML = `<div style="font-size:0.84rem; color:var(--muted);">Brak wpisów w tym dniu.</div>`;
+        return;
+      }
+
+      box.innerHTML = items.map((e) => `
+        <div class="day-entry-row">
+          <div>
+            <div style="font-weight:700;">${escapeHtml(e.note || "(bez nazwy budowy)")}</div>
+            <div style="color:var(--muted);">${escapeHtml(typeShortLabel(e))} · dodał(a): ${escapeHtml(userLabelById(e.actor_id))} · ${escapeHtml(e.status || "active")}</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button type="button" onclick='startEditEntry(${JSON.stringify(e)})'>Edytuj</button>
+            <button type="button" onclick='deleteDayEntry(${JSON.stringify(e.id)}, ${JSON.stringify(ymd)})'>Usuń</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function startEditEntry(entry) {
+      document.getElementById("formEntryHeading").textContent = `Edycja wpisu (${entry.id})`;
+      document.getElementById("editEntryId").value = entry.id || "";
+      document.getElementById("entryDate").value = entry.date || selectedDateStr;
+      refreshTypeOptions();
+      document.getElementById("entryType").value = entryTypeValue(entry);
+      document.getElementById("entryStatus").value = entry.status || "active";
+      populateActorSelect(entry.actor_id);
+      renderSiteSelect(entry.site_id || 0);
+    }
+
+    function resetEntryForm() {
+      document.getElementById("formEntryHeading").textContent = "Nowy wpis";
+      document.getElementById("editEntryId").value = "";
+      document.getElementById("entryDate").value = selectedDateStr;
+      refreshTypeOptions();
+      document.getElementById("entryStatus").value = "active";
+      populateActorSelect();
+      renderSiteSelect(0);
+    }
+
+    async function submitEntryForm() {
+      const inst = getActiveInstance();
+      const gid = inst ? Number(inst.group_id || 0) : 0;
+      if (!gid) { showToast("Najpierw skonfiguruj instancję (group_id)"); return; }
+
+      const tv = parseTypeValue();
+      const siteSel = tv.type === "settlement" ? "0" : document.getElementById("entrySite").value;
+      const payload = {
+        group_id: gid,
+        entry: {
+          id: document.getElementById("editEntryId").value.trim(),
+          date: document.getElementById("entryDate").value,
+          type: tv.type,
+          status: document.getElementById("entryStatus").value,
+          actor_id: tv.actor,
+          target_id: tv.target,
+          site_id: siteSel === "new" || siteSel === "0" ? 0 : Number(siteSel),
+          new_site: siteSel === "new" ? document.getElementById("entryNewSite").value.trim() : ""
+        }
+      };
+
+      try {
+        const res = await fetch("/api/entry", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const er = await res.json().catch(() => ({}));
+          showToast(er.err ? er.err : "Błąd zapisu wpisu do ESP32");
+          return;
+        }
+        const freshRes = await fetch("/api/state");
+        if (freshRes.ok) appState = { ...appState, ...(await freshRes.json()) };
+        renderAll();
+        renderModalDayEntries(payload.entry.date);
+        resetEntryForm();
+        showToast("Zapisano wpis i przeliczono bilans");
+      } catch {
+        showToast("Błąd zapisu wpisu do ESP32");
+      }
+    }
+
+    async function deleteDayEntry(entryId, ymd) {
+      const inst = getActiveInstance();
+      const gid = inst ? Number(inst.group_id || 0) : 0;
+      if (!gid || !entryId) return;
+
+      try {
+        const res = await fetch("/api/entry/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ group_id: gid, id: entryId })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.err || "Błąd usuwania wpisu");
+
+        const freshRes = await fetch("/api/state");
+        if (freshRes.ok) appState = { ...appState, ...(await freshRes.json()) };
+        if (document.getElementById("editEntryId").value === entryId) resetEntryForm();
+        renderAll();
+        renderModalDayEntries(ymd);
+        showToast("Usunięto wpis, przeliczono bilans i zaktualizowano kopię");
+      } catch (err) {
+        showToast(err.message || "Nie udało się usunąć wpisu");
+      }
+    }
+
+    async function exportSelectedInstanceCsv() {
+      const groupId = document.getElementById("instanceSelect").value;
+      if (!groupId || groupId === "0") { showToast("Wybierz instancję (group_id)"); return; }
+      try {
+        const res = await fetch(`/api/export.csv?group_id=${encodeURIComponent(groupId)}`);
+        if (!res.ok) throw new Error();
+        downloadBlob(await res.text(), `brygadzista_${groupId}.csv`, "text/csv;charset=utf-8;");
+        showToast(`Pobrano CSV dla grupy ${groupId}`);
+      } catch {
+        showToast("Nie udało się pobrać pliku CSV z ESP32");
+      }
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderConfigForm() {
+      appState.users = ensureSixUsers(appState.users);
+      document.getElementById("wifiSsid").value = appState.wifi_ssid || "";
+      document.getElementById("wifiPass").value = "";
+      document.getElementById("mdnsName").value = appState.mdns_name || "brygadzista";
+      document.getElementById("tgToken").value = appState.tg_token || "";
+      document.getElementById("adminIdInput").value = appState.admin_id ? String(appState.admin_id) : "";
+      {
+        const code = (appState.diag || {}).pair_code;
+        const hint = document.getElementById("adminHint");
+        hint.innerHTML = appState.admin_id
+          ? `Administrator ${escapeHtml(userLabelById(appState.admin_id))} dodaje bota do grup i wybiera, kto się rozlicza. Nie musi być jedną z rozliczanych osób.`
+          : `<b>Jak sparować administratora:</b><br>1. Otwórz na Telegramie czat prywatny z botem ${appState.diag && appState.diag.tg_bot ? "@" + escapeHtml(appState.diag.tg_bot) : "(najpierw wpisz token)"}.<br>2. Wyślij mu wiadomość: <b>/start ${code ? escapeHtml(code) : "KOD"}</b><br>Kod (6 cyfr) jest ważny do czasu sparowania ${code ? `— tym razem to: <b style="font-size:1.1rem;letter-spacing:0.1em;">${escapeHtml(code)}</b>` : "i pojawi się tu po uruchomieniu bota"}; widać go też w zakładce System i w logu portu szeregowego.`;
+      }
+
+      renderUsersPoolEditor();
+      renderInstancesEditor();
+
+      const ftp = appState.ftp || {};
+      document.getElementById("ftpHost").value = ftp.host || "";
+      document.getElementById("ftpPort").value = ftp.port || 21;
+      document.getElementById("ftpUser").value = ftp.user || "";
+      document.getElementById("ftpPass").value = "";
+      document.getElementById("ftpDir").value = ftp.dir || "/Brygadzista/backups";
+      document.getElementById("ftpOnChange").checked = ftp.on_change !== false;
+
+      renderDiagnostics();
+    }
+
+    function groupTitleById(gid) {
+      const g = (appState.groups || []).find((x) => Number(x.id) === Number(gid));
+      return g ? g.title : "";
+    }
+
+    function avImg(id, size, round = true) {
+      if (!Number(id)) return "";
+      return `<img src="/api/avatar?id=${encodeURIComponent(id)}" alt="" width="${size}" height="${size}" style="border-radius:50%;object-fit:cover;background:#2a3140;flex:none;" onerror="this.style.visibility='hidden'" />`;
+    }
+
+    function userNameById(uid) {
+      const u = (appState.users || []).find((x) => Number(x.user_id) === Number(uid));
+      return u ? (u.label || u.tg_name || `ID ${uid}`) : (Number(uid) ? `ID ${uid}` : "");
+    }
+
+    function renderUsersPoolEditor() {
+      const box = document.getElementById("usersPoolList");
+      const list = (appState.users || []).filter((u) => Number(u.user_id) > 0);
+      box.innerHTML = list.length ? list.map((u) => `
+        <div class="person" style="display:flex;align-items:center;gap:10px;">
+          ${avImg(u.user_id, 40)}
+          <div><div style="font-weight:600;">${escapeHtml(u.label || u.tg_name || "(bez nazwy)")}</div><div class="uid">ID ${escapeHtml(u.user_id)}</div></div>
+        </div>`).join("") : `<div class="hint">Bot nie poznał jeszcze nikogo. Dodaj go do grupy i napisz tam /start.</div>`;
+    }
+
+    function collectUsersPoolFromForm() {
+      return (appState.users || []).map((u, idx) => ({ slot: `user${idx + 1}`, user_id: Number(u.user_id) || 0, label: u.label || "", tg_name: u.tg_name || "" }));
+    }
+
+    function onPoolUserChanged() { renderUsersPoolEditor(); renderInstancesEditor(); }
+
+    // Tylko osoby widziane przez bota w danej grupie (plus aktualnie wybrana).
+    function buildUserOptionsHtml(selectedUid, members) {
+      const memberSet = new Set((members || []).map((m) => Number(m)));
+      if (Number(selectedUid)) memberSet.add(Number(selectedUid));
+      const all = (appState.users || []).filter((u) => Number(u.user_id) > 0 && Number(u.user_id) < 9000000000);
+      const pool = (members || []).length ? all.filter((u) => memberSet.has(Number(u.user_id))) : all;
+      let html = `<option value="0">— nie wybrano —</option>`;
+      html += pool.map((u) => `<option value="${u.user_id}" ${Number(u.user_id) === Number(selectedUid) ? "selected" : ""}>${escapeHtml(u.label || u.tg_name || "ID " + u.user_id)}</option>`).join("");
+      return html;
+    }
+
+    function onGroupPicked(idx) {
+      { const o = appState.instances[idx] || (appState.instances[idx] = {}); if (o._orig === undefined) o._orig = o.group_id || 0; }
+      const v = Number(document.getElementById(`inst_${idx}_gsel`).value);
+      const inst = appState.instances[idx] || (appState.instances[idx] = {});
+      inst.group_id = v;
+      inst.name = groupTitleById(v);
+      inst.u1_id = 0; inst.u2_id = 0;
+      // Osoby pochodzą z wybranej grupy – członków znamy z wcześniejszej konfiguracji tej grupy, jeśli była użyta.
+      const g = (appState.groups || []).find((x) => Number(x.id) === v);
+      inst.members = (g && g.members) || inst.members || [];
+      renderInstancesEditor();
+    }
+
+    function onInstPersonChanged(idx) {
+      const inst = appState.instances[idx];
+      inst.u1_id = Number(document.getElementById(`inst_${idx}_u1`).value || 0);
+      inst.u2_id = Number(document.getElementById(`inst_${idx}_u2`).value || 0);
+      renderInstancesEditor();
+    }
+
+    function buildGroupSelectHtml(idx, currentGid) {
+      const groups = appState.groups || [];
+      const usedElsewhere = new Set((appState.instances || []).filter((x, i) => i !== idx).map((x) => Number(x.group_id)).filter(Boolean));
+      let html = `<option value="0">— wolny slot —</option>`;
+      for (const g of groups) {
+        if (Number(g.id) <= -1009000000000 && Number(g.id) !== Number(currentGid)) continue; // grupy symulatora
+        const sel = Number(g.id) === Number(currentGid) ? "selected" : "";
+        const dis = usedElsewhere.has(Number(g.id)) ? "disabled" : "";
+        html += `<option value="${g.id}" ${sel} ${dis}>${escapeHtml(g.title || "Grupa bez nazwy")}${dis ? " — już użyta" : ""}</option>`;
+      }
+      return html;
+    }
+
+    function renderInstancesEditor() {
+      const box = document.getElementById("instancesEditor");
+      // zachowaj bieżące ustawienia pól, zanim przerysujemy
+      (appState.instances || []).forEach((inst, idx) => {
+        const t = document.getElementById(`inst_${idx}_time`);
+        if (t) inst.prompt_time = t.value || inst.prompt_time;
+        const ib = document.getElementById(`inst_${idx}_init`); if (ib) inst.initial_balance = Number(ib.value || 0);
+        if (document.getElementById(`inst_${idx}_day_0`)) {
+          inst.active_days_mask = DAY_LABELS.reduce((m, dl) => m | (document.getElementById(`inst_${idx}_day_${dl.d}`)?.checked ? (1 << dl.d) : 0), 0);
+        }
+      });
+      const insts = appState.instances || [];
+      box.innerHTML = Array.from({ length: 3 }, (_, idx) => {
+        const inst = insts[idx] || { group_id: 0, u1_id: 0, u2_id: 0, active_days_mask: 0b00111110, prompt_time: "20:00" };
+        const mask = Number(inst.active_days_mask || 0);
+        const daysHtml = DAY_LABELS.map((dl) => {
+          const checked = (mask & (1 << dl.d)) !== 0 ? "checked" : "";
+          return `<label class="day-toggle"><input type="checkbox" id="inst_${idx}_day_${dl.d}" ${checked} />${dl.name}</label>`;
+        }).join("");
+        const title = inst.group_id ? (groupTitleById(inst.group_id) || inst.name || "Grupa") : "Wolny slot";
+        const ready = inst.group_id && inst.u1_id && inst.u2_id;
+        const hint = !inst.group_id
+          ? "Wybierz grupę, do której należy bot. Jeśli jej nie widać – dodaj bota do grupy i napisz tam /start."
+          : (ready ? "Rozliczają się dwie osoby."
+                   : `Wskaż dwie osoby z grupy (bot zna ich: ${(inst.members || []).length}). Kolejne pojawią się, gdy się odezwą.`);
+        const dis = inst.group_id ? "" : "disabled";
+        return `
+          <div class="instance-card">
+            <div class="inst-title" style="display:flex;align-items:center;gap:8px;"><span class="status-dot ${ready ? "ok" : ""}"></span>#${idx + 1} ${avImg(inst.group_id, 28, false)} <span>${escapeHtml(title)}</span></div>
+            <div class="hint" style="margin:0 0 10px;">${hint}</div>
+            <div class="field">
+              <label for="inst_${idx}_gsel">Grupa Telegram</label>
+              <select id="inst_${idx}_gsel" onchange="onGroupPicked(${idx})">${buildGroupSelectHtml(idx, inst.group_id)}</select>
+            </div>
+            <div class="field">
+              <label for="inst_${idx}_u1">Osoba rozliczana nr 1</label>
+              <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u1_id, 30)}<select id="inst_${idx}_u1" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u1_id, inst.members)}</select></div>
+            </div>
+            <div class="field">
+              <label for="inst_${idx}_u2">Osoba rozliczana nr 2</label>
+              <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u2_id, 30)}<select id="inst_${idx}_u2" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u2_id, inst.members)}</select></div>
+            </div>
+            <div class="field">
+              <label for="inst_${idx}_init">Bilans początkowy (dni; dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje na rzecz: ${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")})</label>
+              <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
+            </div>
+            <div class="field">
+              <label for="inst_${idx}_time">Pytam o wpis o godzinie</label>
+              <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label>W dni</label>
+              <div class="days-row">${daysHtml}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function saveConfig() {
+      const users = collectUsersPoolFromForm();
+      const rawAdmin = document.getElementById("adminIdInput").value.trim();
+      const adminId = /^-?\d+$/.test(rawAdmin) ? Number(rawAdmin) : 0;
+
+      const instances = Array.from({ length: 3 }, (_, idx) => {
+        const gid = Number(document.getElementById(`inst_${idx}_gsel`)?.value || 0);
+        const activeDays = DAY_LABELS
+          .filter((dl) => document.getElementById(`inst_${idx}_day_${dl.d}`)?.checked)
+          .map((dl) => dl.d);
+        return {
+          group_id: gid,
+          u1_id: Number(document.getElementById(`inst_${idx}_u1`)?.value || 0),
+          u2_id: Number(document.getElementById(`inst_${idx}_u2`)?.value || 0),
+          prompt_time: document.getElementById(`inst_${idx}_time`)?.value || "20:00",
+          initial_balance: Number(document.getElementById(`inst_${idx}_init`)?.value || 0),
+          active_days: activeDays
+        };
+      });
+
+      for (let i = 0; i < 3; i++) {
+        const old = (appState.instances || [])[i] || {};
+        const oldGid = old._orig !== undefined ? old._orig : old.group_id;
+        if (Number(oldGid || 0) !== 0 && Number(oldGid) !== instances[i].group_id && (old.entries || []).length > 0) {
+          if (!confirm(`Zmiana grupy w slocie #${i + 1} usunie wpisy poprzedniej grupy (${(old.entries || []).length}). Kontynuować?`)) return;
+        }
+      }
+
+      const payload = {
+        wifi_ssid: document.getElementById("wifiSsid").value.trim(),
+        wifi_pass: document.getElementById("wifiPass").value,
+        mdns_name: document.getElementById("mdnsName").value.trim().toLowerCase().replace(/[^a-z0-9-]/g, ""),
+        tg_token: document.getElementById("tgToken").value.trim(),
+        admin_id: adminId,
+        users,
+        ftp: {
+          host: document.getElementById("ftpHost").value.trim(),
+          port: Number(document.getElementById("ftpPort").value || 21),
+          user: document.getElementById("ftpUser").value.trim(),
+          password: document.getElementById("ftpPass").value,
+          dir: document.getElementById("ftpDir").value.trim(),
+          on_change: document.getElementById("ftpOnChange").checked
+        },
+        instances
+      };
+
+      try {
+        const res = await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error();
+        if (data.restarting) {
+          showToast("Zapisano konfigurację — ESP32 uruchamia się ponownie...");
+        } else {
+          const fresh = await fetch("/api/state");
+          if (fresh.ok) appState = { ...appState, ...(await fresh.json()) };
+          renderConfigForm();
+          showToast("Zapisano konfigurację w LittleFS");
+        }
+      } catch {
+        showToast("Błąd zapisu konfiguracji w ESP32");
+      }
+    }
+
+    function renderDiagnostics() {
+      const d = appState.diag || {};
+      document.getElementById("diagIp").textContent = d.ip || "-";
+      document.getElementById("diagFw").textContent = d.fw || "-";
+      document.getElementById("diagMode").textContent = d.mode || "-";
+      document.getElementById("diagHeap").textContent =
+        typeof d.free_heap === "number" ? `${d.free_heap} B` : "-";
+      document.getElementById("diagNtp").textContent = d.ntp_time || "-";
+      document.getElementById("diagFtp").textContent =
+        d.ftp_last_status || appState.ftp_last_status || "-";
+      const tgTxt = d.tg_bot ? `@${d.tg_bot}, ostatnia udana wymiana: ${d.tg_ok_ago_s >= 0 ? d.tg_ok_ago_s + " s temu" : "brak"}${d.tg_sees_all === false ? " (tryb prywatności: widzi tylko komendy i odpowiedzi)" : ""}` : "brak połączenia z Telegramem";
+      document.getElementById("diagTg").textContent = tgTxt;
+      document.getElementById("diagPairRow").style.display = d.pair_code ? "" : "none";
+      document.getElementById("diagPair").textContent = d.pair_code || "-";
+      const logo = document.getElementById("brandLogo");
+      if (logo && d.tg_bot_id && logo.dataset.bot !== String(d.tg_bot_id)) {
+        const img = new Image();
+        img.onload = () => { logo.dataset.bot = String(d.tg_bot_id); logo.innerHTML = ""; img.style.cssText = "width:100%;height:100%;border-radius:50%;object-fit:cover;"; logo.appendChild(img); };
+        img.src = `/api/avatar?id=${d.tg_bot_id}`;
+      }
+      const badge = document.getElementById("brandBot");
+      if (badge) badge.textContent = d.tg_bot ? `@${d.tg_bot} • online` : "bot offline";
+    }
+
+    async function refreshDiagnostics(silent = false) {
+      try {
+        const res = await fetch("/api/state");
+        if (!res.ok) throw new Error();
+        appState = { ...appState, ...(await res.json()) };
+        renderDiagnostics();
+        if (!silent) showToast("Zaktualizowano diagnostykę");
+      } catch {
+        renderDiagnostics();
+        if (!silent) showToast("Brak połączenia z ESP32");
+      }
+    }
+
+    async function testFtpConnection() {
+      const payload = {
+        host: document.getElementById("ftpHost").value.trim(),
+        port: Number(document.getElementById("ftpPort").value || 21),
+        user: document.getElementById("ftpUser").value.trim(),
+        password: document.getElementById("ftpPass").value,
+        dir: document.getElementById("ftpDir").value.trim()
+      };
+      try {
+        const res = await fetch("/api/ftp/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.status) {
+          appState.ftp_last_status = data.status;
+          if (appState.diag) appState.diag.ftp_last_status = data.status;
+          renderDiagnostics();
+        }
+        showToast(data.ok ? "Test FTP zakończony sukcesem" : (data.status || "Błąd testu FTP"));
+      } catch {
+        showToast("Nie udało się wykonać testu FTP");
+      }
+    }
+
+    async function forceFtpBackup() {
+      try {
+        const res = await fetch("/api/ftp/backup", { method: "POST" });
+        await refreshDiagnostics(true);
+        showToast(res.ok ? "Wysłano pełny backup na serwer FTP" : "Błąd pełnego backupu FTP");
+      } catch {
+        showToast("Nie udało się wysłać backupu FTP");
+      }
+    }
+
+    function downloadBackupZip() {
+      const a = document.createElement("a");
+      a.href = "/api/backup.zip";
+      a.download = "";
+      document.body.appendChild(a); a.click(); a.remove();
+      showToast("Pobieranie backupu ZIP...");
+    }
+
+    // Odczyt archiwum ZIP bez kompresji (metoda 0) — taki format tworzy ESP32.
+    function readZipStore(buf) {
+      const dv = new DataView(buf);
+      let eocd = -1;
+      for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+      if (eocd < 0) throw new Error("To nie jest poprawny plik ZIP");
+      const count = dv.getUint16(eocd + 10, true);
+      let p = dv.getUint32(eocd + 16, true);
+      const out = {};
+      for (let n = 0; n < count; n++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("Uszkodzone archiwum");
+        const method = dv.getUint16(p + 10, true);
+        const csize = dv.getUint32(p + 20, true);
+        const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+        const lho = dv.getUint32(p + 42, true);
+        const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nlen));
+        if (method !== 0) throw new Error("Obsługiwane są tylko archiwa utworzone przez Brygadzistę (bez kompresji)");
+        const lnlen = dv.getUint16(lho + 26, true), lelen = dv.getUint16(lho + 28, true);
+        out[name] = new TextDecoder().decode(new Uint8Array(buf, lho + 30 + lnlen + lelen, csize));
+        p += 46 + nlen + elen + clen;
+      }
+      return out;
+    }
+
+    async function restoreFromZip() {
+      const file = document.getElementById("restoreZipFile")?.files?.[0];
+      if (!file) { showToast("Wybierz plik ZIP z backupem"); return; }
+      if (!confirm("Przywrócić konfigurację i wszystkie instancje z archiwum? Obecne dane zostaną nadpisane.")) return;
+      try {
+        const files = readZipStore(await file.arrayBuffer());
+        if (!files["config.json"]) throw new Error("W archiwum brak config.json");
+        const post = async (url, body) => {
+          const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || d.ok === false) throw new Error(d.err || "Błąd przywracania");
+          return d;
+        };
+        const cfg = await post("/api/config/restore", files["config.json"]);
+        if (cfg.restarting) { showToast("Przywrócono konfigurację — urządzenie restartuje się, wpisy wczytam za chwilę..."); await new Promise((r) => setTimeout(r, 15000)); }
+        let n = 0;
+        for (const name of Object.keys(files)) {
+          const m = name.match(/^inst_(-?\d+)\.json$/);
+          if (!m) continue;
+          await post(`/api/restore?group_id=${m[1]}`, files[name]);
+          n++;
+        }
+        await loadInitialState();
+        renderAll();
+        showToast(`Przywrócono konfigurację i ${n} instancji`);
+      } catch (e) {
+        showToast(e.message || "Błąd przywracania z ZIP");
+      }
+    }
+
+
+    loadInitialState();
+  </script>
+</body>
+</html>
