@@ -19,7 +19,7 @@ VERSION="${BRYGADZISTA_VERSION:-latest}"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-CTID="" HOSTNAME_CT="brygadzista" TPL_STORE="local" ROOT_STORE="local-lvm" BRIDGE="vmbr0"
+CTID="" HOSTNAME_CT="brygadzista" TPL_STORE="" ROOT_STORE="" BRIDGE="vmbr0"
 IPCFG="dhcp" GW="" PORT="80" MEM="128" DISK="2" TZ_NAME="Europe/Warsaw" TOKEN="" UPDATE_ID="" ASSUME_YES=0
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
@@ -31,8 +31,8 @@ usage() {
 Użycie: bash install.sh [opcje]
   --ctid N               numer kontenera (domyślnie: pierwszy wolny)
   --hostname NAZWA       nazwa hosta (domyślnie: brygadzista)
-  --storage NAZWA        magazyn na dysk kontenera (domyślnie: local-lvm)
-  --template-storage N   magazyn szablonów (domyślnie: local)
+  --storage NAZWA        magazyn na dysk kontenera (domyślnie: wykrywany — local-lvm, local-zfs lub pierwszy dostępny)
+  --template-storage N   magazyn szablonów (domyślnie: local lub pierwszy dostępny)
   --bridge NAZWA         mostek sieciowy (domyślnie: vmbr0)
   --ip CIDR|dhcp         adres IP, np. 192.168.1.50/24 (domyślnie: dhcp)
   --gw ADRES             brama (tylko przy statycznym IP)
@@ -114,6 +114,23 @@ fi
 [ "$(dpkg --print-architecture 2>/dev/null || echo amd64)" = "amd64" ] || die "paczka zawiera binarkę amd64 — zbuduj paczkę dla architektury tego hosta"
 [ -n "$CTID" ] || CTID=$(pvesh get /cluster/nextid)
 pct status "$CTID" >/dev/null 2>&1 && die "kontener $CTID już istnieje (do aktualizacji użyj --update $CTID)"
+
+# wybór magazynów: istniejących i obsługujących odpowiednią zawartość (rootdir / vztmpl)
+storages() { pvesm status --content "$1" 2>/dev/null | awk 'NR>1 && $3=="active" {print $1}'; }
+pick_storage() { # $1 = zawartość, $2 = wybrany (może być pusty), $3... = preferowane
+	local content="$1" chosen="$2" list p; shift 2
+	list=$(storages "$content")
+	[ -n "$list" ] || die "brak magazynu obsługującego '$content' (sprawdź: pvesm status --content $content)"
+	if [ -n "$chosen" ]; then
+		echo "$list" | grep -qx "$chosen" || die "magazyn '$chosen' nie istnieje lub nie obsługuje '$content'. Dostępne: $(echo $list)"
+		echo "$chosen"; return
+	fi
+	for p in "$@"; do echo "$list" | grep -qx "$p" && { echo "$p"; return; }; done
+	echo "$list" | head -1
+}
+ROOT_STORE=$(pick_storage rootdir "$ROOT_STORE" local-lvm local-zfs local)
+TPL_STORE=$(pick_storage vztmpl "$TPL_STORE" local)
+say "Magazyn kontenera: $ROOT_STORE, magazyn szablonów: $TPL_STORE"
 
 if [ -z "$TOKEN" ]; then
 	read -rsp "Token bota (od @BotFather): " TOKEN; echo
