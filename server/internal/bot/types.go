@@ -4,6 +4,7 @@ package bot
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -231,10 +232,26 @@ func (b *Bot) upsertUser(uid int64, name string) {
 	if uid == 0 || name == "" {
 		return
 	}
-	if b.cfg.Users[uid] != name {
+	if old, known := b.cfg.Users[uid]; !known || old != name {
 		b.cfg.Users[uid] = name
 		b.saveCfg()
 	}
+	b.fetchAvatarAsync(uid)
+}
+
+// fetchAvatarAsync pobiera w tle zdjęcie profilowe (osoby, bota lub grupy), jeśli jeszcze go nie mamy.
+func (b *Bot) fetchAvatarAsync(id int64) {
+	if b.Avatars == nil || b.Photos == nil || id == 0 {
+		return
+	}
+	if _, ok := b.Avatars.Read(id); ok {
+		return
+	}
+	go func() {
+		if err := b.Avatars.Fetch(b.Photos, id); err != nil {
+			log.Println("zdjęcie", id, ":", err)
+		}
+	}()
 }
 
 // RunWithContext uruchamia pętlę odbioru aktualizacji i harmonogram aż do anulowania ctx.

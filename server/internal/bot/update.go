@@ -48,6 +48,7 @@ func (b *Bot) forgetGroup(id int64) {
 }
 
 func (b *Bot) adoptGroup(id int64, title string) *core.Instance {
+	b.fetchAvatarAsync(id)
 	if st := b.inst[id]; st != nil {
 		if title != "" {
 			st.Name = title
