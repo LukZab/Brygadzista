@@ -217,6 +217,8 @@
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 194, 26, 0.16); }
     input[readonly] { opacity: 0.7; }
+    input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
+    label.check { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--text); font-weight: 500; cursor: pointer; }
     input[type="file"] { padding: 5px; cursor: pointer; font-size: 0.82rem; color: var(--muted); }
     input[type="file"]::file-selector-button {
       font-family: inherit; font-size: 0.82rem; font-weight: 600;
@@ -1372,7 +1374,7 @@
               <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
             </div>
             <div class="field">
-              <label><input type="checkbox" id="inst_${idx}_crewon" ${inst.crew_on ? "checked" : ""} ${dis} /> Pytaj o pracowników przy wpisie w Telegramie</label>
+              <label class="check"><input type="checkbox" id="inst_${idx}_crewon" ${inst.crew_on ? "checked" : ""} ${dis} /> Pytaj o pracowników przy wpisie w Telegramie</label>
               <div class="grid-2" style="margin-top:6px;">
                 <div><label for="inst_${idx}_cd1">Domyślnie pracowników: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")}</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} /></div>
                 <div><label for="inst_${idx}_cd2">Domyślnie pracowników: ${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} /></div>
