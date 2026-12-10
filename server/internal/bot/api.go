@@ -143,17 +143,15 @@ func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	}
 	diag := map[string]any{
 		"platform": "server", "ip": localIPs(), "mode": "Serwer (Alpine/LXC)", "free_heap": ms.HeapAlloc,
-		"ntp_time": b.Now().Format("2006-01-02 15:04:05"), "uptime_s": int(time.Since(b.started).Seconds()), "rssi": 0,
+		"ntp_time": b.Now().Format("2006-01-02 15:04:05"), "uptime_s": int(time.Since(b.started).Seconds()),
 		"fw": b.Version, "tg_bot": b.botUsername, "tg_bot_id": b.botID, "tg_ok_ago_s": okAgo, "tg_sees_all": b.botSeesAll,
-		"ftp_last_status": "",
 	}
 	if b.cfg.AdminID == 0 {
 		diag["pair_code"] = b.pairCode
 	}
 	writeJSON(w, 200, map[string]any{
-		"wifi_ssid": "", "mdns_name": "", "admin_id": b.cfg.AdminID, "tg_token": b.cfg.TgToken, "ftp_last_status": "",
+		"admin_id": b.cfg.AdminID, "tg_token": b.cfg.TgToken,
 		"groups": groups, "diag": diag, "users": users,
-		"ftp":       map[string]any{"host": "", "port": 21, "user": "", "dir": "", "on_change": false},
 		"instances": insts,
 	})
 }

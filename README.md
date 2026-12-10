@@ -2,9 +2,9 @@
 
 Bot Telegrama w **Go**, działający jako jedna statyczna binarka w kontenerze **LXC z Alpine Linux** na Proxmoxie. Zapisuje w dzienniku, kto i gdzie pracował, rozlicza *dniówki* (dni pracy) między **dwiema osobami** w każdej grupie Telegrama, pilnuje codziennego wpisu, liczy statystyki roboczodni na budowach i ma lokalny panel WWW z kalendarzem. Dane trzyma w SQLite.
 
-Wcześniejsza wersja na mikrokontroler ESP32 jest opisana w [README-ESP32.md](README-ESP32.md) i zostaje w repozytorium jako rezerwa (katalog `src/`, `platformio.ini`). Zasady rozliczania, reguły dnia, harmonogram, budowy i statystyki są w obu wersjach takie same — ich szczegółowy opis jest w README-ESP32 (rozdz. 7–11), tu jest streszczenie.
+Projekt powstał najpierw jako firmware na ESP32; tamta wersja została wycofana (ostatni stan: tag `esp32-final`, wersje 1.0.0 i 1.1.0 w historii git). Dane z ESP32 nie są importowane.
 
-> **Status:** wersja serwerowa jest nowa (v2.0) i dopiero wchodzi do użytku. Dane z ESP32 **nie są importowane** — dniówki i konfigurację przepisuje się ręcznie. Panel WWW działa **bez hasła, tylko w sieci lokalnej** — nie wystawiaj go do internetu.
+> **Status:** wersja serwerowa jest w użyciu produkcyjnym — **zmiany formatu danych muszą być wstecznie zgodne** (rozdz. 8). Panel WWW działa **bez hasła, tylko w sieci lokalnej** — nie wystawiaj go do internetu.
 
 ---
 
@@ -185,7 +185,7 @@ Wpis wspólny pokrywa obie osoby. Po restarcie usługi bot nadrabia zaległe eta
 
 ## 7. Panel WWW i API
 
-`http://brygadzista.local` — jeden plik HTML (`data/index.html`, ten sam co w wersji ESP32; w trybie serwerowym ukrywa pola Wi-Fi, FTP i reset fabryczny). Trzy zakładki:
+`http://brygadzista.local` — jeden plik HTML (`server/web/index.html`, bez zewnętrznych bibliotek). Trzy zakładki:
 
 - **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i roboczodni” ze statystykami.
 - **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, dwie osoby, bilans początkowy, godzina pytania, dni tygodnia, pracownicy: `crew_on` i domyślne ekipy), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
@@ -193,17 +193,38 @@ Wpis wspólny pokrywa obie osoby. Po restarcie usługi bot nadrabia zaległe eta
 
 Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund przerwy).
 
-**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409. Nazwy pól są takie same jak w wersji ESP32 (README-ESP32, rozdz. 13).
+**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409. Szczegółowe pola — w rozdz. 8 (Format danych).
 
 ---
 
 ## 8. Dane, backup, aktualizacje
 
-- **Baza:** SQLite (`/var/lib/brygadzista/brygadzista.db`, czysty Go — bez CGO). Tabela `kv` (konfiguracja JSON, offset Telegrama) i `instances` (jedna instancja = jeden JSON). Format pól wpisów, budów i instancji jest zgodny z ESP32 (README-ESP32, rozdz. 7 i 14). **Zmiany formatu muszą być wstecznie zgodne** (nowe pola z wartością domyślną lub migracja przy wczytywaniu).
+- **Baza:** SQLite (`/var/lib/brygadzista/brygadzista.db`, czysty Go — bez CGO). Tabela `kv` (konfiguracja JSON, offset Telegrama) i `instances` (jedna instancja = jeden JSON). Format opisany niżej.
 - **Awatary:** `/var/lib/brygadzista/avatars/` (`u_<id>.jpg`, `g_<id>.jpg`).
 - **Backup z panelu:** *System → Pobierz backup (ZIP)* — `brygadzista_backup_RRRR-MM-DD.zip` z `config.json`, `inst_<gid>.json` i `backup_info.json` (**zawiera token bota**); „Przywróć z ZIP” odtwarza konfigurację i instancje. Wersja serwerowa **nie wysyła backupu na FTP** — kopię całego kontenera zapewnia Proxmox (`vzdump`/snapshoty).
 - **`/aktualizuj`** (tylko admin, tylko czat prywatny): bot sprawdza naraz nowe wydanie Brygadzisty na GitHubie (`aktualizacja programu`, z opisem zmian) i pakiety Alpine (`doas apk update`, `apk list -u`), pokazuje podsumowanie i pyta o zgodę (przyciski „Zainstaluj / Anuluj”). Po zgodzie najpierw instaluje pakiety (`doas apk upgrade --no-progress`), potem nową wersję programu, odsyła wynik i **sam restartuje usługę** (`supervise-daemon` podnosi nową wersję; bot znów odpowiada po kilku sekundach). Polecenia są stałe — żadnych dowolnych komend. To samo, co w panelu: *System → Aktualizacje*.
 - **Aktualizacja programu:** `install.sh --update <CTID>` (rozdz. 1).
+
+### Format danych (JSON)
+
+Konfiguracja (`kv["config"]`): `tg_token`, `admin_id`, `privacy_warned`, `users` (id → imię i nazwisko z Telegrama), `groups` (id → tytuł). Instancja (`instances`, JSON `core.Instance`, ten sam układ w `inst_<group_id>.json` w backupie ZIP):
+
+| Pole | Znaczenie |
+|---|---|
+| `group_id`, `name` | id grupy Telegrama (ujemne), nazwa z Telegrama |
+| `u1_id`, `u2_id` | osoby rozliczane |
+| `members` | osoby widziane w grupie |
+| `active_days_mask` | bit `d` = dzień tygodnia `d` (1=pn … 7=nd); domyślnie pn–pt |
+| `prompt_time` | godzina pierwszego pytania (domyślnie `20:00`) |
+| `crew_on`, `crew_def_u1`, `crew_def_u2` | pracownicy: czy bot pyta o nich; domyślne liczby |
+| `balance`, `initial_balance`, `cycle_start_date` | bilans, bilans początkowy, początek cyklu |
+| `pair_a`, `pair_b` | para, do której należy bieżący bilans (zmiana pary ⇒ nowy cykl) |
+| `entries[]`, `sites[]`, `next_site_id`, `seq_counter` | wpisy, budowy |
+| `reminded_t`, `reminded_t1`, `auto_t2_done`, `yesterday_prompted`, `last_sched_date` | stan harmonogramu dnia |
+
+Wpis (`entries[]`): `id`, `date` (`RRRR-MM-DD`), `time`, `type` (`together`/`alone`/`solo`/`settlement`), `actor_id`, `target_id` (gospodarz / odbiorca), `site_id`, `note` (kopia nazwy budowy), `status` (`active`/`auto`/`cancelled`), `auto_pending`, `crew` (pracownicy wykonawcy lub gościa), `crew_host` (pracownicy gospodarza, tylko statystyki), `delta`. Budowa (`sites[]`): `id`, `name` (≤ 60 znaków), `norm`, `owner_id`, `last_seq`. Przykład wpisu: `{"id":"e_1796917260_1553963002_186","date":"2026-12-14","time":"20:41","type":"together","actor_id":1553963002,"target_id":1784502463,"note":"Budowa Werów","site_id":3,"status":"active","auto_pending":false,"delta":-1}`.
+
+**Zasady zgodności danych:** nowe pola dodawaj z wartością domyślną (brak pola przy odczycie = zero/false — dobieraj nazwy tak, żeby ta wartość była właściwym domyślnym zachowaniem); nie zmieniaj znaczenia ani nazw istniejących pól i wartości; zmiany schematu bazy robi się migracją (`PRAGMA user_version`); wersję formatu ZIP niesie `backup_info.json` (`format`).
 
 ---
 
@@ -250,16 +271,16 @@ server/
   internal/avatars/   # zdjęcia profilowe
   internal/sysupdate/ # aktualizacje Alpine (doas apk …)
   deploy/             # install.sh, make-bundle.sh, usługa OpenRC
-data/index.html       # panel WWW (wspólny z wersją ESP32)
+server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 .github/workflows/release.yml
-src/, platformio.ini  # firmware ESP32 (rezerwa)
+
 ```
 
 - **Testy:** `cd server && go test ./...` (bot testowany na atrapie API Telegrama i magazynu w pamięci; API HTTP przez `httptest`). `-race` niedostępne bez CGO.
-- **Uruchomienie lokalne:** `BRYGADZISTA_TOKEN=<token> BRYGADZISTA_WEB=../data/index.html go run ./cmd/brygadzista` (panel na `:8080`).
+- **Uruchomienie lokalne:** `BRYGADZISTA_TOKEN=<token> BRYGADZISTA_WEB=web/index.html go run ./cmd/brygadzista` w katalogu `server/` (panel na `:8080`).
 - **Build dla Alpine:** `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o brygadzista ./cmd/brygadzista` (statyczny plik ok. 17 MB). Wersję wstawia `-ldflags "-X main.version=…"`.
 - **Wydanie:** `git tag vX.Y.Z && git push origin vX.Y.Z` — GitHub Actions uruchamia testy, buduje paczkę i dołącza ją do wydania; instalator pobiera najnowsze wydanie.
-- Edycja `data/index.html`: pamiętaj, że plik jest wspólny z ESP32; elementy tylko dla ESP mają klasę `esp-only`, tylko dla serwera `srv-only`. Po edycji sprawdź składnię JS (wyciągnij `<script>` do pliku i `node --check`).
+- Edycja `server/web/index.html`: po zmianach sprawdź składnię JS (wyciągnij `<script>` do pliku i `node --check`); plik musi zaczynać się od `<!DOCTYPE html>`.
 - Pliki powłoki w `server/deploy` muszą mieć końce linii LF (`.gitattributes`).
 
 ---
@@ -269,15 +290,15 @@ src/, platformio.ini  # firmware ESP32 (rezerwa)
 - Instancje: do 20 (slotów w panelu: min. 3); budowy: 60 na instancję; pracownicy: 0–9 na wpis; bilans początkowy −999…999.
 - Telegram nie pozwala botowi pobrać pełnej listy członków grupy — osoby poznaje się po aktywności.
 - Tylko dwie osoby rozliczane na grupę; para zmienia się nowym cyklem.
-- Instalator i usługa nie były jeszcze sprawdzone na rzeczywistym Proxmoxie (etap testów na osobnym tokenie przed przełączeniem z ESP32); `avahi` i `setcap` w kontenerze nieuprzywilejowanym wymagają sprawdzenia na żywo.
-- Jeden token bota obsługuje jedną instancję usługi naraz — wersja ESP32 i serwerowa nie mogą działać równocześnie na tym samym tokenie.
+- Instalator i usługa działają na produkcyjnym Proxmoxie; `avahi` (adres `.local`) zależy od multicastu w sieci i bywa niedostępny — wtedy używaj adresu IP.
+- Jeden token bota obsługuje jedną instancję usługi naraz.
 
 ---
 
 ## 13. Historia wersji
 
 ### 2.0.0 (serwerowa)
-Przepisanie na Go: bot, harmonogram, SQLite, panel WWW z API zgodnym z ESP32, awatary, instalator LXC/Alpine z mDNS, `/aktualizuj`, teksty „A dla B”, pracownicy osób rozliczanych. Bez importu danych z ESP32.
+Przepisanie na Go: bot, harmonogram, SQLite, panel WWW, awatary, instalator LXC/Alpine z mDNS, aktualizacje programu i Alpine z panelu i bota, teksty „A dla B”, pracownicy osób rozliczanych. Bez importu danych z ESP32.
 
 ### Wersje ESP32 (1.0.0, 1.1.0)
-Patrz [README-ESP32.md](README-ESP32.md), rozdz. 22.
+Firmware na mikrokontroler, wycofany; patrz tag `esp32-final`.
