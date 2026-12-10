@@ -247,14 +247,28 @@
       padding: 5px 10px; border-radius: 999px; cursor: pointer;
     }
     .day-toggle input { margin: 0; }
-    .pair-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .pair-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .person-col { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .person-col h4 { margin: 0; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2); }
+    .person-pick { display: flex; align-items: center; gap: 8px; }
+    .person-pick select { flex: 1; min-width: 0; }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
     .sched-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-    .sched-row > .field:first-child { width: 120px; flex: none; }
-    .common-box { border-top: 1px dashed var(--border); padding-top: 12px; margin-top: 4px; }
-    .common-box h4 { margin: 0 0 8px; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .sched-row > .field:first-child { width: 130px; flex: none; }
+    .isec { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
+    .isec h4 { margin: 0 0 10px; font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
+    label.check > span { display: flex; flex-direction: column; gap: 2px; }
+    label.check small.hint { margin: 0; font-weight: 400; }
+    details.instance-card > summary { list-style: none; cursor: pointer; }
+    details.instance-card > summary::-webkit-details-marker { display: none; }
+    .inst-sum { display: flex; align-items: center; gap: 10px; }
+    .inst-sum::after { content: "▾"; color: var(--muted); margin-left: 4px; transition: transform 0.15s; }
+    details.instance-card:not([open]) .inst-sum::after { transform: rotate(-90deg); }
+    .inst-num { color: var(--muted); font-weight: 700; font-size: 0.8rem; }
+    .inst-name { flex: 1; min-width: 0; font-weight: 800; display: flex; flex-direction: column; overflow: hidden; text-overflow: ellipsis; }
+    .inst-name small { font-weight: 500; font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .inst-badge { font-size: 0.7rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+    .inst-badge.ok { color: var(--ok); border-color: var(--ok); }
+    .inst-body { padding-top: 12px; }
     #instancesEditor { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 18px; }
 
     .person {
@@ -265,7 +279,6 @@
     .person .uid { font-family: ui-monospace, Consolas, monospace; font-size: 0.74rem; color: var(--muted); }
 
     .instance-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-    .instance-card .inst-title { font-weight: 800; margin-bottom: 4px; }
 
     .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
     .status-dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
@@ -288,7 +301,8 @@
     @media (max-width: 720px) {
       html { font-size: 14px; }
       .row2 { gap: 8px; }
-      .sched-row > .field:first-child { width: 100px; }
+      .sched-row > .field:first-child { width: 110px; }
+      .inst-badge { display: none; }
       .card h2 { font-size: 1rem; }
       .brand .title { font-size: 1rem; }
       .kpi .k-val { font-size: 1.7rem !important; }
@@ -1280,6 +1294,11 @@
       renderInstancesEditor();
     }
 
+    function onInstToggle(idx, isOpen) {
+      const inst = (appState.instances || [])[idx];
+      if (inst) inst._open = isOpen;
+    }
+
     function onInstPersonChanged(idx) {
       const inst = appState.instances[idx];
       inst.u1_id = Number(document.getElementById(`inst_${idx}_u1`).value || 0);
@@ -1345,69 +1364,86 @@
           : (ready ? "Rozliczają się dwie osoby."
                    : `Wskaż dwie osoby z grupy (bot zna ich: ${(inst.members || []).length}). Kolejne pojawią się, gdy się odezwą.`);
         const dis = inst.group_id ? "" : "disabled";
+        const open = inst._open === undefined ? !ready : inst._open;
+        const pairTxt = ready ? `${escapeHtml(userLabelById(inst.u1_id) || "?")} + ${escapeHtml(userLabelById(inst.u2_id) || "?")} · ${escapeHtml(inst.prompt_time || "20:00")}` : "";
         return `
-          <div class="instance-card">
-            <div class="inst-title" style="display:flex;align-items:center;gap:8px;"><span class="status-dot ${ready ? "ok" : ""}"></span>#${idx + 1} ${avImg(inst.group_id, 28, false)} <span>${escapeHtml(title)}</span></div>
-            <div class="hint" style="margin:0 0 10px;">${hint}</div>
-            <div class="row2">
-              <div class="field">
-                <label for="inst_${idx}_gsel">Grupa Telegram</label>
-                <select id="inst_${idx}_gsel" onchange="onGroupPicked(${idx})">${buildGroupSelectHtml(idx, inst.group_id)}</select>
-              </div>
-              <div class="field">
-                <label for="inst_${idx}_init">Bilans początkowy (dni)</label>
-                <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
-              </div>
-            </div>
-            <div class="hint" style="margin:-4px 0 10px;">Bilans dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje${forW("o")}${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}.</div>
-            <div class="pair-cols">
-              <div class="person-col">
-                <h4>Osoba rozliczana nr 1</h4>
-                <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u1_id, 30)}<select id="inst_${idx}_u1" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u1_id, inst.members)}</select></div>
-                <label class="check"><input type="checkbox" id="inst_${idx}_crewon1" ${inst.crew_on_u1 ? "checked" : ""} ${dis} /> Pytaj o pracowników przy wpisie</label>
-                <div class="field" style="margin:0;"><label for="inst_${idx}_cd1">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} /></div>
-              </div>
-              <div class="person-col">
-                <h4>Osoba rozliczana nr 2</h4>
-                <div style="display:flex;align-items:center;gap:8px;">${avImg(inst.u2_id, 30)}<select id="inst_${idx}_u2" ${dis} style="flex:1;" onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u2_id, inst.members)}</select></div>
-                <label class="check"><input type="checkbox" id="inst_${idx}_crewon2" ${inst.crew_on_u2 ? "checked" : ""} ${dis} /> Pytaj o pracowników przy wpisie</label>
-                <div class="field" style="margin:0;"><label for="inst_${idx}_cd2">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} /></div>
-              </div>
-            </div>
-            <div class="common-box">
-              <h4>Harmonogram i powiadomienia</h4>
-              <div class="sched-row">
-                <div class="field">
-                  <label for="inst_${idx}_time">Pytam o godz.</label>
-                  <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
+          <details class="instance-card" ${open ? "open" : ""} ontoggle="onInstToggle(${idx}, this.open)">
+            <summary class="inst-sum">
+              <span class="status-dot ${ready ? "ok" : ""}"></span>
+              <span class="inst-num">#${idx + 1}</span>
+              ${avImg(inst.group_id, 28, false)}
+              <span class="inst-name">${escapeHtml(title)}${pairTxt ? `<small>${pairTxt}</small>` : ""}</span>
+              <span class="inst-badge ${ready ? "ok" : ""}">${ready ? "gotowa" : "do skonfigurowania"}</span>
+            </summary>
+            <div class="inst-body">
+              <div class="hint" style="margin:0 0 4px;">${hint}</div>
+
+              <section class="isec">
+                <h4>Grupa</h4>
+                <div class="field" style="margin:0;">
+                  <label for="inst_${idx}_gsel">Grupa Telegram</label>
+                  <select id="inst_${idx}_gsel" onchange="onGroupPicked(${idx})">${buildGroupSelectHtml(idx, inst.group_id)}</select>
                 </div>
-                <div class="field" style="flex:1;min-width:0;">
-                  <label>W dni</label>
-                  <div class="days-row">${daysHtml}</div>
+              </section>
+
+              <section class="isec">
+                <h4>Osoby rozliczane</h4>
+                <div class="pair-cols">
+                  <div class="person-col">
+                    <label for="inst_${idx}_u1">Osoba rozliczana nr 1</label>
+                    <div class="person-pick">${avImg(inst.u1_id, 30)}<select id="inst_${idx}_u1" ${dis} onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u1_id, inst.members)}</select></div>
+                    <label class="check"><input type="checkbox" id="inst_${idx}_crewon1" ${inst.crew_on_u1 ? "checked" : ""} ${dis} /><span>Pytaj o pracowników przy wpisie</span></label>
+                    <div class="field" style="margin:0;"><label for="inst_${idx}_cd1">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} /></div>
+                  </div>
+                  <div class="person-col">
+                    <label for="inst_${idx}_u2">Osoba rozliczana nr 2</label>
+                    <div class="person-pick">${avImg(inst.u2_id, 30)}<select id="inst_${idx}_u2" ${dis} onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u2_id, inst.members)}</select></div>
+                    <label class="check"><input type="checkbox" id="inst_${idx}_crewon2" ${inst.crew_on_u2 ? "checked" : ""} ${dis} /><span>Pytaj o pracowników przy wpisie</span></label>
+                    <div class="field" style="margin:0;"><label for="inst_${idx}_cd2">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} /></div>
+                  </div>
                 </div>
-              </div>
-              <div class="row2">
-                <div class="field">
-                  <label class="check"><input type="checkbox" id="inst_${idx}_ah" ${inst.ask_on_holidays ? "checked" : ""} ${dis} /> Pytaj także w święta</label>
-                  <div class="hint" style="margin:0;">Domyślnie w polskie święta bot nie pyta.</div>
+              </section>
+
+              <section class="isec">
+                <h4>Rozliczenie</h4>
+                <div class="row2">
+                  <div class="field" style="margin:0;">
+                    <label for="inst_${idx}_init">Bilans początkowy (dni)</label>
+                    <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label for="inst_${idx}_ba">Powiadom grupę przy bilansie (dni)</label>
+                    <input type="number" min="0" max="999" step="1" id="inst_${idx}_ba" value="${Number(inst.balance_alert || 0)}" ${dis} />
+                  </div>
                 </div>
-                <div class="field">
+                <div class="hint" style="margin:6px 0 0;">Bilans dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje${forW("o")}${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}. Powiadomienie: 0 = wyłączone.</div>
+              </section>
+
+              <section class="isec">
+                <h4>Harmonogram</h4>
+                <div class="sched-row">
+                  <div class="field" style="margin:0;">
+                    <label for="inst_${idx}_time">Pytam o godzinie</label>
+                    <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
+                  </div>
+                  <div class="field" style="margin:0;flex:1;min-width:0;">
+                    <label>W dni</label>
+                    <div class="days-row">${daysHtml}</div>
+                  </div>
+                </div>
+                <label class="check" style="margin-top:12px;"><input type="checkbox" id="inst_${idx}_ah" ${inst.ask_on_holidays ? "checked" : ""} ${dis} /><span>Pytaj także w polskie święta<small class="hint">Domyślnie w święta bot nie pyta.</small></span></label>
+                <div class="field" style="margin:12px 0 0;">
                   <label for="inst_${idx}_doff">Dodatkowe dni wolne</label>
-                  <input type="text" id="inst_${idx}_doff" placeholder="RRRR-MM-DD, …" value="${escapeHtml((inst.days_off || []).join(", "))}" ${dis} />
+                  <input type="text" id="inst_${idx}_doff" placeholder="RRRR-MM-DD, RRRR-MM-DD" value="${escapeHtml((inst.days_off || []).join(", "))}" ${dis} />
                 </div>
-              </div>
-              <div class="row2">
-                <div class="field" style="margin:0;">
-                  <label for="inst_${idx}_ba">Powiadom grupę przy bilansie (dni; 0 = wył.)</label>
-                  <input type="number" min="0" max="999" step="1" id="inst_${idx}_ba" value="${Number(inst.balance_alert || 0)}" ${dis} />
-                </div>
-                <div class="field" style="margin:0;">
-                  <label class="check"><input type="checkbox" id="inst_${idx}_mon" ${inst.monthly_on !== false ? "checked" : ""} ${dis} /> Podsumowanie miesiąca w grupie</label>
-                  <div class="hint" style="margin:0;">1. dnia miesiąca, ok. 9:00.</div>
-                </div>
-              </div>
+              </section>
+
+              <section class="isec">
+                <h4>Powiadomienia</h4>
+                <label class="check"><input type="checkbox" id="inst_${idx}_mon" ${inst.monthly_on !== false ? "checked" : ""} ${dis} /><span>Podsumowanie miesiąca w grupie<small class="hint">Wysyłane 1. dnia miesiąca, ok. 9:00.</small></span></label>
+              </section>
             </div>
-          </div>
+          </details>
         `;
       }).join("");
     }
