@@ -143,9 +143,14 @@ if [ -n "$UPDATE_ID" ]; then
 	pct status "$UPDATE_ID" | grep -q running || die "kontener $UPDATE_ID nie działa"
 	say "Zatrzymuję usługę w kontenerze $UPDATE_ID"
 	pct exec "$UPDATE_ID" -- rc-service brygadzista stop || true
+	# poczekaj, aż stary proces naprawdę zniknie (inaczej nowy nie zajmie portu 80); po 20 s zabij
+	for _ in $(seq 1 20); do pct exec "$UPDATE_ID" -- pidof brygadzista >/dev/null 2>&1 || break; sleep 1; done
+	pct exec "$UPDATE_ID" -- pkill -x brygadzista >/dev/null 2>&1 || true
 	push_app "$UPDATE_ID"
 	pct push "$UPDATE_ID" "$DIR/brygadzista.initd" /etc/init.d/brygadzista --perms 0755
 	pct exec "$UPDATE_ID" -- rc-service brygadzista start
+	sleep 4
+	pct exec "$UPDATE_ID" -- pidof brygadzista >/dev/null 2>&1 || warn "usługa nie działa — sprawdź: pct exec $UPDATE_ID -- tail -n 30 /var/log/brygadzista.log"
 	say "Zaktualizowano. Dane (baza SQLite) nie zostały naruszone."
 	exit 0
 fi

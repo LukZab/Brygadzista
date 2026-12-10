@@ -112,8 +112,18 @@ func main() {
 	srv := &http.Server{Addr: env("BRYGADZISTA_ADDR", ":8080"), Handler: b.Handler()}
 	go func() {
 		log.Printf("panel WWW: %s", srv.Addr)
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Printf("serwer HTTP: %v", err)
+		// Port może być jeszcze zajęty przez poprzedni proces (restart/aktualizacja) — ponawiamy, zamiast zostawać bez panelu.
+		for try := 0; ; try++ {
+			err := srv.ListenAndServe()
+			if err == nil || err == http.ErrServerClosed || ctx.Err() != nil {
+				return
+			}
+			log.Printf("serwer HTTP: %v (próba %d, ponawiam za 2 s)", err, try+1)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
 		}
 	}()
 	b.Run(ctx)
