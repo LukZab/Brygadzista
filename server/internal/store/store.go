@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"brygadzista/internal/core"
 
@@ -21,16 +22,54 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	for _, q := range []string{
-		`CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS instances (group_id INTEGER PRIMARY KEY, data TEXT NOT NULL)`,
-	} {
-		if _, err := db.Exec(q); err != nil {
-			db.Close()
-			return nil, err
-		}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, err
 	}
 	return &Store{db: db}, nil
+}
+
+// migrations — kolejne wersje schematu (PRAGMA user_version = liczba zastosowanych). Zmiany schematu tylko przez DOPISANIE
+// nowej pozycji na końcu; istniejących nie wolno zmieniać. Wersja 1 odpowiada bazie z wydań 2.0.x (CREATE IF NOT EXISTS,
+// więc stara baza bez user_version po prostu dostaje numer 1).
+var migrations = []string{
+	`CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+	 CREATE TABLE IF NOT EXISTS instances (group_id INTEGER PRIMARY KEY, data TEXT NOT NULL);`,
+}
+
+func migrate(db *sql.DB) error {
+	var v int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return err
+	}
+	if v > len(migrations) {
+		return fmt.Errorf("baza ma nowszy schemat (%d) niż ten program (%d) — zaktualizuj program", v, len(migrations))
+	}
+	for i := v; i < len(migrations); i++ {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(migrations[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migracja %d: %w", i+1, err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SchemaVersion zwraca numer schematu bazy.
+func (s *Store) SchemaVersion() int {
+	var v int
+	_ = s.db.QueryRow(`PRAGMA user_version`).Scan(&v)
+	return v
 }
 
 // Close zamyka bazę.

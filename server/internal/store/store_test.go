@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"path/filepath"
 	"testing"
 
@@ -43,5 +44,41 @@ func TestRoundTrip(t *testing.T) {
 	_ = s.DeleteInstance(-42)
 	if got, _ := s.LoadInstances(); len(got) != 0 {
 		t.Fatal("usuwanie")
+	}
+}
+
+func TestMigrations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "m.db")
+	// „stara” baza z wydań 2.0.x: tabele są, user_version = 0
+	old, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(`CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT INTO kv VALUES('a','1');
+		CREATE TABLE instances (group_id INTEGER PRIMARY KEY, data TEXT NOT NULL);`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := s.GetKV("a"); !ok || v != "1" {
+		t.Errorf("dane starej bazy zgubione: %q %v", v, ok)
+	}
+	if s.SchemaVersion() != len(migrations) {
+		t.Errorf("wersja schematu %d", s.SchemaVersion())
+	}
+	s.Close()
+	if s, err = Open(path); err != nil || s.SchemaVersion() != len(migrations) { // ponowne otwarcie nic nie psuje
+		t.Fatalf("reopen: %v", err)
+	}
+	s.Close()
+	// baza z nowszego programu
+	d, _ := sql.Open("sqlite", "file:"+path)
+	d.Exec(`PRAGMA user_version = 99`)
+	d.Close()
+	if _, err := Open(path); err == nil {
+		t.Error("nowszy schemat powinien dać błąd")
 	}
 }
