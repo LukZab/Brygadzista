@@ -52,7 +52,8 @@ func SiteViewForEntry(typ string, actor, target int64) SiteView {
 	return SiteView{Owner: owner, Private: true}
 }
 
-func (v SiteView) has(s *Site) bool {
+// Has — czy budowa należy do widoku.
+func (v SiteView) Has(s *Site) bool {
 	if s.Shared {
 		return v.Shared
 	}
@@ -93,7 +94,7 @@ func (st *Instance) GetOrCreateSiteIn(v SiteView, rawName string) *Site {
 	for _, sharedFirst := range []bool{true, false} {
 		for i := range st.Sites {
 			s := &st.Sites[i]
-			if s.Shared == sharedFirst && s.Norm == norm && v.has(s) {
+			if s.Shared == sharedFirst && s.Norm == norm && v.Has(s) {
 				return s
 			}
 		}
@@ -160,7 +161,7 @@ func (st *Instance) TouchSite(s *Site) {
 func (st *Instance) viewSites(v SiteView) []*Site {
 	var out []*Site
 	for i := range st.Sites {
-		if v.has(&st.Sites[i]) {
+		if v.Has(&st.Sites[i]) {
 			out = append(out, &st.Sites[i])
 		}
 	}

@@ -32,6 +32,23 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		*a = await{active: true, step: awNewSite, actor: uid}
 		a.promptMsg = b.send(st.GroupID, b.name(uid)+", napisz nazwę nowej budowy"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 		return
+	case "/wspolna_budowa":
+		if !st.IsParticipant(uid) && !admin {
+			b.send(st.GroupID, "Budowy oznaczają osoby rozliczane w tej grupie albo administrator.", nil)
+			return
+		}
+		var kb tg.Inline
+		for _, s := range st.Sites {
+			if !s.Shared && (admin || s.OwnerID == uid) {
+				kb = append(kb, []tg.Button{{Text: s.Name + " (" + b.name(s.OwnerID) + ")", Data: "g:" + strconv.Itoa(int(s.ID))}})
+			}
+		}
+		if len(kb) == 0 {
+			b.send(st.GroupID, "Nie masz prywatnych budów do oznaczenia. Nową wspólną budowę dodasz komendą /nowa_budowa.", nil)
+			return
+		}
+		b.send(st.GroupID, "Którą budowę oznaczyć jako 🤝 wspólną? Praca na niej nie będzie tworzyć długu, a widzieć ją będą obie osoby.", kb)
+		return
 	case "/odswiez_dane":
 		if !admin {
 			b.send(st.GroupID, "Odświeżanie danych zleca administrator.", nil)
@@ -104,11 +121,15 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.send(st.GroupID, fmt.Sprintf("Ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
 	case "/lista_budow":
 		t := "🏗 Budowy"
-		for _, o := range []int64{st.U1ID, st.U2ID} {
-			t += "\n\n" + b.name(o) + ":"
+		for _, o := range []int64{0, st.U1ID, st.U2ID} {
+			if o == 0 {
+				t += "\n\n🤝 Wspólne:"
+			} else {
+				t += "\n\n" + b.name(o) + ":"
+			}
 			any := false
 			for _, s := range st.Sites {
-				if s.OwnerID == o {
+				if (o == 0 && s.Shared) || (o != 0 && !s.Shared && s.OwnerID == o) {
 					t += "\n• " + s.Name
 					any = true
 				}
@@ -171,7 +192,7 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 		}
 		what := b.entryDesc(le, st)
 		var allowed bool
-		if le.Type == core.TypeTogether {
+		if core.IsJointDay(le.Type) {
 			allowed = admin || participant
 		} else {
 			allowed = admin || le.ActorID == uid || (le.Status == core.StatusAuto && participant)
@@ -237,13 +258,13 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 	}
 	switch a.step {
 	case awNote:
-		owner := core.SiteOwnerForEntry(a.typ, a.actor, a.target)
+		v := siteView(a)
 		q := strings.TrimSpace(text)
-		found := st.SearchSites(owner, q)
+		found := st.SearchSitesIn(v, q)
 		qn := core.NormalizeName(q)
 		exact := false
-		for _, s := range st.Sites {
-			if s.OwnerID == owner && s.Norm == qn {
+		for i := range st.Sites {
+			if v.Has(&st.Sites[i]) && st.Sites[i].Norm == qn {
 				exact = true
 			}
 		}
@@ -255,12 +276,11 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 		var kb tg.Inline
 		for i, s := range found {
 			a.suggested = append(a.suggested, s.Name)
-			kb = append(kb, []tg.Button{{Text: s.Name, Data: "n:" + strconv.Itoa(i)}})
+			kb = append(kb, []tg.Button{{Text: siteButton(s, v), Data: "n:" + strconv.Itoa(i)}})
 		}
 		a.pendingNewSite = core.TruncateName(q, 60)
-		kb = append(kb, []tg.Button{{Text: "➕ Dodaj nową: " + a.pendingNewSite, Data: "n:="}},
-			[]tg.Button{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}})
-		b.prompt(st, a, "Znalezione budowy dla „"+q+"” (lista należy do: "+b.name(owner)+"):", kb)
+		kb = append(kb, []tg.Button{{Text: "➕ Dodaj nową: " + a.pendingNewSite, Data: "n:="}}, noSiteRow(v))
+		b.prompt(st, a, "Znalezione budowy dla „"+q+"”. "+b.siteListLabel(v)+":", kb)
 	case awSettleDays:
 		n, err := strconv.Atoi(strings.TrimSpace(text))
 		if err != nil || n < 1 || n > abs(st.Balance) {
@@ -272,15 +292,16 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 		b.edit(st.GroupID, pid, "Rozliczenie "+core.PlDays(n)+" — czekam na zgodę obu osób.", nil)
 		b.startTwoPerson(st, from, actPart, n, true)
 	case awNewSite:
-		s := st.GetOrCreateSite(a.actor, text)
-		pid := a.promptMsg
-		*a = await{}
-		if s == nil {
-			b.send(st.GroupID, "Nie udało się dodać budowy (pusta nazwa albo osiągnięto limit).", nil)
+		name := core.TruncateName(text, 60)
+		if core.NormalizeName(name) == "" {
+			b.send(st.GroupID, "Napisz nazwę budowy albo /anuluj.", nil)
 			return
 		}
-		b.save(st)
-		b.edit(st.GroupID, pid, "✅ Dodano budowę: "+s.Name+"\nWłaściciel: "+b.name(s.OwnerID)+". Będzie dostępna przy kolejnych wpisach.", nil)
+		a.pendingNewSite, a.step = name, awNewSiteKind
+		b.prompt(st, a, "Budowa „"+name+"” — czyja?", tg.Inline{
+			{{Text: "👤 Moja (" + b.name(a.actor) + ")", Data: "b:m"}, {Text: "🤝 Wspólna", Data: "b:w"}},
+			{{Text: "Anuluj", Data: "c"}},
+		})
 	}
 }
 
