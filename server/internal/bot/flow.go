@@ -19,6 +19,7 @@ func inlineOf(pairs [][2]string) tg.Inline {
 func (b *Bot) typeKb() tg.Inline {
 	return tg.Inline{
 		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla …", Data: "e:o"}},
+		{{Text: "🤝 Wspólna budowa", Data: "e:j"}},
 	}
 }
 
@@ -60,12 +61,34 @@ func (b *Bot) crewDefault(st *core.Instance, uid int64) uint8 {
 	return 0
 }
 
-// crewOwner — osoba, której pracownicy liczą się do bilansu (przy together: gość).
+// crewOwner — osoba, o której pracowników bot właśnie pyta (together: gość; joint: autor, potem druga osoba).
 func crewOwner(st *core.Instance, a *await) int64 {
 	if a.typ == core.TypeTogether {
 		return st.OtherUser(a.target)
 	}
+	if a.typ == core.TypeJoint && a.crewSecond {
+		return st.OtherUser(a.actor)
+	}
 	return a.actor
+}
+
+// siteView — które budowy pokazać w bieżącym wpisie.
+func siteView(a *await) core.SiteView {
+	if a.sharedOnly {
+		return core.SiteView{Owner: a.actor, Shared: true}
+	}
+	return core.SiteViewForEntry(a.typ, a.actor, a.target)
+}
+
+// showWhoPrompt — „Wspólna budowa”: kto dziś był na budowie wspólnej.
+func (b *Bot) showWhoPrompt(st *core.Instance, a *await) {
+	a.step = awWho
+	kb := tg.Inline{
+		{{Text: "👤 " + b.name(st.U1ID), Data: "u:1"}, {Text: "👤 " + b.name(st.U2ID), Data: "u:2"}},
+		{{Text: "👥 Obaj", Data: "u:b"}},
+		{{Text: "Anuluj", Data: "c"}},
+	}
+	b.prompt(st, a, "🤝 Kto był na wspólnej budowie?", kb)
 }
 
 func (b *Bot) showHostPrompt(st *core.Instance, a *await) {
@@ -99,7 +122,10 @@ func (b *Bot) prompt(st *core.Instance, a *await, text string, kb tg.Inline) {
 }
 
 func (b *Bot) afterTypeChosen(st *core.Instance, a *await) {
-	a.crew, a.crewHost = 0, 0
+	a.crew, a.crewHost, a.crewSecond = 0, 0, false
+	if a.typ == core.TypeJoint && !st.CrewAsks(a.actor) && st.CrewAsks(st.OtherUser(a.actor)) {
+		a.crewSecond = true // autor bez pytania o ekipę — od razu druga osoba
+	}
 	if st.CrewAsks(crewOwner(st, a)) {
 		if a.typ == core.TypeTogether {
 			a.crewHost = b.crewDefault(st, a.target) // ekipa gospodarza: tylko statystyki
@@ -126,23 +152,27 @@ func (b *Bot) showCrewPrompt(st *core.Instance, a *await) {
 
 func (b *Bot) showNotePrompt(st *core.Instance, a *await) {
 	a.step = awNote
-	owner := core.SiteOwnerForEntry(a.typ, a.actor, a.target)
-	sugg := st.SuggestSites(owner)
+	v := siteView(a)
+	sugg := st.SuggestSitesIn(v)
 	a.suggested = a.suggested[:0]
 	for _, s := range sugg {
 		a.suggested = append(a.suggested, s.Name)
 	}
 	var title string
-	switch a.typ {
-	case core.TypeSolo:
+	switch {
+	case a.typ == core.TypeJoint:
+		title = "🤝 Obaj na wspólnej budowie"
+	case a.sharedOnly:
+		title = "🤝 " + b.name(a.actor) + " — sam(a) na wspólnej budowie"
+	case a.typ == core.TypeSolo:
 		title = "👤 " + b.name(a.actor) + " — dzień solo"
-	case core.TypeTogether:
+	case a.typ == core.TypeTogether:
 		title = "👥 Wspólny dzień, dla " + b.name(a.target)
 	default:
 		title = "🔧 " + b.name(a.actor) + " — dzień sam dla " + b.name(a.target)
 	}
-	txt := title + ".\nWybierz budowę (lista należy do: " + b.name(owner) + ")"
-	more := st.SiteCount(owner) > len(a.suggested)
+	txt := title + ".\n" + b.siteListLabel(v)
+	more := st.SiteCountIn(v) > len(a.suggested)
 	switch {
 	case len(a.suggested) == 0:
 		txt += ". Nie ma jeszcze żadnej — dodaj pierwszą przyciskiem poniżej."
@@ -152,15 +182,45 @@ func (b *Bot) showNotePrompt(st *core.Instance, a *await) {
 		txt += "."
 	}
 	var kb tg.Inline
-	for i, n := range a.suggested {
-		kb = append(kb, []tg.Button{{Text: n, Data: "n:" + strconv.Itoa(i)}})
+	for i, s := range sugg {
+		kb = append(kb, []tg.Button{{Text: siteButton(s, v), Data: "n:" + strconv.Itoa(i)}})
 	}
 	if more {
 		kb = append(kb, []tg.Button{{Text: "🔍 Szukaj budowy", Data: "n:s"}})
 	}
-	kb = append(kb, []tg.Button{{Text: "➕ Nowa budowa", Data: "n:+"}},
-		[]tg.Button{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}})
+	newLabel := "➕ Nowa budowa"
+	if !v.Private {
+		newLabel = "➕ Nowa wspólna budowa"
+	}
+	kb = append(kb, []tg.Button{{Text: newLabel, Data: "n:+"}}, noSiteRow(v))
 	b.prompt(st, a, txt, kb)
+}
+
+// siteListLabel — skąd pochodzi lista budów w pytaniu o budowę.
+func (b *Bot) siteListLabel(v core.SiteView) string {
+	switch {
+	case !v.Private:
+		return "Wybierz wspólną budowę"
+	case v.Shared:
+		return "Wybierz budowę (budowy: " + b.name(v.Owner) + " i 🤝 wspólne)"
+	}
+	return "Wybierz budowę (lista należy do: " + b.name(v.Owner) + ")"
+}
+
+// siteButton — nazwa budowy na przycisku; wspólne oznaczone 🤝, gdy lista jest mieszana.
+func siteButton(s *core.Site, v core.SiteView) string {
+	if s.Shared && v.Private {
+		return "🤝 " + s.Name
+	}
+	return s.Name
+}
+
+// noSiteRow — „Bez budowy” i „Anuluj”; na liście tylko wspólnych budów bez „Bez budowy”.
+func noSiteRow(v core.SiteView) []tg.Button {
+	if !v.Private {
+		return []tg.Button{{Text: "Anuluj", Data: "c"}}
+	}
+	return []tg.Button{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}}
 }
 
 func (b *Bot) replyHint() string {
@@ -188,7 +248,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	}
 	var site *core.Site
 	if note != "" {
-		site = st.GetOrCreateSite(core.SiteOwnerForEntry(a.typ, actor, a.target), note)
+		site = st.GetOrCreateSiteIn(siteView(a), note)
 	}
 	if site != nil {
 		note = site.Name
@@ -206,7 +266,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	e.Crew, e.CrewHost = a.crew, a.crewHost
 	e.Status, e.AutoPending = core.StatusActive, false
 
-	if a.typ == core.TypeTogether { // wspólny dzień pokrywa obie osoby
+	if core.IsJointDay(a.typ) { // wspólny dzień pokrywa obie osoby
 		if other := core.FindAutoEntry(st, date, st.OtherUser(actor)); other != nil {
 			other.Status, other.AutoPending = core.StatusCancelled, false
 		}
@@ -241,7 +301,7 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 		}
 	}
 	if !fixing {
-		if dup := b.duplicateReason(st, today, from, kind); dup != "" {
+		if dup := b.duplicateReason(st, today, from, kind); kind != 'j' && dup != "" {
 			b.answer(cbID, "")
 			b.send(st.GroupID, dup, nil)
 			return
@@ -259,6 +319,8 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 		b.showHostPrompt(st, a)
 	case 'o':
 		b.showForWhomPrompt(st, a)
+	case 'j':
+		b.showWhoPrompt(st, a)
 	default: // 'x' — solo (przycisk ze starszych wiadomości)
 		a.typ = core.TypeSolo
 		a.target = 0
@@ -450,7 +512,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		*a = await{}
 		b.answer(cq.ID, "")
 		switch step {
-		case awSettleDays, awNewSite:
+		case awSettleDays, awNewSite, awNewSiteKind:
 			b.edit(chat, mid, "Anulowane.", nil)
 		default:
 			b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /nowy_wpis.", nil)
@@ -482,6 +544,49 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		b.answer(cq.ID, "")
 		b.afterTypeChosen(st, a)
+	case strings.HasPrefix(data, "u:") && a.step == awWho:
+		actor, typ := from, core.TypeJoint
+		switch data {
+		case "u:1":
+			actor, typ = st.U1ID, core.TypeSolo
+		case "u:2":
+			actor, typ = st.U2ID, core.TypeSolo
+		}
+		if a.fixingYesterday && actor != from {
+			b.answer(cq.ID, "Poprawiasz swój wpis — wybierz siebie albo „Obaj”.")
+			return
+		}
+		date := a.targetDate
+		if date == "" {
+			date = b.today()
+		}
+		if r := core.EntryConflict(st, date, typ, actor, a.targetEntryID, b.name); r != "" {
+			b.answer(cq.ID, "")
+			b.send(chat, r+"\nJeśli to pomyłka, użyj /cofnij_wpis.", nil)
+			return
+		}
+		a.typ, a.actor, a.target, a.sharedOnly = typ, actor, 0, true
+		b.answer(cq.ID, "")
+		b.afterTypeChosen(st, a)
+	case strings.HasPrefix(data, "b:") && a.step == awNewSiteKind:
+		b.answer(cq.ID, "")
+		var s *core.Site
+		if data == "b:w" {
+			s = st.GetOrCreateSharedSite(a.actor, a.pendingNewSite)
+		} else {
+			s = st.GetOrCreateSite(a.actor, a.pendingNewSite)
+		}
+		*a = await{}
+		if s == nil {
+			b.edit(chat, mid, "Nie udało się dodać budowy (pusta nazwa albo osiągnięto limit).", nil)
+			return
+		}
+		b.save(st)
+		whose := "Właściciel: " + b.name(s.OwnerID)
+		if s.Shared {
+			whose = "🤝 Budowa wspólna — widzą ją obie osoby"
+		}
+		b.edit(chat, mid, "✅ Dodano budowę: "+s.Name+"\n"+whose+". Będzie dostępna przy kolejnych wpisach.", nil)
 	case strings.HasPrefix(data, "h:") && a.step == awHost:
 		a.typ = core.TypeTogether
 		if data == "h:1" {
@@ -493,16 +598,30 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.afterTypeChosen(st, a)
 	case strings.HasPrefix(data, "w:") && a.step == awCrew:
 		n, _ := strconv.Atoi(data[2:])
-		a.crew = uint8(max(0, min(n, core.MaxCrew)))
+		c := uint8(max(0, min(n, core.MaxCrew)))
 		b.answer(cq.ID, "")
+		if a.typ == core.TypeJoint && a.crewSecond {
+			a.crewHost = c
+		} else {
+			a.crew = c
+			if a.typ == core.TypeJoint && st.CrewAsks(st.OtherUser(a.actor)) {
+				a.crewSecond = true
+				b.showCrewPrompt(st, a)
+				return
+			}
+		}
 		b.showNotePrompt(st, a)
 	case strings.HasPrefix(data, "n:") && a.step == awNote:
 		b.answer(cq.ID, "")
 		switch data {
 		case "n:+":
-			b.prompt(st, a, "Napisz nazwę nowej budowy"+b.replyHint(), tg.Inline{{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}}})
+			what := "nowej budowy"
+			if a.sharedOnly {
+				what = "nowej wspólnej budowy"
+			}
+			b.prompt(st, a, "Napisz nazwę "+what+b.replyHint(), tg.Inline{noSiteRow(siteView(a))})
 		case "n:s":
-			b.prompt(st, a, "Napisz fragment nazwy budowy, której szukasz"+b.replyHint(), tg.Inline{{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}}})
+			b.prompt(st, a, "Napisz fragment nazwy budowy, której szukasz"+b.replyHint(), tg.Inline{noSiteRow(siteView(a))})
 		case "n:=":
 			b.finalizeEntry(st, a, a.pendingNewSite)
 		case "n:-":
