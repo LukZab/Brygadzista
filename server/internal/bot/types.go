@@ -45,10 +45,12 @@ const (
 	awDay
 	awHost
 	awForWhom // „Sam, dla …”: siebie (solo) czy druga osoba
+	awWho     // „Wspólna budowa”: kto był — jedna osoba czy obie
 	awCrew
 	awNote
 	awNewSite
-	awSettleDays // liczba dni do rozliczenia częściowego
+	awNewSiteKind // nowa budowa: moja czy wspólna
+	awSettleDays  // liczba dni do rozliczenia częściowego
 )
 
 // await — stan wpisu w toku dla jednej osoby (tylko w pamięci).
@@ -65,6 +67,8 @@ type await struct {
 	suggested       []string
 	pendingNewSite  string
 	crew, crewHost  uint8
+	sharedOnly      bool // tylko budowy wspólne (przycisk „Wspólna budowa”)
+	crewSecond      bool // joint: pytanie o pracowników drugiej osoby
 }
 
 type pendingAction struct {

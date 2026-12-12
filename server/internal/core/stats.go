@@ -12,7 +12,7 @@ type SiteStat struct {
 
 // Stats liczy dni robocze na budowach od daty cutoff (pusty = cały okres), malejąco po sumie.
 // Pomija wpisy cofnięte, automatyczne, rozliczenia i wpisy bez budowy.
-// together = (1 + CrewHost) gospodarza + (1 + Crew) gościa; alone/solo = 1 + Crew.
+// together = (1 + CrewHost) gospodarza + (1 + Crew) gościa; joint = (1 + Crew) autora + (1 + CrewHost) drugiej osoby; alone/solo = 1 + Crew.
 func Stats(st *Instance, cutoff string) []SiteStat { return StatsRange(st, cutoff, "") }
 
 // StatsRange jak Stats, ale z górną granicą (włącznie; pusta = bez granicy).
@@ -41,10 +41,14 @@ func StatsRange(st *Instance, cutoff, to string) []SiteStat {
 				r.P2 += n
 			}
 		}
-		if e.Type == TypeTogether {
+		switch e.Type {
+		case TypeTogether:
 			add(e.TargetID, 1+int(e.CrewHost))
 			add(st.GuestOf(e), 1+int(e.Crew))
-		} else {
+		case TypeJoint:
+			add(e.ActorID, 1+int(e.Crew))
+			add(st.OtherUser(e.ActorID), 1+int(e.CrewHost))
+		default:
 			add(e.ActorID, 1+int(e.Crew))
 		}
 		r.Entries++

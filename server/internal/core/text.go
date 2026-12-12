@@ -49,6 +49,14 @@ func EntryDesc(e *Entry, st *Instance, name Namer) string {
 		if e.CrewHost > 0 {
 			d += "; " + name(e.TargetID) + " (+" + PlWorkers(int(e.CrewHost)) + ")"
 		}
+	case TypeJoint:
+		d = "razem na wspólnej budowie"
+		if e.Crew > 0 {
+			d += "; " + name(e.ActorID) + w
+		}
+		if e.CrewHost > 0 {
+			d += "; " + name(st.OtherUser(e.ActorID)) + " (+" + PlWorkers(int(e.CrewHost)) + ")"
+		}
 	case TypeAlone:
 		d = name(e.ActorID) + w + " sam dla " + name(e.TargetID)
 	case TypeSolo:

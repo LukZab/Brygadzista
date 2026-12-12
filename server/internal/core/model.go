@@ -9,7 +9,11 @@ const (
 	TypeSolo       = "solo"       // osobno, bez wpływu na bilans
 	TypeSettlement = "settlement" // rozliczenie: zeruje bilans
 	TypePartial    = "partial"    // rozliczenie częściowe: ActorID (dłużnik) rozlicza Days dni na rzecz TargetID
+	TypeJoint      = "joint"      // obie osoby razem na budowie wspólnej: bez wpływu na bilans, TargetID = 0
 )
+
+// IsJointDay — wpis obejmujący obie osoby naraz (razem u gospodarza albo razem na budowie wspólnej).
+func IsJointDay(typ string) bool { return typ == TypeTogether || typ == TypeJoint }
 
 // Statusy wpisów.
 const (
@@ -30,21 +34,22 @@ type Entry struct {
 	SiteID      uint16 `json:"site_id"`
 	Status      string `json:"status"`
 	AutoPending bool   `json:"auto_pending"`
-	// Pracownicy: Crew — osoby wykonującej (alone/solo: wykonawca; together: gość), liczy się do bilansu i statystyk.
-	// CrewHost — gospodarza przy together, tylko statystyki.
+	// Pracownicy: Crew — osoby wykonującej (alone/solo: wykonawca; together: gość; joint: autor wpisu), liczy się do bilansu i statystyk.
+	// CrewHost — gospodarza przy together albo drugiej osoby przy joint, tylko statystyki.
 	Crew     uint8 `json:"crew"`
 	CrewHost uint8 `json:"crew_host"`
 	Delta    int   `json:"delta"`
 	Days     int   `json:"days,omitempty"` // liczba dni rozliczenia częściowego (TypePartial)
 }
 
-// Site — budowa należąca do osoby.
+// Site — budowa należąca do osoby albo (Shared) wspólna dla obu osób pary.
 type Site struct {
 	ID      uint16 `json:"id"`
 	Name    string `json:"name"`
 	Norm    string `json:"norm"`
-	OwnerID int64  `json:"owner"`
-	LastSeq uint32 `json:"seq"` // ostatnie użycie (sortowanie podpowiedzi)
+	OwnerID int64  `json:"owner"`  // właściciel; przy budowie wspólnej: osoba, która ją założyła
+	Shared  bool   `json:"shared"` // budowa wspólna: widoczna u obu osób, praca na niej nie tworzy długu
+	LastSeq uint32 `json:"seq"`    // ostatnie użycie (sortowanie podpowiedzi)
 }
 
 // Instance — jedna grupa Telegrama z parą osób rozliczanych.

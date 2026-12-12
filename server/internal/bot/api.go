@@ -332,9 +332,11 @@ type entryIn struct {
 	Note     string `json:"note"`
 	SiteID   uint16 `json:"site_id"`
 	NewSite  string `json:"new_site"`
-	Crew     int    `json:"crew"`
-	CrewHost int    `json:"crew_host"`
-	Days     int    `json:"days"` // tylko dla rozliczenia częściowego (partial)
+	// NewSiteShared — nowa budowa (new_site) ma być wspólna (wpis jednej osoby na budowie wspólnej).
+	NewSiteShared bool `json:"new_site_shared"`
+	Crew          int  `json:"crew"`
+	CrewHost      int  `json:"crew_host"`
+	Days          int  `json:"days"` // tylko dla rozliczenia częściowego (partial)
 }
 
 func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
@@ -365,6 +367,8 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	switch in.Type {
 	case core.TypeTogether, core.TypeAlone, core.TypeSolo, core.TypeSettlement:
+	case core.TypeJoint:
+		in.TargetID = 0
 	case core.TypePartial: // „Rozlicz X dni” — jak /rozlicz X w bocie
 		if old := st.FindEntry(in.ID); old != nil && old.Type == core.TypePartial {
 			if in.Days == 0 {
@@ -415,7 +419,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	if special {
 		crew, crewHost = 0, 0
 	}
-	if in.Type != core.TypeTogether {
+	if !core.IsJointDay(in.Type) {
 		crewHost = 0
 	}
 	if !special && in.Status != core.StatusCancelled {
@@ -429,15 +433,21 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	note := strings.TrimSpace(in.Note)
 	var siteID uint16
 	if !special {
-		owner := core.SiteOwnerForEntry(in.Type, actor, in.TargetID)
+		v := core.SiteViewForEntry(in.Type, actor, in.TargetID)
 		var site *core.Site
 		switch {
+		case strings.TrimSpace(in.NewSite) != "" && in.NewSiteShared:
+			site = st.GetOrCreateSharedSite(actor, in.NewSite)
 		case strings.TrimSpace(in.NewSite) != "":
-			site = st.GetOrCreateSite(owner, in.NewSite)
+			site = st.GetOrCreateSiteIn(v, in.NewSite)
 		case in.SiteID != 0:
 			site = st.FindSite(in.SiteID)
 		case note != "":
-			site = st.GetOrCreateSite(owner, note)
+			site = st.GetOrCreateSiteIn(v, note)
+		}
+		if in.Type == core.TypeJoint && in.Status != core.StatusCancelled && (site == nil || !site.Shared) {
+			fail(w, 409, "wpis „wspólna budowa” wymaga budowy wspólnej")
+			return
 		}
 		if site != nil {
 			note = site.Name
@@ -552,6 +562,7 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 		ID      uint16 `json:"id"`
 		Name    string `json:"name"`
 		OwnerID int64  `json:"owner_id"`
+		Shared  *bool  `json:"shared"` // nil = bez zmiany; true = wspólna; false = prywatna osoby owner_id
 	}
 	if !readBody(w, r, &body) {
 		return
@@ -574,6 +585,22 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 			fail(w, 404, "nie ma takiej budowy")
 			return
 		}
+		moved := body.Shared != nil && (*body.Shared != s.Shared || (!*body.Shared && body.OwnerID != 0 && body.OwnerID != s.OwnerID))
+		if moved {
+			owner := body.OwnerID
+			if owner == 0 {
+				owner = s.OwnerID
+			}
+			if msg := st.MoveSite(s.ID, owner, *body.Shared); msg != "" {
+				fail(w, 409, msg)
+				return
+			}
+			where := "wspólne"
+			if !s.Shared {
+				where = b.name(s.OwnerID)
+			}
+			b.audit("panel", 0, st.GroupID, "przeniesienie budowy", s.Name+" → "+where)
+		}
 		s.Name, s.Norm = name, core.NormalizeName(name)
 		for i := range st.Entries {
 			if st.Entries[i].SiteID == body.ID {
@@ -581,12 +608,23 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
-		if body.OwnerID != st.U1ID && body.OwnerID != st.U2ID {
+		shared := body.Shared != nil && *body.Shared
+		if !shared && body.OwnerID != st.U1ID && body.OwnerID != st.U2ID {
 			fail(w, 400, "wskaż właściciela")
 			return
 		}
-		if st.GetOrCreateSite(body.OwnerID, name) == nil {
-			fail(w, 400, "limit budów albo pusta nazwa")
+		var s *core.Site
+		if shared {
+			creator := body.OwnerID
+			if !st.IsParticipant(creator) {
+				creator = st.U1ID
+			}
+			s = st.GetOrCreateSharedSite(creator, name)
+		} else {
+			s = st.GetOrCreateSite(body.OwnerID, name)
+		}
+		if s == nil {
+			fail(w, 400, "limit budów, pusta nazwa albo brak osób rozliczanych")
 			return
 		}
 	}

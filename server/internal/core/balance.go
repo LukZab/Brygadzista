@@ -15,7 +15,7 @@ func CalcDelta(e *Entry, st *Instance) int {
 		}
 		return 0
 	}
-	if e.Type != TypeTogether && e.Type != TypeAlone {
+	if e.Type != TypeTogether && e.Type != TypeAlone { // solo i joint (budowa wspólna) nie zmieniają bilansu
 		return 0
 	}
 	if st.U1ID == 0 || st.U2ID == 0 {

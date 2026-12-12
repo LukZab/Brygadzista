@@ -129,6 +129,16 @@ func (b *Bot) exportRows(st *core.Instance, cutoff string) []exportRow {
 			if e.Crew > 0 {
 				crew = append(crew, b.name(st.GuestOf(e))+": +"+fmt.Sprint(e.Crew))
 			}
+		case core.TypeJoint:
+			r.Kind = "Wspólna budowa"
+			other := st.OtherUser(e.ActorID)
+			r.Who = b.name(e.ActorID) + " i " + b.name(other)
+			if e.Crew > 0 {
+				crew = append(crew, b.name(e.ActorID)+": +"+fmt.Sprint(e.Crew))
+			}
+			if e.CrewHost > 0 {
+				crew = append(crew, b.name(other)+": +"+fmt.Sprint(e.CrewHost))
+			}
 		case core.TypeAlone:
 			r.Kind = "Sam, dla drugiego"
 			r.Who, r.For = b.name(e.ActorID), b.name(e.TargetID)

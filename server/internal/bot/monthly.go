@@ -19,7 +19,7 @@ func plusMinus(n int) string {
 // periodSummary opisuje wpisy z okresu [from, to] (daty RRRR-MM-DD): podział wpisów, zmianę bilansu i dni robocze na budowach.
 // ok=false, gdy w okresie nie było wpisów.
 func (b *Bot) periodSummary(st *core.Instance, from, to string) (text string, ok bool) {
-	var total, together, alone, solo, delta int
+	var total, together, joint, alone, solo, delta int
 	for i := range st.Entries {
 		e := &st.Entries[i]
 		if e.Date < from || e.Date > to || e.Status == core.StatusCancelled {
@@ -33,6 +33,8 @@ func (b *Bot) periodSummary(st *core.Instance, from, to string) (text string, ok
 		switch e.Type {
 		case core.TypeTogether:
 			together++
+		case core.TypeJoint:
+			joint++
 		case core.TypeAlone:
 			alone++
 		default:
@@ -42,8 +44,8 @@ func (b *Bot) periodSummary(st *core.Instance, from, to string) (text string, ok
 	if total == 0 {
 		return "", false
 	}
-	txt := fmt.Sprintf("Wpisów: %d (razem: %d, sam dla drugiego: %d, solo: %d)\nZmiana bilansu w okresie: %s\nBilans teraz: %s",
-		total, together, alone, solo, plusMinus(delta), b.balanceText(st))
+	txt := fmt.Sprintf("Wpisów: %d (razem: %d, wspólna budowa: %d, sam dla drugiego: %d, solo: %d)\nZmiana bilansu w okresie: %s\nBilans teraz: %s",
+		total, together, joint, alone, solo, plusMinus(delta), b.balanceText(st))
 	if rows := core.StatsRange(st, from, to); len(rows) > 0 {
 		txt += "\n\n🏗 Dni robocze na budowach:"
 		all := 0
