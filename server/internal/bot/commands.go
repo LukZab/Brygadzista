@@ -76,12 +76,15 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	case "/bilans":
 		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate, nil)
 	case "/statystyki":
-		code := statsPeriodCode(arg)
-		if code == "" {
-			b.send(st.GroupID, "Za jaki okres pokazać statystyki?", statsPeriodKb())
+		var from, label string
+		if days, err := strconv.Atoi(strings.TrimSpace(arg)); err == nil && days > 0 && days <= 3660 {
+			from, label = b.Now().AddDate(0, 0, -days).Format("2006-01-02"), "ostatnie "+core.PlDays(days)
+		} else if code := statsPeriodCode(arg); code != "" {
+			from, label = b.statsPeriod(code)
+		} else {
+			b.send(st.GroupID, "Za jaki okres pokazać statystyki? (albo /statystyki X — ostatnie X dni)", statsPeriodKb())
 			return
 		}
-		from, label := b.statsPeriod(code)
 		b.send(st.GroupID, b.statsText(st, from, b.today(), label), nil)
 	case "/bilans_poczatkowy":
 		if !admin {

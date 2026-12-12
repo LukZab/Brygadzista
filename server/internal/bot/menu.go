@@ -44,7 +44,7 @@ var commandTable = []cmdDef{
 	{grpWpisy, "ostatni_wpis", "Pokaż ostatni wpis", "", "pokaż ostatni wpis", scopeGroup},
 	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup},
 	{grpWpisy, "usun_historie", "Usuń całą historię wpisów (zgoda obu osób)", "", "usuń całą historię wpisów (zgoda obu osób)", scopeGroup},
-	{grpStat, "statystyki", "Pokaż statystyki za tydzień, miesiąc, kwartał lub rok", "[tydzień|miesiąc|kwartał|rok]", "dni robocze na budowach i podział wpisów w bieżącym okresie", scopeGroup},
+	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup},
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup},
 	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów obu osób", scopeGroup},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę (należy do Ciebie)", scopeGroup},

@@ -397,6 +397,10 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 	if !strings.Contains(e.api.lastText(), "od 07.12") {
 		t.Fatalf("tydzień od poniedziałku: %q", e.api.lastText())
 	}
+	e.say(annaI, "/statystyki 10")
+	if !strings.Contains(e.api.lastText(), "ostatnie 10 dni") {
+		t.Fatalf("statystyki z liczbą dni: %q", e.api.lastText())
+	}
 	e.say(annaI, "/pomoc")
 	help := e.api.lastText()
 	for _, c := range commandTable {
