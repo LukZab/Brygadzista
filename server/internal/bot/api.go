@@ -334,6 +334,7 @@ type entryIn struct {
 	NewSite  string `json:"new_site"`
 	Crew     int    `json:"crew"`
 	CrewHost int    `json:"crew_host"`
+	Days     int    `json:"days"` // tylko dla rozliczenia częściowego (partial)
 }
 
 func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
@@ -364,9 +365,27 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	switch in.Type {
 	case core.TypeTogether, core.TypeAlone, core.TypeSolo, core.TypeSettlement:
-	case core.TypePartial: // tworzy je tylko bot (/rozlicz X); panel może je cofnąć albo przywrócić
-		if old := st.FindEntry(in.ID); old == nil || old.Type != core.TypePartial {
-			fail(w, 400, "rozliczenie częściowe dodaje się w grupie komendą /rozlicz X")
+	case core.TypePartial: // „Rozlicz X dni” — jak /rozlicz X w bocie
+		if old := st.FindEntry(in.ID); old != nil && old.Type == core.TypePartial {
+			if in.Days == 0 {
+				in.Days = old.Days
+			}
+			if in.Days < 1 || in.Days > 3660 {
+				fail(w, 400, "liczba dni do rozliczenia musi być od 1 do 3660")
+				return
+			}
+			break
+		}
+		lim := st.Balance
+		if lim < 0 {
+			lim = -lim
+		}
+		if lim == 0 {
+			fail(w, 400, "bilans wynosi 0 — nie ma czego rozliczać")
+			return
+		}
+		if in.Days < 1 || in.Days > lim {
+			fail(w, 400, fmt.Sprintf("liczba dni do rozliczenia musi być od 1 do %d", lim))
 			return
 		}
 	default:
@@ -432,15 +451,29 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	var curID string
 	wasSettlement := target != nil && target.Type == core.TypeSettlement && target.Status != core.StatusCancelled
 	var beforeDesc, beforeStatus string
-	if target != nil && in.Type == core.TypePartial { // strony i opis rozliczenia częściowego zostają z bota
-		actor, in.TargetID, note = target.ActorID, target.TargetID, target.Note
+	if in.Type == core.TypePartial {
+		if target != nil && target.Type == core.TypePartial { // strony i opis zostają jak przy utworzeniu
+			actor, in.TargetID, note = target.ActorID, target.TargetID, target.Note
+		} else { // nowe: odrabia dłużnik na rzecz drugiej osoby (bilans > 0 ⇒ osoba 1 ma do odpracowania)
+			actor, in.TargetID = st.U1ID, st.U2ID
+			if st.Balance < 0 {
+				actor, in.TargetID = st.U2ID, st.U1ID
+			}
+			if note == "" {
+				note = "Rozliczenie częściowe z panelu WWW"
+			}
+		}
+	}
+	days := 0
+	if in.Type == core.TypePartial {
+		days = in.Days
 	}
 	if target != nil {
 		beforeDesc, beforeStatus = b.entryDesc(target, st), target.Status
 		curID = target.ID
 		target.Date, target.Type, target.Status = in.Date, in.Type, in.Status
 		target.ActorID, target.TargetID, target.Note, target.SiteID = actor, in.TargetID, note, siteID
-		target.Crew, target.CrewHost = crew, crewHost
+		target.Crew, target.CrewHost, target.Days = crew, crewHost, days
 		if in.Status != core.StatusAuto {
 			target.AutoPending = false
 		}
@@ -450,7 +483,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 			id = core.NewEntryID(b.Now(), actor)
 		}
 		st.Entries = append(st.Entries, core.Entry{ID: id, Date: in.Date, Time: b.Now().Format("15:04"), Type: in.Type, Status: in.Status,
-			ActorID: actor, TargetID: in.TargetID, Note: note, SiteID: siteID, Crew: crew, CrewHost: crewHost, AutoPending: in.Status == core.StatusAuto})
+			ActorID: actor, TargetID: in.TargetID, Note: note, SiteID: siteID, Crew: crew, CrewHost: crewHost, Days: days, AutoPending: in.Status == core.StatusAuto})
 		curID = st.Entries[len(st.Entries)-1].ID
 	}
 	b.recalc(st)

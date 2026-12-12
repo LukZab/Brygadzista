@@ -109,7 +109,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/
 - **Cykl** — okres od ostatniego zera bilansu (rozliczenia).
 - **Pracownicy** — osoba może mieć ze sobą pracowników; ich dni liczą się do bilansu jak dni tej osoby.
 
-Teksty nie odmieniają imion, więc mają postać „A dla B”, „razem, dla B”, „Roboczodni: 3 (A: 2, B: 1)”. Liczby są odmieniane („1 dzień”, „2 dni”).
+Teksty nie odmieniają imion, więc mają postać „A dla B”, „razem, dla B”, „Dni robocze: 3 (A: 2, B: 1)”. Liczby są odmieniane („1 dzień”, „2 dni”).
 
 ---
 
@@ -205,7 +205,7 @@ Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba
 
 `http://brygadzista.local` — jeden plik HTML (`server/web/index.html`, bez zewnętrznych bibliotek). Trzy zakładki:
 
-- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i dni robocze” ze statystykami.
+- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i dni robocze” ze statystykami. Panel używa tych samych pojęć co bot: przyciski „➕ Nowy wpis” i „📄 Eksport wpisów (CSV)”; rodzaj wpisu „👥 Razem” (dla kogo) albo „🔧 Sam, dla …” (👤 siebie, czyli solo, albo druga osoba), a także „⚖️ Rozlicz na 0” i „💸 Rozlicz X dni” (X od 1 do |bilans|; odrabia osoba z długiem, strony ustawia serwer). Statystyki: tydzień (od poniedziałku), miesiąc, kwartał, rok, ostatnie X dni albo cały okres — jak `/statystyki`. Rozliczenia z panelu nie wymagają zgody drugiej osoby (panel działa tylko w sieci lokalnej), ale są ogłaszane w grupie.
 - **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, dwie osoby, bilans początkowy, godzina pytania, dni tygodnia, pracownicy włączani osobno dla każdej osoby i domyślne ekipy, święta, dni wolne, próg bilansu, podsumowanie miesięczne), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
 - **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, **aktualizacje programu i Alpine**, kopie dzienne, diagnostyka, **dziennik zmian**, backup ZIP (pobranie i przywracanie), eksport CSV. Panel jest responsywny (telefon: pasek zakładek na całą szerokość, większe pola i przyciski, okna jako arkusz od dołu, przewijane tabele).
 
@@ -318,7 +318,7 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 ## 13. Historia wersji
 
 ### W przygotowaniu
-Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lista_budow`), klawiatura z przyciskami grup, menu „/” z komendami administracji widocznymi tylko dla administratora, `/rozlicz X` (rozliczenie częściowe, typ wpisu `partial`), `/statystyki` za tydzień / miesiąc / kwartał / rok lub ostatnie X dni zamiast `/podsumowanie`, zgoda drugiej osoby przyciskiem. Stare nazwy komend nie działają (bot nie miał jeszcze użytkowników). Powrót do starszej wersji po użyciu `/rozlicz X` jest odradzany: starsza wersja nie zna typu `partial` i pominie go w bilansie.
+Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lista_budow`), klawiatura z przyciskami grup, menu „/” z komendami administracji widocznymi tylko dla administratora, `/rozlicz X` (rozliczenie częściowe, typ wpisu `partial`), `/statystyki` za tydzień / miesiąc / kwartał / rok lub ostatnie X dni zamiast `/podsumowanie`, zgoda drugiej osoby przyciskiem; panel WWW z tymi samymi nazwami, rodzajami wpisów („Razem”, „Sam, dla …”, „Rozlicz na 0”, „Rozlicz X dni”) i okresami statystyk. Stare nazwy komend nie działają (bot nie miał jeszcze użytkowników). Powrót do starszej wersji po użyciu `/rozlicz X` jest odradzany: starsza wersja nie zna typu `partial` i pominie go w bilansie.
 
 ### 2.1.1\nPytanie o pracowników włączane osobno dla każdej osoby; wyraźniejsze pola wyboru w panelu.\n\n### 2.2.0\nPodsumowanie miesięczne w grupie (`/podsumowanie`), dziennik zmian (panel i Telegram, migracja schematu do wersji 2), responsywny panel na telefon.\n\n### 2.1.0\nUsunięcie ESP32 z repozytorium, migracje schematu (`PRAGMA user_version`), kopie dzienne ZIP, diagnostyka i alarmy admina, powiadomienie o nowym wydaniu, święta i dni wolne, próg bilansu, wpisy z datą wstecz w bocie (do 7 dni), walidacja daty względem ostatniego rozliczenia (bot i panel), przyciski „Dla: …”.\n\n### 2.0.0 (serwerowa)
 Przepisanie na Go: bot, harmonogram, SQLite, panel WWW, awatary, instalator LXC/Alpine z mDNS, aktualizacje programu i Alpine z panelu i bota, teksty „A dla B”, pracownicy osób rozliczanych. Bez importu danych z ESP32.

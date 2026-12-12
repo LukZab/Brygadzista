@@ -401,7 +401,7 @@ func TestAPIPartialSettlement(t *testing.T) {
 	st := e.setup()
 	code, _, _ := e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-10", "type": "partial", "actor_id": annaI, "target_id": bartI}})
 	if code != 400 {
-		t.Fatalf("panel nie tworzy rozliczeń częściowych: %d", code)
+		t.Fatalf("przy bilansie 0 nie ma czego rozliczać: %d", code)
 	}
 	st.Entries = append(st.Entries,
 		core.Entry{ID: "a1", Date: "2026-12-08", Type: core.TypeAlone, ActorID: bartI, TargetID: annaI, Crew: 2, Status: core.StatusActive},
@@ -417,5 +417,18 @@ func TestAPIPartialSettlement(t *testing.T) {
 	}
 	if p := st.FindEntry("p1"); p.ActorID != annaI || p.Days != 2 {
 		t.Fatalf("strony rozliczenia zmienione: %+v", p)
+	}
+	// „Rozlicz X dni” z panelu: limit to |bilans|, strony ustawia serwer (dłużnik dla wierzyciela)
+	code, _, _ = e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-10", "type": "partial", "days": 4, "actor_id": bartI}})
+	if code != 400 {
+		t.Fatalf("rozliczenie ponad bilans: %d", code)
+	}
+	code, _, _ = e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-10", "type": "partial", "days": 2, "actor_id": bartI}})
+	if code != 200 || st.Balance != 1 {
+		t.Fatalf("rozliczenie 2 dni z panelu: %d, bilans %d", code, st.Balance)
+	}
+	last := st.Entries[len(st.Entries)-1]
+	if last.Type != core.TypePartial || last.ActorID != annaI || last.TargetID != bartI || last.Days != 2 {
+		t.Fatalf("nowe rozliczenie częściowe: %+v", last)
 	}
 }
