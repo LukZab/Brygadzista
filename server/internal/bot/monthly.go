@@ -16,13 +16,9 @@ func plusMinus(n int) string {
 	return fmt.Sprint(n)
 }
 
-// monthlyText buduje podsumowanie miesiąca ym ("RRRR-MM"); ok=false, gdy w miesiącu nie było wpisów.
-func (b *Bot) monthlyText(st *core.Instance, ym string) (text string, ok bool) {
-	t, err := time.Parse("2006-01", ym)
-	if err != nil {
-		return "", false
-	}
-	from, to := ym+"-01", ym+"-31"
+// periodSummary opisuje wpisy z okresu [from, to] (daty RRRR-MM-DD): podział wpisów, zmianę bilansu i dni robocze na budowach.
+// ok=false, gdy w okresie nie było wpisów.
+func (b *Bot) periodSummary(st *core.Instance, from, to string) (text string, ok bool) {
 	var total, together, alone, solo, delta int
 	for i := range st.Entries {
 		e := &st.Entries[i]
@@ -30,7 +26,7 @@ func (b *Bot) monthlyText(st *core.Instance, ym string) (text string, ok bool) {
 			continue
 		}
 		delta += e.Delta
-		if e.Status == core.StatusAuto || e.Type == core.TypeSettlement {
+		if e.Status == core.StatusAuto || e.Type == core.TypeSettlement || e.Type == core.TypePartial {
 			continue
 		}
 		total++
@@ -46,10 +42,10 @@ func (b *Bot) monthlyText(st *core.Instance, ym string) (text string, ok bool) {
 	if total == 0 {
 		return "", false
 	}
-	txt := fmt.Sprintf("📅 Podsumowanie: %s %d — %s\nWpisów: %d (razem: %d, sam dla drugiego: %d, solo: %d)\nZmiana bilansu w miesiącu: %s\nBilans teraz: %s",
-		monthNames[t.Month()-1], t.Year(), b.groupLabel(st), total, together, alone, solo, plusMinus(delta), b.balanceText(st))
+	txt := fmt.Sprintf("Wpisów: %d (razem: %d, sam dla drugiego: %d, solo: %d)\nZmiana bilansu w okresie: %s\nBilans teraz: %s",
+		total, together, alone, solo, plusMinus(delta), b.balanceText(st))
 	if rows := core.StatsRange(st, from, to); len(rows) > 0 {
-		txt += "\n\n🏗 Roboczodni na budowach:"
+		txt += "\n\n🏗 Dni robocze na budowach:"
 		all := 0
 		for _, r := range rows {
 			all += r.Total
@@ -64,13 +60,17 @@ func (b *Bot) monthlyText(st *core.Instance, ym string) (text string, ok bool) {
 	return txt, true
 }
 
-// sendMonthly wysyła podsumowanie na żądanie (/podsumowanie).
-func (b *Bot) sendMonthly(st *core.Instance, ym string) {
-	if txt, ok := b.monthlyText(st, ym); ok {
-		b.send(st.GroupID, txt, nil)
-		return
+// monthlyText buduje podsumowanie miesiąca ym ("RRRR-MM"); ok=false, gdy w miesiącu nie było wpisów.
+func (b *Bot) monthlyText(st *core.Instance, ym string) (text string, ok bool) {
+	t, err := time.Parse("2006-01", ym)
+	if err != nil {
+		return "", false
 	}
-	b.send(st.GroupID, "W poprzednim miesiącu nie było wpisów.", nil)
+	body, ok := b.periodSummary(st, ym+"-01", ym+"-31")
+	if !ok {
+		return "", false
+	}
+	return fmt.Sprintf("📅 Podsumowanie: %s %d — %s\n", monthNames[t.Month()-1], t.Year(), b.groupLabel(st)) + body, true
 }
 
 // checkMonthly — 1. dnia miesiąca od 9:00 wysyła podsumowanie poprzedniego miesiąca (raz). Wołać z zablokowanym b.mu.

@@ -361,8 +361,8 @@
             <label for="instanceSelect" style="margin:0;">Instancja</label>
             <span id="instAvatar" style="display:inline-flex;"></span>
             <select id="instanceSelect" style="width:auto; min-width:210px;" onchange="onInstanceChanged()"></select>
-            <button type="button" class="primary" onclick="openNewEntryModal()">+ Dodaj wpis</button>
-            <button type="button" onclick="exportSelectedInstanceCsv()">Eksportuj CSV</button>
+            <button type="button" class="primary" onclick="openNewEntryModal()">➕ Nowy wpis</button>
+            <button type="button" onclick="exportSelectedInstanceCsv()">📄 Eksport wpisów (CSV)</button>
           </div>
 
           <div class="toolbar-group">
@@ -398,7 +398,7 @@
         <div id="calendarGrid" class="cal-grid"></div>
       </div>
       <div class="card" style="margin-top:18px;">
-        <h2>Budowy i roboczodni</h2>
+        <h2>Budowy i dni robocze</h2>
         <div id="sitesBox"></div>
       </div>
     </section>
@@ -556,22 +556,33 @@
           <input type="date" id="entryDate" />
         </div>
         <div class="field">
-          <label for="entryType">Typ wpisu</label>
-          <select id="entryType" onchange="renderSiteSelect()"></select>
+          <label for="entryActor">Osoba (kto wpisuje)</label>
+          <select id="entryActor" onchange="refreshForOptions()"></select>
         </div>
       </div>
 
       <div class="row-2">
         <div class="field">
-          <label for="entryActor">Osoba (wykonawca / autor wpisu)</label>
-          <select id="entryActor" onchange="renderSiteSelect()"></select>
+          <label for="entryKind">Rodzaj wpisu</label>
+          <select id="entryKind" onchange="refreshForOptions()"></select>
         </div>
+        <div class="field" id="entryForField">
+          <label for="entryFor" id="entryForLabel">Dla kogo</label>
+          <select id="entryFor" onchange="renderSiteSelect()"></select>
+        </div>
+        <div class="field" id="entryDaysField" style="display:none;">
+          <label for="entryDays">Ile dni rozliczyć</label>
+          <input type="number" id="entryDays" min="1" max="999" step="1" value="1" />
+        </div>
+      </div>
+
+      <div class="row-2">
         <div class="field">
           <label for="entryStatus">Status wpisu</label>
           <select id="entryStatus">
-            <option value="active">active</option>
-            <option value="auto">auto</option>
-            <option value="cancelled">cancelled (cofnięty)</option>
+            <option value="active">aktywny</option>
+            <option value="auto">automatyczny</option>
+            <option value="cancelled">cofnięty</option>
           </select>
         </div>
       </div>
@@ -879,10 +890,10 @@
       } catch { showToast("Nie udało się zlecić odświeżenia"); }
     }
 
-    function entryTypeValue(e) {
-      if (e.type === "together") return `together|${e.target_id}`;
-      if (e.type === "alone") return `alone|${e.actor_id}|${e.target_id}`;
-      return e.type || "solo";
+    // Rodzaj wpisu jak w bocie: Razem (dla kogo) / Sam, dla … (siebie = solo, albo druga osoba) / rozliczenia.
+    function otherUser(uid) {
+      const inst = getActiveInstance() || {};
+      return Number(uid) === Number(inst.u1_id) ? Number(inst.u2_id) : Number(inst.u1_id);
     }
 
     function crewTag(n) { n = Number(n); return `(+${n} ${n === 1 ? "pracownik" : "pracowników"})`; }
@@ -895,36 +906,54 @@
           return `Razem${forW("k")}${userLabelById(item.target_id)}` + (Number(item.crew) ? `; ${userLabelById(guest)} ${crewTag(item.crew)}` : "") + (Number(item.crew_host) ? `; ${userLabelById(item.target_id)} ${crewTag(item.crew_host)}` : "");
         }
         case "alone": return `${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""} sam${forW("s")}${userLabelById(item.target_id)}`;
-        case "solo": return `Solo: ${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""}`;
-        case "settlement": return "Rozliczenie";
+        case "solo": return `${userLabelById(item.actor_id)} sam, dla siebie (solo)`;
+        case "settlement": return "Rozliczenie na 0";
+        case "partial": return `Rozliczenie częściowe: ${userLabelById(item.actor_id)} — ${Number(item.days || 0)} ${Number(item.days) === 1 ? "dzień" : "dni"}${forW("s")}${userLabelById(item.target_id)}`;
         default: return item.type || "?";
       }
     }
 
+    const ENTRY_KINDS = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
+
     function refreshTypeOptions() {
-      const sel = document.getElementById("entryType");
-      const inst = getActiveInstance() || {};
-      const u1 = inst.u1_id, u2 = inst.u2_id;
-      const a = userLabelById(u1), b = userLabelById(u2);
+      const sel = document.getElementById("entryKind");
       const cur = sel.value;
-      const opts = [
-        [`together|${u1}`, `👥 Razem${forW("k")}${a}`], [`together|${u2}`, `👥 Razem${forW("k")}${b}`],
-        [`alone|${u1}|${u2}`, `🔧 ${a} sam${forW("s")}${b}`], [`alone|${u2}|${u1}`, `🔧 ${b} sam${forW("s")}${a}`],
-        ["solo", "👤 Solo (bilans bez zmian)"], ["settlement", "⚖️ Rozliczenie (zeruje bilans)"]
-      ];
+      sel.innerHTML = ENTRY_KINDS.map(([v, t]) => `<option value="${v}">${escapeHtml(t)}</option>`).join("");
+      if (cur && ENTRY_KINDS.some((o) => o[0] === cur)) sel.value = cur;
+      refreshForOptions();
+    }
+
+    // Drugi krok jak w bocie: „Razem” → dla kogo pracowaliście; „Sam, dla …” → siebie (solo) albo druga osoba.
+    function refreshForOptions(selected) {
+      const inst = getActiveInstance() || {};
+      const kind = document.getElementById("entryKind").value;
+      const actor = Number(document.getElementById("entryActor").value || 0);
+      const sel = document.getElementById("entryFor");
+      const keep = selected !== undefined ? String(selected) : sel.value;
+      const forField = document.getElementById("entryForField");
+      document.getElementById("entryDaysField").style.display = kind === "partial" ? "" : "none";
+      let opts = [];
+      if (kind === "together") {
+        document.getElementById("entryForLabel").textContent = "Dla kogo pracowaliście";
+        opts = [inst.u1_id, inst.u2_id].filter(Boolean).map((u) => [String(u), `Dla: ${userLabelById(u)}`]);
+      } else if (kind === "alone") {
+        document.getElementById("entryForLabel").textContent = "Dla kogo";
+        opts = [["self", "👤 Siebie (solo)"], ["other", `🔧 ${userLabelById(otherUser(actor))}`]];
+      }
+      forField.style.display = opts.length ? "" : "none";
       sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${escapeHtml(t)}</option>`).join("");
-      if (cur && opts.some((o) => o[0] === cur)) sel.value = cur;
+      if (opts.some((o) => o[0] === keep)) sel.value = keep;
       renderSiteSelect();
     }
 
-    // Typ z formularza -> {type, actor, target}
+    // Formularz -> {type, actor, target}
     function parseTypeValue() {
-      const v = document.getElementById("entryType").value;
-      const p = v.split("|");
-      const formActor = Number(document.getElementById("entryActor").value || 0);
-      if (p[0] === "together") return { type: "together", actor: formActor, target: Number(p[1]) };
-      if (p[0] === "alone") return { type: "alone", actor: Number(p[1]), target: Number(p[2]) };
-      return { type: p[0], actor: formActor, target: 0 };
+      const kind = document.getElementById("entryKind").value;
+      const actor = Number(document.getElementById("entryActor").value || 0);
+      const forV = document.getElementById("entryFor").value;
+      if (kind === "together") return { type: "together", actor, target: Number(forV) };
+      if (kind === "alone") return forV === "other" ? { type: "alone", actor, target: otherUser(actor) } : { type: "solo", actor, target: 0 };
+      return { type: kind, actor, target: 0 };
     }
 
     // Pracownicy: wykonawca (alone/solo: osoba pracująca; together: gość, czyli nie gospodarz) i gospodarz (tylko statystyki).
@@ -936,7 +965,7 @@
       const inst = getActiveInstance() || {};
       const t = parseTypeValue();
       const row = document.getElementById("crewRow");
-      if (t.type === "settlement") { row.style.display = "none"; return; }
+      if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
       row.style.display = "";
       document.getElementById("crewOwnerLabel").textContent = userLabelById(crewOwnerOf(t, inst));
       const together = t.type === "together";
@@ -950,7 +979,7 @@
       const t = parseTypeValue();
       const row = document.getElementById("siteRow");
       updateCrewRow();
-      if (t.type === "settlement") { row.style.display = "none"; return; }
+      if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
       row.style.display = "";
       const owner = (t.type === "together" || t.type === "alone") ? t.target : t.actor;
       const keep = selectedId !== undefined ? String(selectedId) : sel.value;
@@ -967,17 +996,47 @@
       document.getElementById("entryNewSite").style.display = document.getElementById("entrySite").value === "new" ? "" : "none";
     }
 
+    // Okresy statystyk — te same co w bocie (/statystyki tydzień|miesiąc|kwartał|rok|X).
+    const STATS_PERIODS = [["week", "Tydzień"], ["month", "Miesiąc"], ["quarter", "Kwartał"], ["year", "Rok"], ["days", "Ostatnie X dni"], ["all", "Cały okres"]];
+    const MONTHS_PL = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
+    function isoDate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    function statsPeriodBounds(range, lastDays) {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      switch (range) {
+        case "week": { const d = new Date(today); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return { from: isoDate(d), to: isoDate(today) }; }
+        case "month": return { from: isoDate(new Date(today.getFullYear(), today.getMonth(), 1)), to: isoDate(today) };
+        case "quarter": return { from: isoDate(new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1)), to: isoDate(today) };
+        case "year": return { from: isoDate(new Date(today.getFullYear(), 0, 1)), to: isoDate(today) };
+        case "days": { const d = new Date(today); d.setDate(d.getDate() - lastDays); return { from: isoDate(d), to: isoDate(today) }; }
+        default: return { from: "", to: "" };
+      }
+    }
+    function statsPeriodLabel(range, lastDays, from, to) {
+      const now = new Date();
+      switch (range) {
+        case "week": return `ten tydzień, od ${from.slice(8, 10)}.${from.slice(5, 7)}`;
+        case "month": return `${MONTHS_PL[now.getMonth()]} ${now.getFullYear()}`;
+        case "quarter": return `${Math.floor(now.getMonth() / 3) + 1} kwartał ${now.getFullYear()}`;
+        case "year": return `rok ${now.getFullYear()}`;
+        case "days": return `ostatnie ${lastDays} dni (od ${from})`;
+        default: return "cały okres";
+      }
+    }
+
     function renderSitesCard() {
       const box = document.getElementById("sitesBox");
       if (!box) return;
       const inst = getActiveInstance() || {};
       if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz instancję.</div>`; return; }
-      const range = document.getElementById("statsRange")?.value || "all";
-      const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
+      const range = document.getElementById("statsRange")?.value || "month";
+      const daysInput = document.getElementById("statsDays");
+      const lastDays = Math.min(3660, Math.max(1, parseInt(daysInput?.value || "30", 10) || 30));
+      const { from, to } = statsPeriodBounds(range, lastDays);
       const stats = {};
       for (const e of (inst.entries || [])) {
-        if (e.status === "cancelled" || e.status === "auto" || e.type === "settlement" || !Number(e.site_id || 0)) continue;   // wpisy bez budowy nie wchodzą do statystyk
-        if (range === "month" && !String(e.date).startsWith(monthPrefix)) continue;
+        if (e.status === "cancelled" || e.status === "auto" || e.type === "settlement" || e.type === "partial" || !Number(e.site_id || 0)) continue;   // wpisy bez budowy nie wchodzą do statystyk
+        if ((from && String(e.date) < from) || (to && String(e.date) > to)) continue;
         const key = Number(e.site_id || 0);
         const s = stats[key] || (stats[key] = { total: 0, per: {}, entries: 0 });
         const guest = Number(e.target_id) === Number(inst.u1_id) ? inst.u2_id : inst.u1_id;
@@ -991,7 +1050,7 @@
         <tr><td>${escapeHtml(siteName(k))}</td><td>${escapeHtml(siteOwner(k))}</td>
         <td><b>${stats[k].total}</b></td><td>${stats[k].per[inst.u1_id] || 0}</td><td>${stats[k].per[inst.u2_id] || 0}</td><td>${stats[k].entries}</td></tr>`).join("");
       const statsHtml = rows
-        ? `<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Roboczodni</th><th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th><th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        ? `<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Dni robocze</th><th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th><th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<div class="hint">Brak wpisów w wybranym okresie.</div>`;
       const ownerBlock = (uid) => {
         const list = (inst.sites || []).filter((s) => Number(s.owner) === Number(uid));
@@ -1005,8 +1064,12 @@
       box.innerHTML = `
         <div class="grid-2">${[inst.u1_id, inst.u2_id].filter(Boolean).map(ownerBlock).join("")}</div>
         <hr style="border:0;border-top:1px solid var(--border);margin:6px 0 14px;" />
-        <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>Roboczodni na budowach</b>
-            <select id="statsRange" style="width:auto;" onchange="renderSitesCard()"><option value="all" ${range === "all" ? "selected" : ""}>cały okres</option><option value="month" ${range === "month" ? "selected" : ""}>miesiąc z kalendarza</option></select></div>${statsHtml}</div>`;
+        <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>📈 Statystyki: dni robocze na budowach</b>
+            <span style="display:flex;gap:6px;align-items:center;">
+              <select id="statsRange" style="width:auto;" onchange="renderSitesCard()">${STATS_PERIODS.map(([v, l]) => `<option value="${v}" ${range === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+              <input type="number" id="statsDays" min="1" max="3660" value="${lastDays}" style="width:80px;${range === "days" ? "" : "display:none;"}" onchange="renderSitesCard()" />
+            </span></div>
+          <div class="hint" style="margin-bottom:6px;">${escapeHtml(statsPeriodLabel(range, lastDays, from, to))}</div>${statsHtml}</div>`;
     }
 
     async function sitePost(path, body, okMsg) {
@@ -1052,7 +1115,7 @@
         .map((uid) => `<option value="${uid}">${escapeHtml(userLabelById(uid))}</option>`)
         .join("");
       if (selectedUid && candidates.includes(Number(selectedUid))) sel.value = String(selectedUid);
-      renderSiteSelect();
+      refreshForOptions();
     }
 
     function openDayModal(ymd) {
@@ -1087,7 +1150,7 @@
         <div class="day-entry-row">
           <div>
             <div style="font-weight:700;">${escapeHtml(e.note || "(bez nazwy budowy)")}</div>
-            <div style="color:var(--muted);">${escapeHtml(typeShortLabel(e))} · dodał(a): ${escapeHtml(userLabelById(e.actor_id))} · ${escapeHtml(e.status || "active")}</div>
+            <div style="color:var(--muted);">${escapeHtml(typeShortLabel(e))} · dodał(a): ${escapeHtml(userLabelById(e.actor_id))} · ${escapeHtml(({ active: "aktywny", auto: "automatyczny", cancelled: "cofnięty" })[e.status || "active"] || e.status)}</div>
           </div>
           <div style="display:flex; gap:6px; flex-shrink:0;">
             <button type="button" onclick='startEditEntry(${JSON.stringify(e)})'>Edytuj</button>
@@ -1102,9 +1165,11 @@
       document.getElementById("editEntryId").value = entry.id || "";
       document.getElementById("entryDate").value = entry.date || selectedDateStr;
       refreshTypeOptions();
-      document.getElementById("entryType").value = entryTypeValue(entry);
+      document.getElementById("entryKind").value = entry.type === "solo" ? "alone" : (entry.type || "together");
       document.getElementById("entryStatus").value = entry.status || "active";
       populateActorSelect(entry.actor_id);
+      document.getElementById("entryDays").value = Number(entry.days || 1);
+      refreshForOptions(entry.type === "together" ? entry.target_id : (entry.type === "alone" ? "other" : "self"));
       renderSiteSelect(entry.site_id || 0);
       document.getElementById("entryCrew").value = Number(entry.crew || 0);
       document.getElementById("entryCrewHost").value = Number(entry.crew_host || 0);
@@ -1131,7 +1196,7 @@
       if (!gid) { showToast("Najpierw skonfiguruj instancję (group_id)"); return; }
 
       const tv = parseTypeValue();
-      const siteSel = tv.type === "settlement" ? "0" : document.getElementById("entrySite").value;
+      const siteSel = (tv.type === "settlement" || tv.type === "partial") ? "0" : document.getElementById("entrySite").value;
       const payload = {
         group_id: gid,
         entry: {
@@ -1141,7 +1206,8 @@
           status: document.getElementById("entryStatus").value,
           actor_id: tv.actor,
           target_id: tv.target,
-          crew: tv.type === "settlement" ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
+          crew: (tv.type === "settlement" || tv.type === "partial") ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
+          days: tv.type === "partial" ? Math.max(1, Number(document.getElementById("entryDays").value || 1)) : 0,
           crew_host: tv.type === "together" ? Math.max(0, Math.min(9, Number(document.getElementById("entryCrewHost").value || 0))) : 0,
           site_id: siteSel === "new" || siteSel === "0" ? 0 : Number(siteSel),
           new_site: siteSel === "new" ? document.getElementById("entryNewSite").value.trim() : ""

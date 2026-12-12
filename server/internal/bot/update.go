@@ -63,6 +63,7 @@ func (b *Bot) adoptGroup(id int64, title string) *core.Instance {
 	st.CycleStartDate = b.today()
 	b.inst[id] = st
 	b.save(st)
+	go b.SyncCommands() // menu administratora w nowej grupie
 	return st
 }
 
@@ -82,9 +83,9 @@ func (b *Bot) seedAdmins(st *core.Instance) {
 
 func (b *Bot) greetNewGroup(st *core.Instance) {
 	b.seedAdmins(st)
-	b.send(st.GroupID, "Cześć! Brygadzista, Wasz rachmistrz 👷. Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dniówki.\n\n"+
+	b.send(st.GroupID, "Cześć! Brygadzista, Wasz rachmistrz 👷. Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dni robocze.\n\n"+
 		"Zapamiętuję osoby, które się tu odzywają. Widzę już: "+b.membersText(st)+".\n"+
-		"Gdy będą tu wszyscy, administrator wybiera osoby rozliczane komendą /uczestnicy (albo w panelu "+b.PanelURL+").\n"+
+		"Gdy będą tu wszyscy, administrator wybiera osoby rozliczane komendą /wybierz_osoby (albo w panelu "+b.PanelURL+").\n"+
 		"Wszystkie komendy: /pomoc", nil)
 }
 
@@ -210,8 +211,8 @@ func (b *Bot) processMessage(msg *tg.Message) {
 	}
 	if kind == 1 {
 		b.handleGroupCommand(st, fromID, cmd, arg)
-	} else if lc := commandForLabel(text); lc != "" {
-		b.handleGroupCommand(st, fromID, lc, "")
+	} else if g := groupForLabel(text); g != "" {
+		b.sendGroupMenu(st, g)
 	} else {
 		b.handleFreeText(st, fromID, text)
 	}

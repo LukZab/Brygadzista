@@ -2,14 +2,14 @@ package core
 
 // EntryConflict sprawdza reguły dnia i zwraca komunikat (pusty = brak konfliktu).
 // Wpis wspólny wyklucza inne wpisy tego dnia; każda osoba ma najwyżej jeden wpis dziennie
-// (dozwolone: wspólny, solo+solo, solo + „sam na rzecz drugiego”). Wpisy auto, cofnięte i rozliczenia nie liczą się.
+// (dozwolone: wspólny, solo+solo, solo + „sam na rzecz drugiego”). Wpisy auto, cofnięte i rozliczenia (pełne i częściowe) nie liczą się.
 func EntryConflict(st *Instance, date, typ string, actor int64, excludeID string, name Namer) string {
 	for i := range st.Entries {
 		e := &st.Entries[i]
 		if e.ID == excludeID || e.Date != date {
 			continue
 		}
-		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement {
+		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial {
 			continue
 		}
 		if e.Type == TypeTogether {

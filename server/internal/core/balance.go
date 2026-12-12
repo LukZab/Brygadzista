@@ -6,6 +6,15 @@ import "time"
 // Znak zależy od ID osób (nie od slotów), więc zamiana kolejności osób nie przekłamuje historii.
 // Wartość bezwzględna = 1 + pracownicy wykonawcy (gościa przy together).
 func CalcDelta(e *Entry, st *Instance) int {
+	if e.Type == TypePartial { // dłużnik oddaje Days dni: bilans zbliża się do zera
+		switch e.ActorID {
+		case st.U1ID:
+			return -e.Days
+		case st.U2ID:
+			return e.Days
+		}
+		return 0
+	}
 	if e.Type != TypeTogether && e.Type != TypeAlone {
 		return 0
 	}

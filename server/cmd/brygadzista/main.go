@@ -96,9 +96,7 @@ func main() {
 		log.Fatalf("getMe (sprawdź token i dostęp do internetu): %v", err)
 	}
 	b.SetBotInfo(me.Username, me.ID, me.CanReadAllGroupMessages)
-	if err := client.SetMyCommands(bot.BotCommands()); err != nil {
-		log.Println("setMyCommands:", err)
-	}
+	b.SyncCommands() // menu „/”: zwykłe komendy w grupach, komplet dla administratora
 	if cfg.AdminID == 0 {
 		code := fmt.Sprintf("%06d", rand.Intn(1000000))
 		b.SetPairCode(code)

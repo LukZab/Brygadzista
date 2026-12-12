@@ -18,8 +18,7 @@ func inlineOf(pairs [][2]string) tg.Inline {
 
 func (b *Bot) typeKb() tg.Inline {
 	return tg.Inline{
-		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla drugiego", Data: "e:o"}},
-		{{Text: "👤 Solo", Data: "e:x"}},
+		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla …", Data: "e:o"}},
 	}
 }
 
@@ -77,6 +76,17 @@ func (b *Bot) showHostPrompt(st *core.Instance, a *await) {
 		{{Text: "Anuluj", Data: "c"}},
 	}
 	b.prompt(st, a, b.name(a.actor)+", dla kogo dziś pracowaliście?", kb)
+}
+
+// showForWhomPrompt — „Sam, dla …”: dla siebie (solo) albo dla drugiej osoby.
+func (b *Bot) showForWhomPrompt(st *core.Instance, a *await) {
+	a.step = awForWhom
+	other := st.OtherUser(a.actor)
+	kb := tg.Inline{
+		{{Text: "👤 Siebie (solo)", Data: "o:s"}, {Text: "🔧 " + b.name(other), Data: "o:o"}},
+		{{Text: "Anuluj", Data: "c"}},
+	}
+	b.prompt(st, a, b.name(a.actor)+", dla kogo pracowałeś(-aś) sam(a)?", kb)
 }
 
 // prompt edytuje wiadomość z pytaniem (albo wysyła nową i zapamiętuje jej id).
@@ -248,10 +258,8 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 		a.typ = core.TypeTogether
 		b.showHostPrompt(st, a)
 	case 'o':
-		a.typ = core.TypeAlone
-		a.target = st.OtherUser(from)
-		b.afterTypeChosen(st, a)
-	default:
+		b.showForWhomPrompt(st, a)
+	default: // 'x' — solo (przycisk ze starszych wiadomości)
 		a.typ = core.TypeSolo
 		a.target = 0
 		b.afterTypeChosen(st, a)
@@ -264,7 +272,7 @@ func (b *Bot) duplicateReason(st *core.Instance, date string, actor int64, kind 
 		typ = core.TypeSolo
 	}
 	if r := core.EntryConflict(st, date, typ, actor, "", b.name); r != "" {
-		return r + "\nJeśli to pomyłka, użyj /cofnij."
+		return r + "\nJeśli to pomyłka, użyj /cofnij_wpis."
 	}
 	return ""
 }
@@ -304,22 +312,35 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.handleMenuChoice(st, from, data[2], cq.ID)
 		return
 	}
-	if len(data) > 2 && (strings.HasPrefix(data, "s:") || strings.HasPrefix(data, "r:")) {
+	if strings.HasPrefix(data, "m:") { // przycisk czynności z menu grupy
 		b.answer(cq.ID, "")
-		code := data[2:]
-		cmd, label := "/statystyki", "Statystyki — przygotowuję…"
-		if data[0] == 'r' {
-			cmd, label = "/eksport", "Eksport — przygotowuję…"
+		if data == "m:rozlicz_dni" {
+			b.askSettleDays(st, from)
+			return
 		}
-		b.edit(chat, mid, label, nil)
-		arg := code
-		switch code {
+		b.handleGroupCommand(st, from, "/"+data[2:], "")
+		return
+	}
+	if strings.HasPrefix(data, "z:") || strings.HasPrefix(data, "q:") {
+		b.handleSettleCallback(st, cq)
+		return
+	}
+	if len(data) > 2 && strings.HasPrefix(data, "s:") {
+		b.answer(cq.ID, "")
+		b.handleGroupCommand(st, from, "/statystyki", data[2:])
+		return
+	}
+	if len(data) > 2 && strings.HasPrefix(data, "r:") {
+		b.answer(cq.ID, "")
+		b.edit(chat, mid, "Eksport — przygotowuję…", nil)
+		arg := data[2:]
+		switch arg {
 		case "m":
 			arg = "miesiąc"
 		case "a":
 			arg = "całość"
 		}
-		b.handleGroupCommand(st, from, cmd, arg)
+		b.handleGroupCommand(st, from, "/eksport_wpisow", arg)
 		return
 	}
 	if strings.HasPrefix(data, "k:") && len(data) > 4 { // zgoda autora na cofnięcie jego wpisu
@@ -421,13 +442,19 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 
 	a := b.awFor(st, from)
 	if a == nil || !a.active || a.promptMsg != mid {
-		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /wpis.")
+		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /nowy_wpis.")
 		return
 	}
 	if data == "c" {
+		step := a.step
 		*a = await{}
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /wpis.", nil)
+		switch step {
+		case awSettleDays, awNewSite:
+			b.edit(chat, mid, "Anulowane.", nil)
+		default:
+			b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /nowy_wpis.", nil)
+		}
 		return
 	}
 	switch {
@@ -447,6 +474,14 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.answer(cq.ID, "")
 		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", b.typeKb())
 		return
+	case strings.HasPrefix(data, "o:") && a.step == awForWhom:
+		if data == "o:o" {
+			a.typ, a.target = core.TypeAlone, st.OtherUser(a.actor)
+		} else {
+			a.typ, a.target = core.TypeSolo, 0
+		}
+		b.answer(cq.ID, "")
+		b.afterTypeChosen(st, a)
 	case strings.HasPrefix(data, "h:") && a.step == awHost:
 		a.typ = core.TypeTogether
 		if data == "h:1" {
