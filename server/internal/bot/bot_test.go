@@ -221,7 +221,7 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 		st.GetOrCreateSite(bartI, n) // budowy właściciela listy (B: wpis na rzecz B)
 	}
 	e.say(annaI, "/nowy_wpis")
-	e.clickLast(annaI, "🔧 Sam, dla drugiego")
+	e.clickLast(annaI, "🔧 Sam, dla …")
 	if !strings.Contains(e.api.lastText(), "Ilu pracowników") || e.api.buttons()["Jak zwykle: +1"] != "w:1" {
 		t.Fatalf("pytanie o pracowników: %q %v", e.api.lastText(), e.api.buttons())
 	}

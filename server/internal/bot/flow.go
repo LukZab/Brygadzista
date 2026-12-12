@@ -18,7 +18,7 @@ func inlineOf(pairs [][2]string) tg.Inline {
 
 func (b *Bot) typeKb() tg.Inline {
 	return tg.Inline{
-		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla drugiego", Data: "e:o"}},
+		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla …", Data: "e:o"}},
 		{{Text: "👤 Solo", Data: "e:x"}},
 	}
 }
