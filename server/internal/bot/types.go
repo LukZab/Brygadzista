@@ -44,6 +44,7 @@ const (
 	awType
 	awDay
 	awHost
+	awForWhom // „Sam, dla …”: siebie (solo) czy druga osoba
 	awCrew
 	awNote
 	awNewSite

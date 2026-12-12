@@ -364,7 +364,8 @@ func TestAuditLog(t *testing.T) {
 		t.Fatalf("dziennik: %d %v", code, m)
 	}
 	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "👤 Solo")
+	e.clickLast(bartI, "🔧 Sam, dla …")
+	e.clickLast(bartI, "👤 Siebie (solo)")
 	e.say(bartI, "Dolnych Młynów 10")
 	_, m, _ = e.http("GET", "/api/audit", nil)
 	rows, _ = m["rows"].([]any)

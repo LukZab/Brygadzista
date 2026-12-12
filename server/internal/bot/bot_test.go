@@ -222,6 +222,13 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 	}
 	e.say(annaI, "/nowy_wpis")
 	e.clickLast(annaI, "🔧 Sam, dla …")
+	if _, ok := e.api.buttons()["👤 Siebie (solo)"]; !ok {
+		t.Fatalf("„Sam, dla …” pyta: siebie czy druga osoba: %v", e.api.buttons())
+	}
+	if _, ok := e.api.buttons()["👤 Solo"]; ok {
+		t.Fatal("osobny przycisk Solo nie istnieje")
+	}
+	e.clickLast(annaI, "🔧 "+e.b.name(bartI))
 	if !strings.Contains(e.api.lastText(), "Ilu pracowników") || e.api.buttons()["Jak zwykle: +1"] != "w:1" {
 		t.Fatalf("pytanie o pracowników: %q %v", e.api.lastText(), e.api.buttons())
 	}
@@ -249,7 +256,7 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 	}
 	// drugi wpis tego samego dnia tej samej osoby: odrzucony
 	e.say(annaI, "/nowy_wpis")
-	e.clickLast(annaI, "👤 Solo")
+	e.clickLast(annaI, "🔧 Sam, dla …") // reguła dnia sprawdzana już przy wyborze rodzaju
 	if !strings.Contains(e.api.lastText(), "ma już wpis z tego dnia") {
 		t.Fatalf("reguła dnia: %q", e.api.lastText())
 	}
@@ -485,7 +492,8 @@ func TestSchedule(t *testing.T) {
 	}
 	// poprawa wczorajszego wpisu przez Annę: razem u Bartka
 	e.clickLast(annaI, "✏️ Popraw wczorajszy wpis")
-	e.clickLast(annaI, "👤 Solo")
+	e.clickLast(annaI, "🔧 Sam, dla …")
+	e.clickLast(annaI, "👤 Siebie (solo)")
 	e.say(annaI, "Hala X")
 	fixed := st.FindEntry("auto_2026-12-10_" + fmt.Sprint(annaI))
 	if fixed == nil || fixed.Status != core.StatusActive || fixed.Note != "Hala X" || fixed.AutoPending {
@@ -617,7 +625,8 @@ func TestBackdatedEntry(t *testing.T) {
 	if !strings.Contains(e.api.lastText(), yesterday) {
 		t.Fatalf("po wyborze dnia: %q", e.api.lastText())
 	}
-	e.clickLast(bartI, "👤 Solo")
+	e.clickLast(bartI, "🔧 Sam, dla …")
+	e.clickLast(bartI, "👤 Siebie (solo)")
 	e.say(bartI, "Dolnych Młynów 10")
 	if len(st.Entries) != 1 || st.Entries[0].Date != yesterday || st.Entries[0].Type != core.TypeSolo {
 		t.Fatalf("wpis za wczoraj: %+v", st.Entries)
@@ -626,7 +635,7 @@ func TestBackdatedEntry(t *testing.T) {
 	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "📅 Inny dzień")
 	e.click(bartI, "d:"+yesterday, e.api.last().id)
-	e.clickLast(bartI, "👤 Solo")
+	e.clickLast(bartI, "🔧 Sam, dla …") // reguła dnia sprawdzana już przy wyborze rodzaju
 	if !strings.Contains(e.api.lastText(), "ma już wpis z tego dnia") {
 		t.Fatalf("duplikat: %q", e.api.lastText())
 	}

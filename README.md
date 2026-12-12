@@ -152,7 +152,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 osobodni ⇒ bilans
 |---|---|---|---|
 | Bilans | `/bilans` | uprawnieni | bilans, kto komu, początek cyklu |
 | Bilans | `/rozlicz [X]` | rozliczani | bez liczby: pytanie „Rozliczyć bilans na 0?”, po potwierdzeniu — rozliczenie (zeruje bilans, nowy cykl); z liczbą X: rozliczenie częściowe X dni (1…\|bilans\|). Zawsze za zgodą obu osób |
-| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś (razem / sam dla drugiego / solo); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
+| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem” albo „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
 | Wpisy | `/ostatni_wpis` | uprawnieni | ostatni wpis |
 | Wpisy | `/cofnij_wpis` | uprawnieni | cofnięcie ostatniego wpisu |
 | Wpisy | `/usun_historie` | rozliczani | usunięcie całej historii — zgoda obu |
@@ -176,7 +176,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 osobodni ⇒ bilans
 
 „Uprawnieni” = dwie osoby rozliczane i admin; reszta grupy jest ignorowana. Komendy w czacie prywatnym obsługuje tylko admin.
 
-**Przepływ wpisu:** typ (razem / sam dla drugiego / solo) → przy „razem”: „dla kogo dziś pracowaliście?” → *(gdy włączono pracowników)* „ilu pracowników?” (`Brak`, `+1`…`+5`, `Jak zwykle: +N`) → budowa → zapis „✅ Zapisane (data): … Bilans: …”. Lista budowy: 5 ostatnio użytych budów właściciela, `🔍 Szukaj budowy`, `➕ Nowa budowa`, `Bez budowy`. Wyszukiwanie po fragmencie nazwy ignoruje wielkość liter i polskie znaki („mlynow” znajdzie „Młynów”), do 8 wyników.
+**Przepływ wpisu:** typ (`👥 Razem` / `🔧 Sam, dla …`) → przy „Sam, dla …”: `👤 Siebie (solo)` albo imię drugiej osoby (sam dla drugiego) → przy „razem”: „dla kogo dziś pracowaliście?” → *(gdy włączono pracowników)* „ilu pracowników?” (`Brak`, `+1`…`+5`, `Jak zwykle: +N`) → budowa → zapis „✅ Zapisane (data): … Bilans: …”. Lista budowy: 5 ostatnio użytych budów właściciela, `🔍 Szukaj budowy`, `➕ Nowa budowa`, `Bez budowy`. Wyszukiwanie po fragmencie nazwy ignoruje wielkość liter i polskie znaki („mlynow” znajdzie „Młynów”), do 8 wyników.
 
 **Cofanie** (`/cofnij_wpis`): swój wpis cofa autor; wspólny — każda z dwóch osób; cudzy — admin od razu, osoba rozliczana tylko **za zgodą autora** (przyciski Zgoda / Odmowa).
 

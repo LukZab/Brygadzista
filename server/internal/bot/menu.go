@@ -40,7 +40,7 @@ type cmdDef struct {
 var commandTable = []cmdDef{
 	{grpBilans, "bilans", "Pokaż aktualny bilans", "", "aktualny bilans i początek cyklu", scopeGroup},
 	{grpBilans, "rozlicz", "Rozlicz bilans: na 0 albo podaną liczbę dni", "[X]", "bez liczby pyta, czy rozliczyć bilans na 0; z liczbą X rozlicza X dni (zgoda obu osób)", scopeGroup},
-	{grpWpisy, "nowy_wpis", "Dodaj nowy wpis", "", "dodaj wpis za dziś lub do 7 dni wstecz (razem / sam dla drugiego / solo)", scopeGroup},
+	{grpWpisy, "nowy_wpis", "Dodaj nowy wpis", "", "dodaj wpis za dziś lub do 7 dni wstecz (razem albo sam: dla siebie lub dla drugiej osoby)", scopeGroup},
 	{grpWpisy, "ostatni_wpis", "Pokaż ostatni wpis", "", "pokaż ostatni wpis", scopeGroup},
 	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup},
 	{grpWpisy, "usun_historie", "Usuń całą historię wpisów (zgoda obu osób)", "", "usuń całą historię wpisów (zgoda obu osób)", scopeGroup},
