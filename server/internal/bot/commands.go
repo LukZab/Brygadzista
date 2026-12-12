@@ -32,23 +32,6 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		*a = await{active: true, step: awNewSite, actor: uid}
 		a.promptMsg = b.send(st.GroupID, b.name(uid)+", napisz nazwę nowej budowy"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 		return
-	case "/wspolna_budowa":
-		if !st.IsParticipant(uid) && !admin {
-			b.send(st.GroupID, "Budowy oznaczają osoby rozliczane w tej grupie albo administrator.", nil)
-			return
-		}
-		var kb tg.Inline
-		for _, s := range st.Sites {
-			if !s.Shared && (admin || s.OwnerID == uid) {
-				kb = append(kb, []tg.Button{{Text: s.Name + " (" + b.name(s.OwnerID) + ")", Data: "g:" + strconv.Itoa(int(s.ID))}})
-			}
-		}
-		if len(kb) == 0 {
-			b.send(st.GroupID, "Nie masz prywatnych budów do oznaczenia. Nową wspólną budowę dodasz komendą /nowa_budowa.", nil)
-			return
-		}
-		b.send(st.GroupID, "Którą budowę oznaczyć jako 🤝 wspólną? Praca na niej nie będzie tworzyć długu, a widzieć ją będą obie osoby.", kb)
-		return
 	case "/odswiez_dane":
 		if !admin {
 			b.send(st.GroupID, "Odświeżanie danych zleca administrator.", nil)

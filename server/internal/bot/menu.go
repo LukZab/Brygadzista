@@ -48,7 +48,6 @@ var commandTable = []cmdDef{
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup},
 	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów obu osób", scopeGroup},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup},
-	{grpBudowy, "wspolna_budowa", "Oznacz budowę jako wspólną", "", "przenieś swoją budowę do 🤝 wspólnych (praca na niej nie tworzy długu)", scopeGroup},
 	{grpPomoc, "pomoc", "Pokaż opis bota i wszystkich komend", "", "ten opis", scopeGroup},
 	{grpPomoc, "menu", "Pokaż przyciski pod polem wpisywania", "", "pokaż przyciski pod polem wpisywania", scopeGroup},
 	{grpPomoc, "anuluj", "Przerwij bieżący krok", "", "przerwij bieżący krok", scopeGroup},
@@ -145,10 +144,7 @@ func groupMenu(group string) (string, tg.Inline) {
 			{btn("📄 Eksport do pliku", "m:eksport_wpisow")},
 		}
 	case grpBudowy:
-		return "🏗 Budowy — co zrobić?", tg.Inline{
-			{btn("📋 Lista", "m:lista_budow"), btn("➕ Nowa", "m:nowa_budowa")},
-			{btn("🤝 Oznacz jako wspólną", "m:wspolna_budowa")},
-		}
+		return "🏗 Budowy — co zrobić?", tg.Inline{{btn("📋 Lista", "m:lista_budow"), btn("➕ Nowa", "m:nowa_budowa")}}
 	}
 	return "", nil
 }

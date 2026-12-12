@@ -85,7 +85,7 @@ func TestJointOnePersonNewSharedSite(t *testing.T) {
 	}
 }
 
-func TestNewSiteKindAndMarkShared(t *testing.T) {
+func TestNewSiteKind(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
 	e.say(bartI, "/nowa_budowa")
@@ -97,17 +97,14 @@ func TestNewSiteKindAndMarkShared(t *testing.T) {
 	if len(st.Sites) != 1 || st.Sites[0].Shared || st.Sites[0].OwnerID != bartI {
 		t.Fatalf("budowa prywatna: %+v", st.Sites)
 	}
-	e.say(annaI, "/wspolna_budowa")
-	if !strings.Contains(e.api.lastText(), "Nie masz prywatnych budów") {
-		t.Fatalf("cudza budowa niewidoczna: %q", e.api.lastText())
-	}
-	e.say(bartI, "/wspolna_budowa")
-	e.clickLast(bartI, "Garaż (Bartek Nowak)")
-	if !st.Sites[0].Shared {
-		t.Fatal("oznaczenie jako wspólnej")
+	e.say(annaI, "/nowa_budowa")
+	e.say(annaI, "Hala")
+	e.clickLast(annaI, "🤝 Wspólna")
+	if len(st.Sites) != 2 || !st.Sites[1].Shared {
+		t.Fatalf("budowa wspólna: %+v", st.Sites)
 	}
 	e.say(annaI, "/lista_budow")
-	if !strings.Contains(e.api.lastText(), "🤝 Wspólne:\n• Garaż") {
+	if !strings.Contains(e.api.lastText(), "🤝 Wspólne:\n• Hala") || !strings.Contains(e.api.lastText(), "Bartek Nowak:\n• Garaż") {
 		t.Errorf("lista budów: %q", e.api.lastText())
 	}
 }

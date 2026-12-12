@@ -405,25 +405,6 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.handleGroupCommand(st, from, "/eksport_wpisow", arg)
 		return
 	}
-	if strings.HasPrefix(data, "g:") { // oznaczenie budowy jako wspólnej
-		id, _ := strconv.Atoi(data[2:])
-		s := st.FindSite(uint16(id))
-		admin := from == b.cfg.AdminID
-		if s == nil || s.Shared || (!admin && s.OwnerID != from) {
-			b.answer(cq.ID, "Tej budowy nie możesz oznaczyć — wybiera właściciel albo administrator.")
-			return
-		}
-		if msg := st.MoveSite(s.ID, 0, true); msg != "" {
-			b.answer(cq.ID, "")
-			b.edit(chat, mid, msg, nil)
-			return
-		}
-		b.save(st)
-		b.audit("telegram", from, st.GroupID, "budowa wspólna", s.Name)
-		b.answer(cq.ID, "")
-		b.edit(chat, mid, "🤝 Budowa „"+s.Name+"” jest teraz wspólna.", nil)
-		return
-	}
 	if strings.HasPrefix(data, "k:") && len(data) > 4 { // zgoda autora na cofnięcie jego wpisu
 		yes := data[2] == 'y'
 		eid := data[4:]
