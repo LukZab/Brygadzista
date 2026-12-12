@@ -433,7 +433,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 	if !strings.HasPrefix(adm, group+",") || !strings.HasSuffix(adm, "wybierz_osoby,bilans_poczatkowy,odswiez_dane") {
 		t.Fatalf("menu administratora w grupie: %s", adm)
 	}
-	if p := names(fmt.Sprintf("chat:%d:0", admin)); p != "odswiez_dane,przeglad_grup,aktualizuj,id" {
+	if p := names(fmt.Sprintf("chat:%d:0", admin)); p != "odswiez_dane,przeglad_grup,aktualizuj,pomoc,menu,id" {
 		t.Fatalf("menu prywatne administratora: %s", p)
 	}
 }
@@ -655,5 +655,50 @@ func TestBackdatedEntry(t *testing.T) {
 	kb := e.b.dayPickerKb(st)
 	if len(kb) != 2 {
 		t.Fatalf("po rozliczeniu wczoraj tylko ten dzień jest do wyboru: %+v", kb)
+	}
+}
+
+func TestAdminPrivateMenuButtons(t *testing.T) {
+	e := newEnv(t)
+	e.priv(admin, "/start 123456")
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 {
+		t.Fatalf("brak klawiatury po sparowaniu: %#v", e.api.last().markup)
+	}
+	e.priv(admin, "/start")
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 || kb[0][0] != kbPrivAdmin {
+		t.Fatalf("brak klawiatury w czacie prywatnym: %#v", e.api.last().markup)
+	}
+	e.priv(admin, kbPrivAdmin)
+	btns := e.api.buttons()
+	for _, want := range []string{"a:przeglad_grup", "a:odswiez_dane", "a:aktualizuj", "a:id"} {
+		found := false
+		for _, d := range btns {
+			found = found || d == want
+		}
+		if !found {
+			t.Fatalf("menu administracji bez %s: %v", want, btns)
+		}
+	}
+	e.uid++
+	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "p", From: e.user(admin), Data: "a:id",
+		Message: &tg.Message{MessageID: 1, Chat: tg.Chat{ID: admin, Type: "private"}}}})
+	if !strings.Contains(e.api.lastText(), "Twoje ID") {
+		t.Fatalf("przycisk Moje ID: %q", e.api.lastText())
+	}
+	e.priv(admin, kbPrivHelp)
+	help := e.api.lastText()
+	for _, c := range commandTable {
+		if c.Group == grpAdmin && !strings.Contains(help, "/"+c.Name) {
+			t.Errorf("pomoc prywatna nie wymienia /%s", c.Name)
+		}
+	}
+	// obcy nie dostaje menu ani nie uruchamia czynności
+	n := len(e.api.log)
+	e.priv(annaI, kbPrivAdmin)
+	e.uid++
+	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "q", From: e.user(annaI), Data: "a:przeglad_grup",
+		Message: &tg.Message{MessageID: 1, Chat: tg.Chat{ID: annaI, Type: "private"}}}})
+	if len(e.api.log) != n {
+		t.Fatalf("menu administracji dla osoby spoza administracji: %q", e.api.lastText())
 	}
 }

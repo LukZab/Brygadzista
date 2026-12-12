@@ -90,12 +90,19 @@ func (b *Bot) SyncCommands() {
 	if adminID == 0 {
 		return
 	}
-	priv := append(commandsFor(scopeAdminPrivate), tg.Command{Command: "id", Description: "Pokaż moje ID"})
+	priv := append(commandsFor(scopeAdminPrivate), privateExtra...)
 	set(priv, &tg.CommandScope{Type: "chat", ChatID: adminID})
 	full := commandsFor(scopeGroup | scopeAdminGroup)
 	for _, g := range groups {
 		set(full, &tg.CommandScope{Type: "chat_member", ChatID: g, UserID: adminID})
 	}
+}
+
+// privateExtra — komendy czatu prywatnego administratora spoza grupy Administracja (menu „/” i /pomoc).
+var privateExtra = []tg.Command{
+	{Command: "pomoc", Description: "Pokaż przegląd grup i opis komend"},
+	{Command: "menu", Description: "Pokaż przyciski pod polem wpisywania"},
+	{Command: "id", Description: "Pokaż moje ID"},
 }
 
 // Klawiatura pod polem wpisywania: przyciski grup; każdy (poza Pomocą) otwiera przyciski czynności tej grupy.
@@ -149,6 +156,49 @@ func groupMenu(group string) (string, tg.Inline) {
 	return "", nil
 }
 
+// Czat prywatny administratora: klawiatura z przyciskiem Administracji (otwiera przyciski czynności) i Pomocy.
+const (
+	kbPrivAdmin = "🛠 Administracja"
+	kbPrivHelp  = "❓ Pomoc"
+)
+
+func privateKb() tg.ReplyKB { return tg.ReplyKB{{kbPrivAdmin, kbPrivHelp}} }
+
+// adminMenu — przyciski czynności administracji w czacie prywatnym (callback "a:<komenda>").
+func adminMenu() (string, tg.Inline) {
+	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
+	return "🛠 Administracja — co zrobić?", tg.Inline{
+		{btn("📋 Przegląd grup", "a:przeglad_grup"), btn("🔄 Odśwież dane", "a:odswiez_dane")},
+		{btn("⬆️ Aktualizuj", "a:aktualizuj"), btn("🆔 Moje ID", "a:id")},
+	}
+}
+
+// privateHelp — opis przycisków i komend czatu prywatnego administratora.
+func privateHelp() string {
+	var sb strings.Builder
+	sb.WriteString("Przyciski pod polem wpisywania: „" + kbPrivAdmin + "” otwiera przyciski czynności, „" + kbPrivHelp + "” pokazuje ten opis.\n\nKomendy w czacie prywatnym:\n")
+	var group []string
+	for _, c := range commandTable {
+		if c.Group != grpAdmin {
+			continue
+		}
+		if c.Scope&scopeAdminPrivate == 0 {
+			group = append(group, "/"+c.Name)
+			continue
+		}
+		sb.WriteString("/" + c.Name)
+		if c.Args != "" {
+			sb.WriteString(" " + c.Args)
+		}
+		sb.WriteString(" — " + strings.TrimSuffix(c.Help, " (czat prywatny)") + "\n")
+	}
+	for _, c := range privateExtra {
+		sb.WriteString("/" + c.Command + " — " + strings.ToLower(c.Description[:1]) + c.Description[1:] + "\n")
+	}
+	sb.WriteString("\nW grupie (tylko administrator): " + strings.Join(group, ", "))
+	return sb.String()
+}
+
 func (b *Bot) sendGroupMenu(st *core.Instance, group string) {
 	if group == grpPomoc {
 		b.sendHelp(st)
@@ -186,7 +236,7 @@ func helpCommands() string {
 		}
 		sb.WriteString(" — " + c.Help + "\n")
 	}
-	sb.WriteString("\nAdministracja (tylko administrator): " + strings.Join(admin, ", "))
+	sb.WriteString("\nAdministracja (tylko administrator; przyciski w czacie prywatnym z botem): " + strings.Join(admin, ", "))
 	return sb.String()
 }
 

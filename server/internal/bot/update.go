@@ -179,6 +179,8 @@ func (b *Bot) processMessage(msg *tg.Message) {
 	if chat.Type == "private" {
 		if kind == 1 {
 			b.handlePrivate(fromID, fname, cmd, arg)
+		} else {
+			b.handlePrivateText(fromID, text)
 		}
 		return
 	}
@@ -257,7 +259,7 @@ func (b *Bot) ProcessUpdate(u tg.Update) {
 		b.processMessage(u.Message)
 	case u.CallbackQuery != nil:
 		cq := u.CallbackQuery
-		if cq.Message != nil && cq.Message.Chat.Type == "private" && strings.HasPrefix(cq.Data, "u:") {
+		if cq.Message != nil && cq.Message.Chat.Type == "private" && (strings.HasPrefix(cq.Data, "u:") || strings.HasPrefix(cq.Data, "a:")) {
 			b.handleAdminCallback(cq)
 		} else {
 			b.handleCallback(cq)
