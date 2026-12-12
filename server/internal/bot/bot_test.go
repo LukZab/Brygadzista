@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,6 +30,8 @@ type sent struct {
 }
 
 type fakeAPI struct {
+	mu     sync.Mutex
+	menus  map[string][]tg.Command // menu „/” wg zakresu
 	next   int64
 	log    []sent
 	docs   []string
@@ -56,7 +60,19 @@ func (f *fakeAPI) GetMe() (tg.User, error)                    { return tg.User{}
 func (f *fakeAPI) GetChatAdministrators(int64) ([]tg.User, error) {
 	return []tg.User{{ID: admin, FirstName: "Łukasz", LastName: "Zabawiński"}}, nil
 }
-func (f *fakeAPI) SetMyCommands([]tg.Command) error { return nil }
+func (f *fakeAPI) SetMyCommands(cmds []tg.Command, scope *tg.CommandScope) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.menus == nil {
+		f.menus = map[string][]tg.Command{}
+	}
+	key := "default"
+	if scope != nil {
+		key = fmt.Sprintf("%s:%d:%d", scope.Type, scope.ChatID, scope.UserID)
+	}
+	f.menus[key] = cmds
+	return nil
+}
 
 func (f *fakeAPI) last() sent { return f.log[len(f.log)-1] }
 func (f *fakeAPI) lastText() string {
@@ -167,7 +183,7 @@ func (e *env) setup() *core.Instance {
 	e.say(admin, "/start")
 	e.say(annaI, "/id")
 	e.say(bartI, "/id")
-	e.say(admin, "/uczestnicy")
+	e.say(admin, "/wybierz_osoby")
 	e.clickLast(admin, "Anna Kowalska")
 	e.clickLast(admin, "Bartek Nowak")
 	st := e.b.inst[gid]
@@ -204,7 +220,7 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 	for _, n := range []string{"Dom Kowalskich", "Magazyn Domaszowice", "Hala A", "Biuro", "Warsztat", "Domek letni"} {
 		st.GetOrCreateSite(bartI, n) // budowy właściciela listy (B: wpis na rzecz B)
 	}
-	e.say(annaI, "/wpis")
+	e.say(annaI, "/nowy_wpis")
 	e.clickLast(annaI, "🔧 Sam, dla drugiego")
 	if !strings.Contains(e.api.lastText(), "Ilu pracowników") || e.api.buttons()["Jak zwykle: +1"] != "w:1" {
 		t.Fatalf("pytanie o pracowników: %q %v", e.api.lastText(), e.api.buttons())
@@ -232,7 +248,7 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 		t.Fatalf("wpis: %+v bilans %d", en, st.Balance)
 	}
 	// drugi wpis tego samego dnia tej samej osoby: odrzucony
-	e.say(annaI, "/wpis")
+	e.say(annaI, "/nowy_wpis")
 	e.clickLast(annaI, "👤 Solo")
 	if !strings.Contains(e.api.lastText(), "ma już wpis z tego dnia") {
 		t.Fatalf("reguła dnia: %q", e.api.lastText())
@@ -242,7 +258,7 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 func TestTogetherNoCrewQuestion(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
-	e.say(bartI, "/wpis")
+	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "👥 Razem")
 	e.clickLast(bartI, "Dla: Anna Kowalska")
 	if !strings.Contains(e.api.lastText(), "Wspólny dzień, dla Anna Kowalska") {
@@ -262,7 +278,7 @@ func TestUndoNeedsAuthorConsent(t *testing.T) {
 	st := e.setup()
 	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: e.b.today(), Time: "10:00", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
 	e.b.recalc(st)
-	e.say(bartI, "/cofnij")
+	e.say(bartI, "/cofnij_wpis")
 	if !strings.Contains(e.api.lastText(), "czy się zgadzasz") {
 		t.Fatalf("prośba o zgodę: %q", e.api.lastText())
 	}
@@ -276,7 +292,7 @@ func TestUndoNeedsAuthorConsent(t *testing.T) {
 	}
 	// admin cofa cudzy wpis od razu
 	st.Entries = append(st.Entries, core.Entry{ID: "x2", Date: e.b.today(), Type: core.TypeSolo, ActorID: annaI, Status: core.StatusActive})
-	e.say(admin, "/cofnij")
+	e.say(admin, "/cofnij_wpis")
 	if st.Entries[1].Status != core.StatusCancelled {
 		t.Fatal("admin cofa od razu")
 	}
@@ -287,17 +303,140 @@ func TestTwoPersonZero(t *testing.T) {
 	st := e.setup()
 	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: "2026-12-09", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
 	e.b.recalc(st)
-	e.say(annaI, "/zeruj")
+	e.say(annaI, "/rozlicz")
+	if !strings.Contains(e.api.lastText(), "Rozliczyć bilans na 0?") {
+		t.Fatalf("/rozlicz bez liczby pyta o rozliczenie na 0: %q", e.api.lastText())
+	}
+	e.clickLast(annaI, "✅ Tak, rozlicz na 0")
 	if st.Balance == 0 {
 		t.Fatal("jedna zgoda to za mało")
 	}
-	e.say(annaI, "/zeruj")
+	ask := e.api.last()
+	e.click(annaI, "q:y", ask.id)
 	if st.Balance == 0 {
 		t.Fatal("ta sama osoba nie potwierdza dwa razy")
 	}
-	e.say(bartI, "/zeruj")
+	e.click(bartI, "q:y", ask.id)
 	if st.Balance != 0 || st.Entries[len(st.Entries)-1].Type != core.TypeSettlement {
 		t.Fatalf("po zgodzie obu: bilans %d", st.Balance)
+	}
+}
+
+func TestPartialSettlement(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	for i, d := range []string{"2026-12-07", "2026-12-08", "2026-12-09"} {
+		st.Entries = append(st.Entries, core.Entry{ID: fmt.Sprint("p", i), Date: d, Type: core.TypeAlone, ActorID: bartI, TargetID: annaI, Status: core.StatusActive})
+	}
+	e.b.recalc(st)
+	if st.Balance != 3 { // Anna (u1) ma do odpracowania 3 dni dla Bartka
+		t.Fatalf("bilans startowy %d", st.Balance)
+	}
+	e.say(annaI, "/rozlicz 5")
+	if !strings.Contains(e.api.lastText(), "od 1 do 3") {
+		t.Fatalf("za dużo dni: %q", e.api.lastText())
+	}
+	e.say(annaI, "/rozlicz 2")
+	if st.Balance != 3 {
+		t.Fatal("bez zgody drugiej osoby bilans się nie zmienia")
+	}
+	e.say(bartI, "/rozlicz 2") // ta sama komenda drugiej osoby też jest zgodą
+	if st.Balance != 1 {
+		t.Fatalf("po rozliczeniu 2 dni: bilans %d", st.Balance)
+	}
+	last := st.Entries[len(st.Entries)-1]
+	if last.Type != core.TypePartial || last.ActorID != annaI || last.TargetID != bartI || last.Days != 2 || last.Delta != -2 {
+		t.Fatalf("wpis rozliczenia częściowego: %+v", last)
+	}
+	// przycisk „Rozlicz” pyta o liczbę dni, odpowiedź tekstem
+	e.say(bartI, "⚖️ Bilans")
+	e.clickLast(bartI, "💸 Rozlicz")
+	e.say(bartI, "1")
+	e.clickLast(annaI, "✅ Zgoda")
+	if st.Balance != 0 {
+		t.Fatalf("po rozliczeniu ostatniego dnia: bilans %d", st.Balance)
+	}
+	e.say(annaI, "/rozlicz")
+	if !strings.Contains(e.api.lastText(), "wyrównany") {
+		t.Fatalf("pusty bilans: %q", e.api.lastText())
+	}
+	// odmowa
+	st.Entries = append(st.Entries, core.Entry{ID: "p9", Date: "2026-12-10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
+	e.b.recalc(st)
+	e.say(annaI, "/rozlicz 1")
+	e.clickLast(bartI, "Odmowa")
+	if st.Balance != -1 || !strings.Contains(e.api.lastText(), "nie wyraził(a) zgody") {
+		t.Fatalf("odmowa: bilans %d, %q", st.Balance, e.api.lastText())
+	}
+}
+
+func TestMenuGroupsAndScopes(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	e.say(annaI, "/menu")
+	kb, ok := e.api.last().markup.(tg.ReplyKB)
+	if !ok || len(kb) != 3 || kb[0][0] != "⚖️ Bilans" || kb[0][1] != "📝 Wpisy" || kb[1][0] != "📈 Statystyki" || kb[1][1] != "🏗 Budowy" || kb[2][0] != "❓ Pomoc" {
+		t.Fatalf("klawiatura grup: %v", e.api.last().markup)
+	}
+	e.say(annaI, "📝 Wpisy")
+	for _, l := range []string{"➕ Dodaj nowy", "🕘 Pokaż ostatni", "↩️ Cofnij ostatni", "🧹 Usuń historię"} {
+		if _, ok := e.api.buttons()[l]; !ok {
+			t.Fatalf("brak %q w menu Wpisy: %v", l, e.api.buttons())
+		}
+	}
+	e.clickLast(annaI, "➕ Dodaj nowy")
+	if _, ok := e.api.buttons()["👥 Razem"]; !ok {
+		t.Fatalf("Dodaj nowy otwiera wybór rodzaju wpisu: %q", e.api.lastText())
+	}
+	e.say(annaI, "📈 Statystyki")
+	e.clickLast(annaI, "Kwartał")
+	if !strings.Contains(e.api.lastText(), "4 kwartał 2026") {
+		t.Fatalf("statystyki kwartału: %q", e.api.lastText())
+	}
+	e.say(annaI, "/statystyki tydzień")
+	if !strings.Contains(e.api.lastText(), "od 07.12") {
+		t.Fatalf("tydzień od poniedziałku: %q", e.api.lastText())
+	}
+	e.say(annaI, "/pomoc")
+	help := e.api.lastText()
+	for _, c := range commandTable {
+		if !strings.Contains(help, "/"+c.Name) {
+			t.Errorf("/pomoc nie wymienia /%s", c.Name)
+		}
+	}
+	e.b.SyncCommands()
+	e.api.mu.Lock()
+	defer e.api.mu.Unlock()
+	names := func(key string) string {
+		var out []string
+		for _, c := range e.api.menus[key] {
+			out = append(out, c.Command)
+		}
+		return strings.Join(out, ",")
+	}
+	group := names("all_group_chats:0:0")
+	if !strings.HasPrefix(group, "bilans,rozlicz,nowy_wpis,") || strings.Contains(group, "wybierz_osoby") || strings.Contains(group, "aktualizuj") {
+		t.Fatalf("menu grupy: %s", group)
+	}
+	adm := names(fmt.Sprintf("chat_member:%d:%d", gid, admin))
+	if !strings.HasPrefix(adm, group+",") || !strings.HasSuffix(adm, "wybierz_osoby,bilans_poczatkowy,odswiez_dane") {
+		t.Fatalf("menu administratora w grupie: %s", adm)
+	}
+	if p := names(fmt.Sprintf("chat:%d:0", admin)); p != "odswiez_dane,przeglad_grup,aktualizuj,id" {
+		t.Fatalf("menu prywatne administratora: %s", p)
+	}
+}
+
+func TestReadmeListsAllCommands(t *testing.T) {
+	raw, err := os.ReadFile("../../../README.md")
+	if err != nil {
+		t.Skip("brak README:", err)
+	}
+	readme := string(raw)
+	for _, c := range commandTable {
+		if !strings.Contains(readme, "`/"+c.Name) {
+			t.Errorf("README nie opisuje /%s", c.Name)
+		}
 	}
 }
 
@@ -362,16 +501,16 @@ func TestStrangersIgnoredAndReport(t *testing.T) {
 	e := newEnv(t)
 	e.setup()
 	n := len(e.api.log)
-	e.say(celiI, "/status")
+	e.say(celiI, "/bilans")
 	if len(e.api.log) != n {
 		t.Fatal("osoba spoza pary: bot milczy")
 	}
-	e.say(annaI, "/eksport 7")
+	e.say(annaI, "/eksport_wpisow 7")
 	if len(e.api.docs) != 1 || !strings.Contains(e.api.docs[0], "eksport_") {
 		t.Fatalf("raport: %v", e.api.docs)
 	}
 	e.say(annaI, "/statystyki")
-	if _, ok := e.api.buttons()["Ten miesiąc"]; !ok {
+	if _, ok := e.api.buttons()["Miesiąc"]; !ok {
 		t.Fatal("statystyki pytają o okres")
 	}
 	e.say(annaI, "/status@InnyBot")
@@ -468,7 +607,7 @@ func TestBackdatedEntry(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
 	yesterday := e.b.Now().AddDate(0, 0, -2).Format("2006-01-02")
-	e.say(bartI, "/wpis")
+	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "📅 Inny dzień")
 	e.click(bartI, "d:"+yesterday, e.api.last().id)
 	if !strings.Contains(e.api.lastText(), yesterday) {
@@ -480,7 +619,7 @@ func TestBackdatedEntry(t *testing.T) {
 		t.Fatalf("wpis za wczoraj: %+v", st.Entries)
 	}
 	// ten sam dzień drugi raz: reguła dnia
-	e.say(bartI, "/wpis")
+	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "📅 Inny dzień")
 	e.click(bartI, "d:"+yesterday, e.api.last().id)
 	e.clickLast(bartI, "👤 Solo")
@@ -488,7 +627,7 @@ func TestBackdatedEntry(t *testing.T) {
 		t.Fatalf("duplikat: %q", e.api.lastText())
 	}
 	// data spoza zakresu i przyszła: odrzucone
-	e.say(bartI, "/wpis")
+	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "📅 Inny dzień")
 	mid := e.api.last().id
 	for _, d := range []string{e.b.Now().AddDate(0, 0, -30).Format("2006-01-02"), e.b.Now().AddDate(0, 0, 1).Format("2006-01-02")} {

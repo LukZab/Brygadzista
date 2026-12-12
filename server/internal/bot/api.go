@@ -364,10 +364,16 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	switch in.Type {
 	case core.TypeTogether, core.TypeAlone, core.TypeSolo, core.TypeSettlement:
+	case core.TypePartial: // tworzy je tylko bot (/rozlicz X); panel może je cofnąć albo przywrócić
+		if old := st.FindEntry(in.ID); old == nil || old.Type != core.TypePartial {
+			fail(w, 400, "rozliczenie częściowe dodaje się w grupie komendą /rozlicz X")
+			return
+		}
 	default:
 		fail(w, 400, "nieznany typ wpisu")
 		return
 	}
+	special := in.Type == core.TypeSettlement || in.Type == core.TypePartial
 	if in.Status == "" {
 		in.Status = core.StatusActive
 	}
@@ -379,7 +385,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	if in.ActorID != nil {
 		actor = *in.ActorID
 	}
-	if in.Status == core.StatusActive && in.Type != core.TypeSettlement {
+	if in.Status == core.StatusActive && !special {
 		if c := core.EntryConflict(st, in.Date, in.Type, actor, in.ID, b.name); c != "" {
 			fail(w, 409, c)
 			return
@@ -387,13 +393,13 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	crew := uint8(max(0, min(core.MaxCrew, in.Crew)))
 	crewHost := uint8(max(0, min(core.MaxCrew, in.CrewHost)))
-	if in.Type == core.TypeSettlement {
+	if special {
 		crew, crewHost = 0, 0
 	}
 	if in.Type != core.TypeTogether {
 		crewHost = 0
 	}
-	if in.Type != core.TypeSettlement && in.Status != core.StatusCancelled {
+	if !special && in.Status != core.StatusCancelled {
 		if old := st.FindEntry(in.ID); old == nil || old.Date != in.Date {
 			if ls := core.LastSettlementDate(st); ls != "" && in.Date < ls {
 				fail(w, 400, "data wpisu jest sprzed ostatniego rozliczenia ("+ls+")")
@@ -403,7 +409,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	note := strings.TrimSpace(in.Note)
 	var siteID uint16
-	if in.Type != core.TypeSettlement {
+	if !special {
 		owner := core.SiteOwnerForEntry(in.Type, actor, in.TargetID)
 		var site *core.Site
 		switch {
@@ -426,6 +432,9 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	var curID string
 	wasSettlement := target != nil && target.Type == core.TypeSettlement && target.Status != core.StatusCancelled
 	var beforeDesc, beforeStatus string
+	if target != nil && in.Type == core.TypePartial { // strony i opis rozliczenia częściowego zostają z bota
+		actor, in.TargetID, note = target.ActorID, target.TargetID, target.Note
+	}
 	if target != nil {
 		beforeDesc, beforeStatus = b.entryDesc(target, st), target.Status
 		curID = target.ID

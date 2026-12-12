@@ -47,6 +47,7 @@ const (
 	awCrew
 	awNote
 	awNewSite
+	awSettleDays // liczba dni do rozliczenia częściowego
 )
 
 // await — stan wpisu w toku dla jednej osoby (tylko w pamięci).
@@ -66,8 +67,10 @@ type await struct {
 }
 
 type pendingAction struct {
-	action               string // "zero" | "clean"
+	action               string // actZero | actPart | actClean
+	days                 int    // actPart: liczba dni
 	initiator            int64
+	msg                  int64 // wiadomość z prośbą o zgodę (przyciski)
 	confirmedA, confirm2 bool
 	expires              time.Time
 }
@@ -183,7 +186,7 @@ func (b *Bot) checkBalanceAlert(st *core.Instance) {
 		st.AlertSent = false
 	case !st.AlertSent:
 		st.AlertSent = true
-		b.send(st.GroupID, fmt.Sprintf("⚖️ Bilans osiągnął próg %s: %s.\nMoże czas się rozliczyć? (/zeruj — za zgodą obu osób)", core.PlDays(st.BalanceAlert), b.balanceText(st)), nil)
+		b.send(st.GroupID, fmt.Sprintf("⚖️ Bilans osiągnął próg %s: %s.\nMoże czas się rozliczyć? (/rozlicz — za zgodą obu osób)", core.PlDays(st.BalanceAlert), b.balanceText(st)), nil)
 	}
 }
 

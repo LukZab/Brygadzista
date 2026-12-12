@@ -35,24 +35,52 @@ func periodKb(prefix string, withShort bool) tg.Inline {
 	return tg.Inline{first, {{Text: "Ten miesiąc", Data: prefix + "m"}, {Text: "Cały okres", Data: prefix + "a"}}}
 }
 
-func (b *Bot) statsText(st *core.Instance, cutoff, label string) string {
-	rows := core.Stats(st, cutoff)
+// statsPeriodCode zamienia argument /statystyki na kod okresu: w (tydzień), m (miesiąc), q (kwartał), y (rok); "" = nieznany.
+func statsPeriodCode(arg string) string {
+	a := core.NormalizeName(strings.TrimSpace(arg))
+	switch {
+	case a == "w" || strings.HasPrefix(a, "tydz") || strings.HasPrefix(a, "tyg"):
+		return "w"
+	case a == "m" || strings.HasPrefix(a, "mies"):
+		return "m"
+	case a == "q" || strings.HasPrefix(a, "kwart"):
+		return "q"
+	case a == "y" || strings.HasPrefix(a, "rok"):
+		return "y"
+	}
+	return ""
+}
+
+func statsPeriodKb() tg.Inline {
+	return tg.Inline{{{Text: "Tydzień", Data: "s:w"}, {Text: "Miesiąc", Data: "s:m"}, {Text: "Kwartał", Data: "s:q"}, {Text: "Rok", Data: "s:y"}}}
+}
+
+// statsPeriod zwraca początek bieżącego okresu kalendarzowego (tydzień od poniedziałku) i jego opis.
+func (b *Bot) statsPeriod(code string) (from, label string) {
+	n := b.Now()
+	y, m, d := n.Date()
+	day := func(t time.Time) string { return t.Format("2006-01-02") }
+	switch code {
+	case "w":
+		off := (int(n.Weekday()) + 6) % 7 // poniedziałek = 0
+		start := time.Date(y, m, d, 0, 0, 0, 0, n.Location()).AddDate(0, 0, -off)
+		return day(start), "ten tydzień, od " + start.Format("02.01")
+	case "q":
+		qm := time.Month((int(m)-1)/3*3 + 1)
+		return day(time.Date(y, qm, 1, 0, 0, 0, 0, n.Location())), fmt.Sprintf("%d kwartał %d", (int(m)-1)/3+1, y)
+	case "y":
+		return fmt.Sprintf("%d-01-01", y), fmt.Sprintf("rok %d", y)
+	}
+	return day(time.Date(y, m, 1, 0, 0, 0, 0, n.Location())), fmt.Sprintf("%s %d", monthNames[m-1], y)
+}
+
+func (b *Bot) statsText(st *core.Instance, from, to, label string) string {
 	t := "📈 Statystyki — " + b.groupLabel(st) + " (" + label + ")"
-	if len(rows) == 0 {
+	body, ok := b.periodSummary(st, from, to)
+	if !ok {
 		return t + "\nBrak wpisów w tym okresie."
 	}
-	all := 0
-	for _, r := range rows {
-		all += r.Total
-		name := "(usunięta budowa)"
-		owner := ""
-		if s := st.FindSite(r.SiteID); s != nil {
-			name = s.Name
-			owner = "\nWłaściciel: " + b.name(s.OwnerID)
-		}
-		t += fmt.Sprintf("\n\n🏗 %s%s\nRoboczodni: %d (%s: %d, %s: %d)", name, owner, r.Total, b.name(st.U1ID), r.P1, b.name(st.U2ID), r.P2)
-	}
-	return t + fmt.Sprintf("\n\nRazem: %d roboczodni.", all)
+	return t + "\n" + body
 }
 
 func csvField(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
@@ -88,6 +116,7 @@ func (b *Bot) exportRows(st *core.Instance, cutoff string) []exportRow {
 		if e.Type == core.TypeSettlement {
 			r.Delta = "0"
 		}
+		special := e.Type == core.TypeSettlement || e.Type == core.TypePartial
 		var crew []string
 		switch e.Type {
 		case core.TypeTogether:
@@ -114,17 +143,20 @@ func (b *Bot) exportRows(st *core.Instance, cutoff string) []exportRow {
 			}
 		case core.TypeSettlement:
 			r.Kind = "Rozliczenie (bilans wyzerowany)"
+		case core.TypePartial:
+			r.Kind = "Rozliczenie częściowe (" + core.PlDays(e.Days) + ")"
+			r.Who, r.For = b.name(e.ActorID), b.name(e.TargetID)
 		default:
 			r.Kind = e.Type
 		}
 		r.Crew = strings.Join(crew, "; ")
-		if e.SiteID != 0 || e.Type != core.TypeSettlement {
+		if !special {
 			r.Site = e.Note
 			if s := st.FindSite(e.SiteID); s != nil {
 				r.Site = s.Name
 			}
 		}
-		if e.Type == core.TypeSettlement {
+		if special {
 			r.Note = e.Note
 		}
 		if e.Status == core.StatusAuto {

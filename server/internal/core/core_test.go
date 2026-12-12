@@ -311,3 +311,25 @@ func TestIsWorkday(t *testing.T) {
 		t.Errorf("dni wolne: %v", st.DaysOff)
 	}
 }
+
+func TestPartialSettlementDelta(t *testing.T) {
+	st := NewInstance(1)
+	st.U1ID, st.U2ID = 10, 20
+	st.Entries = []Entry{
+		{ID: "a", Date: "2026-12-01", Type: TypeAlone, ActorID: 20, TargetID: 10, Status: StatusActive},
+		{ID: "b", Date: "2026-12-02", Type: TypeAlone, ActorID: 20, TargetID: 10, Crew: 2, Status: StatusActive},
+		{ID: "c", Date: "2026-12-03", Type: TypePartial, ActorID: 10, TargetID: 20, Days: 3, Status: StatusActive},
+	}
+	Recalculate(st, time.Time{})
+	if st.Balance != 1 || st.Entries[2].Delta != -3 {
+		t.Fatalf("bilans %d, delta %d", st.Balance, st.Entries[2].Delta)
+	}
+	if c := EntryConflict(st, "2026-12-03", TypeSolo, 10, "", func(int64) string { return "x" }); c != "" {
+		t.Fatalf("rozliczenie częściowe nie blokuje wpisów dnia: %s", c)
+	}
+	st.Entries[2].Status = StatusCancelled
+	Recalculate(st, time.Time{})
+	if st.Balance != 4 {
+		t.Fatalf("po cofnięciu: %d", st.Balance)
+	}
+}

@@ -363,7 +363,7 @@ func TestAuditLog(t *testing.T) {
 	if code != 200 || len(rows) != 1 || !strings.Contains(rows[0].(map[string]any)["detail"].(string), "dodano wpis") {
 		t.Fatalf("dziennik: %d %v", code, m)
 	}
-	e.say(bartI, "/wpis")
+	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "👤 Solo")
 	e.say(bartI, "Dolnych Młynów 10")
 	_, m, _ = e.http("GET", "/api/audit", nil)
@@ -392,5 +392,29 @@ func TestExportReadable(t *testing.T) {
 	txt := e.b.txtReport(st, "", "cały okres")
 	if !strings.Contains(txt, "Budowa: Domek") || !strings.Contains(txt, "bilans po wpisie") {
 		t.Errorf("txt:\n%s", txt)
+	}
+}
+
+func TestAPIPartialSettlement(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	code, _, _ := e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-10", "type": "partial", "actor_id": annaI, "target_id": bartI}})
+	if code != 400 {
+		t.Fatalf("panel nie tworzy rozliczeń częściowych: %d", code)
+	}
+	st.Entries = append(st.Entries,
+		core.Entry{ID: "a1", Date: "2026-12-08", Type: core.TypeAlone, ActorID: bartI, TargetID: annaI, Crew: 2, Status: core.StatusActive},
+		core.Entry{ID: "p1", Date: "2026-12-09", Type: core.TypePartial, ActorID: annaI, TargetID: bartI, Days: 2, Status: core.StatusActive})
+	e.b.recalc(st)
+	if st.Balance != 1 {
+		t.Fatalf("bilans %d", st.Balance)
+	}
+	// cofnięcie z panelu (formularz wysyła swojego wykonawcę — strony rozliczenia zostają)
+	code, _, _ = e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"id": "p1", "date": "2026-12-09", "type": "partial", "status": "cancelled", "actor_id": bartI}})
+	if code != 200 || st.Balance != 3 {
+		t.Fatalf("cofnięcie rozliczenia częściowego: %d, bilans %d", code, st.Balance)
+	}
+	if p := st.FindEntry("p1"); p.ActorID != annaI || p.Days != 2 {
+		t.Fatalf("strony rozliczenia zmienione: %+v", p)
 	}
 }

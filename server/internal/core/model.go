@@ -8,6 +8,7 @@ const (
 	TypeAlone      = "alone"      // ActorID sam na rzecz TargetID
 	TypeSolo       = "solo"       // osobno, bez wpływu na bilans
 	TypeSettlement = "settlement" // rozliczenie: zeruje bilans
+	TypePartial    = "partial"    // rozliczenie częściowe: ActorID (dłużnik) rozlicza Days dni na rzecz TargetID
 )
 
 // Statusy wpisów.
@@ -34,6 +35,7 @@ type Entry struct {
 	Crew     uint8 `json:"crew"`
 	CrewHost uint8 `json:"crew_host"`
 	Delta    int   `json:"delta"`
+	Days     int   `json:"days,omitempty"` // liczba dni rozliczenia częściowego (TypePartial)
 }
 
 // Site — budowa należąca do osoby.

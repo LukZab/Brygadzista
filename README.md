@@ -1,6 +1,6 @@
 # Brygadzista — rachmistrz dniówek (wersja serwerowa)
 
-Bot Telegrama w **Go**, działający jako jedna statyczna binarka w kontenerze **LXC z Alpine Linux** na Proxmoxie. Zapisuje w dzienniku, kto i gdzie pracował, rozlicza *dniówki* (dni pracy) między **dwiema osobami** w każdej grupie Telegrama, pilnuje codziennego wpisu, liczy statystyki roboczodni na budowach i ma lokalny panel WWW z kalendarzem. Dane trzyma w SQLite.
+Bot Telegrama w **Go**, działający jako jedna statyczna binarka w kontenerze **LXC z Alpine Linux** na Proxmoxie. Zapisuje w dzienniku, kto i gdzie pracował, rozlicza *dniówki* (dni pracy) między **dwiema osobami** w każdej grupie Telegrama, pilnuje codziennego wpisu, liczy statystyki dni roboczych na budowach i ma lokalny panel WWW z kalendarzem. Dane trzyma w SQLite.
 
 Projekt powstał najpierw jako firmware na ESP32; tamta wersja została wycofana (ostatni stan: tag `esp32-final`, wersje 1.0.0 i 1.1.0 w historii git). Dane z ESP32 nie są importowane.
 
@@ -91,9 +91,9 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/
 1. **Parowanie administratora.** Napisz do bota **prywatnie**: `/start 123456` (kod z końca instalacji, z zakładki *System* w panelu albo z logu `/var/log/brygadzista.log`). Po 5 nieudanych próbach parowanie blokuje się do restartu usługi.
 2. **Dodaj bota do grupy** z osobami, które się rozliczają, i napisz tam `/start` (adopcja grupy przez admina). Grupa pojawi się w panelu.
 3. Niech obie osoby napiszą w grupie cokolwiek (np. `/id`) — bot pozna ich imiona i nazwiska.
-4. Admin wybiera dwie osoby rozliczane: komendą `/uczestnicy` w grupie albo w panelu (*Konfiguracja → Grupy i rozliczenia*).
+4. Admin wybiera dwie osoby rozliczane: komendą `/wybierz_osoby` w grupie albo w panelu (*Konfiguracja → Grupy i rozliczenia*).
 5. Gotowe — od tej chwili bot pyta o dzień o ustawionej godzinie (domyślnie 20:00, pn–pt).
-6. Opcjonalnie: bilans początkowy (`/bilans N` lub panel) i **pracownicy** (włącz `crew_on` w karcie instancji).
+6. Opcjonalnie: bilans początkowy (`/bilans_poczatkowy N` lub panel) i **pracownicy** (włącz `crew_on` w karcie instancji).
 
 > **Tryb prywatności bota** (domyślnie włączony w BotFather): w grupie bot widzi tylko komendy, odpowiedzi na swoje wiadomości i przyciski. Wolny tekst (np. nazwa nowej budowy) musi być **odpowiedzią** na wiadomość bota. Chcesz pisać zwykłym tekstem: @BotFather → `/setprivacy` → *Disable*, potem usuń bota z grupy i dodaj ponownie. Bot ostrzeże o tym admina raz.
 
@@ -123,49 +123,66 @@ Teksty nie odmieniają imion, więc mają postać „A dla B”, „razem, dla B
 | `alone` | jedna osoba sama pracowała **dla** drugiej | odbiorca = u1 ⇒ **+(1 + pracownicy)**, odbiorca = u2 ⇒ **−(1 + …)** |
 | `solo` | każdy osobno u siebie | 0 |
 | `settlement` | rozliczenie — zeruje bilans, otwiera nowy cykl | reset do 0 |
+| `partial` | rozliczenie częściowe: dłużnik (`actor_id`) rozlicza `days` dni dla `target_id` | dłużnik = u1 ⇒ **−days**, dłużnik = u2 ⇒ **+days** |
 
 Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 osobodni ⇒ bilans −2. Przy `together` do bilansu liczą się pracownicy gościa; ekipa gospodarza (pracuje u siebie) wchodzi tylko do statystyk.
 
 - Bilans jest **przeliczany od zera** po każdej zmianie: start od bilansu początkowego, potem wpisy po kolei; cofnięte wpisy nie liczą się.
 - **Zmiana pary osób** automatycznie dopisuje rozliczenie („Zmiana osób rozliczanych — nowy cykl”). Sama zamiana kolejności u1/u2 nie zeruje bilansu.
 - **Reguły dnia** (bot i panel działają tak samo, panel dostaje HTTP 409): wpis wspólny wyklucza inne wpisy tego dnia; każda osoba ma najwyżej jeden wpis dziennie; dozwolone zestawy: wspólny, solo+solo, solo + „sam dla drugiego”. Wpisy automatyczne i cofnięte nie liczą się do konfliktów.
-- `/zeruj` i `/wyczysc` wymagają **zgody obu osób** (15 minut).
-- Statystyki: roboczodni = `together` 2 + pracownicy (gość i gospodarz), `alone`/`solo` 1 + pracownicy. Nie liczą się wpisy cofnięte, automatyczne, rozliczenia i wpisy **bez budowy**.
+- `/rozlicz` (na 0 albo X dni) i `/usun_historie` wymagają **zgody obu osób** (15 minut): druga osoba klika „✅ Zgoda” albo wpisuje tę samą komendę.
+- Statystyki: dni robocze = `together` 2 + pracownicy (gość i gospodarz), `alone`/`solo` 1 + pracownicy. Nie liczą się wpisy cofnięte, automatyczne, rozliczenia (pełne i częściowe) i wpisy **bez budowy**.
 
 ---
 
 ## 5. Bot Telegrama
 
-Menu pod polem wpisywania: `➕ Wpis` · `📊 Status` · `📈 Statystyki` · `🏗 Budowy` · `🆕 Nowa budowa` · `🕘 Ostatni wpis` · `↩️ Cofnij` · `📄 Eksport` · `⚖️ Zeruj bilans` · `❓ Pomoc`.
+**Klawiatura pod polem wpisywania** ma przyciski grup: `⚖️ Bilans` · `📝 Wpisy` / `📈 Statystyki` · `🏗 Budowy` / `❓ Pomoc`. Każdy (poza Pomocą) otwiera pod wiadomością przyciski czynności:
 
-| Komenda | Kto | Działanie |
-|---|---|---|
-| `/start` | admin / wszyscy | w nowej grupie: adopcja (admin); w znanej: pomoc + menu; prywatnie: `/start KOD` paruje admina |
-| `/menu`, `/pomoc` | uprawnieni | klawiatura-menu, opis |
-| `/wpis` | rozliczani | dodaj wpis za dziś (razem / sam dla drugiego / solo); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
-| `/podsumowanie` | uprawnieni | podsumowanie poprzedniego miesiąca (to samo bot wysyła sam 1. dnia miesiąca od 9:00; wyłączane per instancja) |
-| `/status` | uprawnieni | bilans, kto komu, początek cyklu |
-| `/statystyki [okres]` | uprawnieni | roboczodni na budowach (7/30/90 dni, miesiąc, całość) |
-| `/budowy`, `/nowabudowa` | uprawnieni / rozliczani | lista budów, dodanie budowy |
-| `/ostatni`, `/cofnij` | uprawnieni | ostatni wpis, cofnięcie ostatniego |
-| `/eksport [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie; cofnięte wpisy pominięte) albo `txt` do czytania |
-| `/zeruj`, `/wyczysc` | rozliczani | zerowanie bilansu / czyszczenie historii — zgoda obu |
-| `/anuluj` | rozliczani | przerwij bieżący krok |
-| `/uczestnicy` | admin | wybór dwóch osób rozliczanych |
-| `/bilans [N]` | admin | pokaż / ustaw bilans początkowy |
-| `/odswiez` | admin | odśwież grupy, osoby, zdjęcia z Telegrama |
-| `/aktualizuj` | admin, czat prywatny | aktualizacja Brygadzisty i Alpine (rozdz. 8) |
-| `/id` | wszyscy | ID czatu i znane osoby |
+| Przycisk | Czynności |
+|---|---|
+| ⚖️ Bilans | 📊 Pokaż · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
+| 📝 Wpisy | ➕ Dodaj nowy · 🕘 Pokaż ostatni · ↩️ Cofnij ostatni · 🧹 Usuń historię |
+| 📈 Statystyki | Tydzień · Miesiąc · Kwartał · Rok · 📄 Eksport do pliku |
+| 🏗 Budowy | 📋 Lista · ➕ Nowa |
+
+**Komendy** (kolejność jak w menu „/” Telegrama i w `/pomoc`; jedna tabela `commandTable` w `server/internal/bot/menu.go` jest źródłem menu, pomocy i tej listy — test pilnuje, żeby README wymieniało każdą komendę):
+
+| Grupa | Komenda | Kto | Działanie |
+|---|---|---|---|
+| Bilans | `/bilans` | uprawnieni | bilans, kto komu, początek cyklu |
+| Bilans | `/rozlicz [X]` | rozliczani | bez liczby: pytanie „Rozliczyć bilans na 0?”, po potwierdzeniu — rozliczenie (zeruje bilans, nowy cykl); z liczbą X: rozliczenie częściowe X dni (1…\|bilans\|). Zawsze za zgodą obu osób |
+| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś (razem / sam dla drugiego / solo); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
+| Wpisy | `/ostatni_wpis` | uprawnieni | ostatni wpis |
+| Wpisy | `/cofnij_wpis` | uprawnieni | cofnięcie ostatniego wpisu |
+| Wpisy | `/usun_historie` | rozliczani | usunięcie całej historii — zgoda obu |
+| Statystyki | `/statystyki [okres]` | uprawnieni | bieżący tydzień (od poniedziałku), miesiąc, kwartał lub rok: podział wpisów (razem / sam / solo), zmiana bilansu i dni robocze na budowach. Bez argumentu — przyciski okresu. Podsumowanie poprzedniego miesiąca bot nadal wysyła sam 1. dnia miesiąca od 9:00 (wyłączane per instancja) |
+| Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie; cofnięte wpisy pominięte) albo `txt` do czytania |
+| Budowy | `/lista_budow` | uprawnieni | lista budów obu osób |
+| Budowy | `/nowa_budowa` | rozliczani | dodanie budowy (należy do dodającego) |
+| Pomoc | `/pomoc` | uprawnieni | opis i lista komend (też `/start` w znanej grupie) |
+| Pomoc | `/menu` | uprawnieni | klawiatura pod polem wpisywania |
+| Pomoc | `/anuluj` | rozliczani | przerwij bieżący krok (w każdej części menu) |
+| Pomoc | `/id` | wszyscy | ID czatu i znane osoby |
+| Administracja | `/wybierz_osoby` | admin | wybór dwóch osób rozliczanych |
+| Administracja | `/bilans_poczatkowy [N]` | admin | pokaż / ustaw bilans początkowy |
+| Administracja | `/odswiez_dane` | admin | odśwież grupy, osoby, zdjęcia z Telegrama (w grupie i prywatnie) |
+| Administracja | `/przeglad_grup` | admin, czat prywatny | przegląd wszystkich grup i bilansów (to samo `/pomoc` prywatnie) |
+| Administracja | `/aktualizuj` | admin, czat prywatny | aktualizacja Brygadzisty i Alpine (rozdz. 8) |
+
+`/start`: w nowej grupie adopcja (admin), w znanej pomoc + menu, prywatnie `/start KOD` paruje admina.
+
+**Menu „/” Telegrama** jest ustawiane przy starcie usługi, po sparowaniu admina i po dodaniu grupy, osobno dla zakresów: wszystkie grupy (komendy bez Administracji), administrator w każdej znanej grupie (`chat_member` — komplet), czat prywatny administratora (Administracja + `/id`). Komendy administracji widzi więc tylko administrator.
 
 „Uprawnieni” = dwie osoby rozliczane i admin; reszta grupy jest ignorowana. Komendy w czacie prywatnym obsługuje tylko admin.
 
 **Przepływ wpisu:** typ (razem / sam dla drugiego / solo) → przy „razem”: „dla kogo dziś pracowaliście?” → *(gdy włączono pracowników)* „ilu pracowników?” (`Brak`, `+1`…`+5`, `Jak zwykle: +N`) → budowa → zapis „✅ Zapisane (data): … Bilans: …”. Lista budowy: 5 ostatnio użytych budów właściciela, `🔍 Szukaj budowy`, `➕ Nowa budowa`, `Bez budowy`. Wyszukiwanie po fragmencie nazwy ignoruje wielkość liter i polskie znaki („mlynow” znajdzie „Młynów”), do 8 wyników.
 
-**Cofanie** (`/cofnij`): swój wpis cofa autor; wspólny — każda z dwóch osób; cudzy — admin od razu, osoba rozliczana tylko **za zgodą autora** (przyciski Zgoda / Odmowa).
+**Cofanie** (`/cofnij_wpis`): swój wpis cofa autor; wspólny — każda z dwóch osób; cudzy — admin od razu, osoba rozliczana tylko **za zgodą autora** (przyciski Zgoda / Odmowa).
 
 **Ogłoszenia z panelu:** każda zmiana wpisu w panelu trafia do grupy: „🖥 Panel WWW — dodano / zmieniono / cofnięto / usunięto wpis (data): …” + bilans. Zmiany budów nie są ogłaszane.
 
-**Autonomia:** grupy, osoby, imiona, nazwy grup i zdjęcia bot bierze z Telegrama; odświeża je co 6 godzin i na żądanie (`/odswiez`, przycisk w panelu). Ręcznie podaje się tylko token i wybiera dwie osoby.
+**Autonomia:** grupy, osoby, imiona, nazwy grup i zdjęcia bot bierze z Telegrama; odświeża je co 6 godzin i na żądanie (`/odswiez_dane`, przycisk w panelu). Ręcznie podaje się tylko token i wybiera dwie osoby.
 
 ---
 
@@ -188,7 +205,7 @@ Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba
 
 `http://brygadzista.local` — jeden plik HTML (`server/web/index.html`, bez zewnętrznych bibliotek). Trzy zakładki:
 
-- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i roboczodni” ze statystykami.
+- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i dni robocze” ze statystykami.
 - **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, dwie osoby, bilans początkowy, godzina pytania, dni tygodnia, pracownicy włączani osobno dla każdej osoby i domyślne ekipy, święta, dni wolne, próg bilansu, podsumowanie miesięczne), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
 - **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, **aktualizacje programu i Alpine**, kopie dzienne, diagnostyka, **dziennik zmian**, backup ZIP (pobranie i przywracanie), eksport CSV. Panel jest responsywny (telefon: pasek zakładek na całą szerokość, większe pola i przyciski, okna jako arkusz od dołu, przewijane tabele).
 
@@ -225,7 +242,7 @@ Konfiguracja (`kv["config"]`): `tg_token`, `admin_id`, `privacy_warned`, `users`
 | `ask_on_holidays`, `days_off` | czy bot pyta także w święta (domyślnie nie); własne dni wolne `RRRR-MM-DD` |\n| `monthly_off`, `last_monthly` | wyłączenie podsumowania miesięcznego (domyślnie włączone); ostatni miesiąc, za który je wysłano |
 | `balance_alert`, `alert_sent` | próg bilansu (0 = wyłączony): po przekroczeniu bot ostrzega grupę raz |\n| `reminded_t`, `reminded_t1`, `auto_t2_done`, `yesterday_prompted`, `last_sched_date` | stan harmonogramu dnia |
 
-Wpis (`entries[]`): `id`, `date` (`RRRR-MM-DD`), `time`, `type` (`together`/`alone`/`solo`/`settlement`), `actor_id`, `target_id` (gospodarz / odbiorca), `site_id`, `note` (kopia nazwy budowy), `status` (`active`/`auto`/`cancelled`), `auto_pending`, `crew` (pracownicy wykonawcy lub gościa), `crew_host` (pracownicy gospodarza, tylko statystyki), `delta`. Budowa (`sites[]`): `id`, `name` (≤ 60 znaków), `norm`, `owner_id`, `last_seq`. Przykład wpisu: `{"id":"e_1796917260_1553963002_186","date":"2026-12-14","time":"20:41","type":"together","actor_id":1553963002,"target_id":1784502463,"note":"Budowa Werów","site_id":3,"status":"active","auto_pending":false,"delta":-1}`.
+Wpis (`entries[]`): `id`, `date` (`RRRR-MM-DD`), `time`, `type` (`together`/`alone`/`solo`/`settlement`/`partial`), `actor_id`, `target_id` (gospodarz / odbiorca; przy `partial` dłużnik / wierzyciel), `site_id`, `note` (kopia nazwy budowy), `status` (`active`/`auto`/`cancelled`), `auto_pending`, `crew` (pracownicy wykonawcy lub gościa), `crew_host` (pracownicy gospodarza, tylko statystyki), `delta`, `days` (tylko `partial`: liczba rozliczonych dni). Budowa (`sites[]`): `id`, `name` (≤ 60 znaków), `norm`, `owner_id`, `last_seq`. Przykład wpisu: `{"id":"e_1796917260_1553963002_186","date":"2026-12-14","time":"20:41","type":"together","actor_id":1553963002,"target_id":1784502463,"note":"Budowa Werów","site_id":3,"status":"active","auto_pending":false,"delta":-1}`.
 
 **Zasady zgodności danych:** nowe pola dodawaj z wartością domyślną (brak pola przy odczycie = zero/false — dobieraj nazwy tak, żeby ta wartość była właściwym domyślnym zachowaniem); nie zmieniaj znaczenia ani nazw istniejących pól i wartości; zmiany schematu bazy robi się migracją (`PRAGMA user_version`); wersję formatu ZIP niesie `backup_info.json` (`format`).
 
@@ -257,7 +274,7 @@ Log: `/var/log/brygadzista.log` (zerowany przy starcie, gdy przekroczy 5 MB). We
 - Panel i API **bez logowania** — tylko zaufana sieć lokalna. Token bota jest widoczny w panelu, a backup ZIP go zawiera.
 - Bot reaguje wyłącznie na dwie osoby rozliczane i admina danej instancji; w nieznanych grupach tylko `/start` admina; w czatach prywatnych tylko admin.
 - Usługa działa jako zwykły użytkownik w kontenerze nieuprzywilejowanym. `doas` pozwala tylko na `apk update` i `apk upgrade --no-progress`.
-- Parowanie: kod 6 cyfr, 5 prób. Zgoda dwuosobowa (15 min) dla `/zeruj` i `/wyczysc`.
+- Parowanie: kod 6 cyfr, 5 prób. Zgoda dwuosobowa (15 min) dla `/rozlicz` i `/usun_historie`.
 - Sekretów nie ma w repozytorium — token jest w `/etc/conf.d/brygadzista` (tryb 0640) i w bazie.
 
 ---
@@ -299,6 +316,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 ---
 
 ## 13. Historia wersji
+
+### W przygotowaniu
+Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lista_budow`), klawiatura z przyciskami grup, menu „/” z komendami administracji widocznymi tylko dla administratora, `/rozlicz X` (rozliczenie częściowe, typ wpisu `partial`), `/statystyki` za tydzień / miesiąc / kwartał / rok zamiast `/podsumowanie`, zgoda drugiej osoby przyciskiem. Stare nazwy komend nie działają (bot nie miał jeszcze użytkowników). Powrót do starszej wersji po użyciu `/rozlicz X` jest odradzany: starsza wersja nie zna typu `partial` i pominie go w bilansie.
 
 ### 2.1.1\nPytanie o pracowników włączane osobno dla każdej osoby; wyraźniejsze pola wyboru w panelu.\n\n### 2.2.0\nPodsumowanie miesięczne w grupie (`/podsumowanie`), dziennik zmian (panel i Telegram, migracja schematu do wersji 2), responsywny panel na telefon.\n\n### 2.1.0\nUsunięcie ESP32 z repozytorium, migracje schematu (`PRAGMA user_version`), kopie dzienne ZIP, diagnostyka i alarmy admina, powiadomienie o nowym wydaniu, święta i dni wolne, próg bilansu, wpisy z datą wstecz w bocie (do 7 dni), walidacja daty względem ostatniego rozliczenia (bot i panel), przyciski „Dla: …”.\n\n### 2.0.0 (serwerowa)
 Przepisanie na Go: bot, harmonogram, SQLite, panel WWW, awatary, instalator LXC/Alpine z mDNS, aktualizacje programu i Alpine z panelu i bota, teksty „A dla B”, pracownicy osób rozliczanych. Bez importu danych z ESP32.

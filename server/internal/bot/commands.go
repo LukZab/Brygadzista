@@ -12,87 +12,6 @@ import (
 	"brygadzista/internal/tg"
 )
 
-// Stała klawiatura pod polem wpisywania = menu bota (etykieta → komenda).
-var kbItems = [][2]string{
-	{"➕ Wpis", "/wpis"}, {"📊 Status", "/status"}, {"📈 Statystyki", "/statystyki"}, {"🏗 Budowy", "/budowy"},
-	{"🆕 Nowa budowa", "/nowabudowa"}, {"🕘 Ostatni wpis", "/ostatni"}, {"↩️ Cofnij", "/cofnij"}, {"📄 Eksport", "/eksport"},
-	{"⚖️ Zeruj bilans", "/zeruj"}, {"❓ Pomoc", "/pomoc"},
-}
-
-func replyKb() tg.ReplyKB {
-	var kb tg.ReplyKB
-	for i := 0; i < len(kbItems); i += 2 {
-		row := []string{kbItems[i][0]}
-		if i+1 < len(kbItems) {
-			row = append(row, kbItems[i+1][0])
-		}
-		kb = append(kb, row)
-	}
-	return kb
-}
-
-func commandForLabel(text string) string {
-	for _, it := range kbItems {
-		if it[0] == text {
-			return it[1]
-		}
-	}
-	return ""
-}
-
-// BotCommands — lista komend w menu Telegrama.
-func BotCommands() []tg.Command {
-	return []tg.Command{
-		{Command: "menu", Description: "Pokaż menu pod polem wpisywania"},
-		{Command: "wpis", Description: "Dodaj wpis za dziś"},
-		{Command: "status", Description: "Aktualny bilans"},
-		{Command: "statystyki", Description: "Ile roboczodni spędziliśmy na budowach"},
-		{Command: "budowy", Description: "Lista budów"},
-		{Command: "nowabudowa", Description: "Dodaj nową budowę"},
-		{Command: "bilans", Description: "Bilans początkowy (admin)"},
-		{Command: "ostatni", Description: "Ostatni wpis"},
-		{Command: "cofnij", Description: "Cofnij ostatni wpis"},
-		{Command: "eksport", Description: "Eksport wpisów z wybranego okresu"},
-		{Command: "zeruj", Description: "Wyzeruj bilans (zgoda obu osób)"},
-		{Command: "wyczysc", Description: "Wyczyść historię (zgoda obu osób)"},
-		{Command: "uczestnicy", Description: "Wybór osób rozliczanych (admin)"},
-		{Command: "odswiez", Description: "Odśwież dane z Telegramu (admin)"},
-		{Command: "anuluj", Description: "Przerwij bieżący krok"},
-		{Command: "id", Description: "Pokaż ID czatu i znanych osób"},
-		{Command: "pomoc", Description: "Jak korzystać z bota"},
-	}
-}
-
-func (b *Bot) sendWithReplyKb(st *core.Instance, text string) {
-	b.send(st.GroupID, text, replyKb())
-	b.kbSent[st.GroupID] = true
-}
-
-func (b *Bot) sendHelp(st *core.Instance) {
-	if !b.kbSent[st.GroupID] {
-		b.sendWithReplyKb(st, "📋 Menu Brygadzisty")
-	}
-	b.send(st.GroupID, "Brygadzista — jestem Waszym rachmistrzem 👷\n"+
-		"Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dniówki: pilnuję, ile dni każdy z Was ma jeszcze do odpracowania. Mogę też przygotować raporty.\n\n"+
-		"Codziennie o "+st.PromptTime+" zapytam, jak minął dzień. Wpis możesz też dodać sam w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"+
-		"/menu — pokaż menu pod polem wpisywania\n"+
-		"/wpis — dodaj wpis za dziś lub do 7 dni wstecz (razem / sam dla drugiego / solo)\n"+
-		"/status — aktualny bilans\n"+
-		"/podsumowanie — podsumowanie poprzedniego miesiąca (wysyłam je też sam 1. dnia miesiąca)\n"+
-		"/budowy — lista budów\n"+
-		"/statystyki [miesiąc] — ile roboczodni na której budowie\n"+
-		"/ostatni — ostatni wpis\n"+
-		"/cofnij — cofnij ostatni wpis\n"+
-		"/eksport [dni] [txt] — plik z zestawieniem (domyślnie 14 dni)\n"+
-		"/zeruj — wyzeruj bilans, np. po rozliczeniu gotówką (zgoda obu osób)\n"+
-		"/wyczysc — wyczyść całą historię (zgoda obu osób)\n"+
-		"/anuluj — przerwij bieżący krok\n"+
-		"/uczestnicy — wybór osób rozliczanych (admin)\n"+
-		"/bilans [liczba] — bilans początkowy (admin)\n"+
-		"/nowabudowa — dodaj budowę (należy do Ciebie)\n"+
-		"/id — pokaż ID czatu i wszystkich znanych osób", nil)
-}
-
 func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) {
 	participant := st.IsParticipant(uid)
 	admin := uid == b.cfg.AdminID
@@ -104,7 +23,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	case "/menu":
 		b.sendWithReplyKb(st, "📋 Menu Brygadzisty")
 		return
-	case "/nowabudowa":
+	case "/nowa_budowa":
 		a := b.awFor(st, uid)
 		if a == nil {
 			b.send(st.GroupID, "Budowy dodają tylko osoby rozliczane w tej grupie.", nil)
@@ -113,7 +32,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		*a = await{active: true, step: awNewSite, actor: uid}
 		a.promptMsg = b.send(st.GroupID, b.name(uid)+", napisz nazwę nowej budowy"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 		return
-	case "/odswiez":
+	case "/odswiez_dane":
 		if !admin {
 			b.send(st.GroupID, "Odświeżanie danych zleca administrator.", nil)
 			return
@@ -121,7 +40,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.send(st.GroupID, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
 		return
-	case "/uczestnicy":
+	case "/wybierz_osoby":
 		if !admin {
 			b.send(st.GroupID, "Uczestników rozliczenia wybiera administrator.", nil)
 			return
@@ -141,44 +60,30 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 
 	if st.U1ID == 0 || st.U2ID == 0 {
 		switch cmd {
-		case "/status", "/wpis", "/ostatni", "/cofnij", "/zeruj", "/wyczysc", "/eksport":
-			b.send(st.GroupID, "Nie wiem jeszcze, które dwie osoby się rozliczają. Widzę tu: "+b.membersText(st)+".\nAdministrator może to ustawić komendą /uczestnicy albo w panelu: "+b.PanelURL, nil)
+		case "/bilans", "/rozlicz", "/nowy_wpis", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki":
+			b.send(st.GroupID, "Nie wiem jeszcze, które dwie osoby się rozliczają. Widzę tu: "+b.membersText(st)+".\nAdministrator może to ustawić komendą /wybierz_osoby albo w panelu: "+b.PanelURL, nil)
 			return
 		}
 	}
 
 	switch cmd {
-	case "/wpis":
+	case "/nowy_wpis":
 		if !participant {
 			b.send(st.GroupID, "Wpisy dodają tylko osoby rozliczane w tej grupie ("+b.name(st.U1ID)+" i "+b.name(st.U2ID)+").", nil)
 			return
 		}
 		b.sendMenu(st, b.name(uid)+", co wpisać za dzisiaj?")
-	case "/podsumowanie":
-		n := b.Now()
-		b.sendMonthly(st, time.Date(n.Year(), n.Month(), 1, 0, 0, 0, 0, n.Location()).AddDate(0, -1, 0).Format("2006-01"))
-	case "/status":
+	case "/bilans":
 		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate, nil)
 	case "/statystyki":
-		if arg == "" {
-			b.send(st.GroupID, "Za jaki okres pokazać statystyki?", periodKb("s:", false))
+		code := statsPeriodCode(arg)
+		if code == "" {
+			b.send(st.GroupID, "Za jaki okres pokazać statystyki?", statsPeriodKb())
 			return
 		}
-		a := strings.ToLower(arg)
-		code := "30"
-		switch {
-		case strings.HasPrefix(a, "mie"):
-			code = "m"
-		case strings.HasPrefix(a, "ca"), strings.HasPrefix(a, "wsz"), a == "all":
-			code = "a"
-		default:
-			if n, _ := strconv.Atoi(a); n > 0 {
-				code = strconv.Itoa(n)
-			}
-		}
-		cutoff, label := b.periodCutoff(code)
-		b.send(st.GroupID, b.statsText(st, cutoff, label), nil)
-	case "/bilans":
+		from, label := b.statsPeriod(code)
+		b.send(st.GroupID, b.statsText(st, from, b.today(), label), nil)
+	case "/bilans_poczatkowy":
 		if !admin {
 			b.send(st.GroupID, "Bilans początkowy ustawia administrator.", nil)
 			return
@@ -186,7 +91,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		a := strings.TrimSpace(arg)
 		n, err := strconv.Atoi(strings.TrimPrefix(a, "+"))
 		if err != nil {
-			b.send(st.GroupID, fmt.Sprintf("Bilans początkowy: %d (aktualny bilans: %s).\nUstaw: /bilans LICZBA — dodatnia: %s ma do odpracowania tyle dni dla %s, ujemna: odwrotnie.",
+			b.send(st.GroupID, fmt.Sprintf("Bilans początkowy: %d (aktualny bilans: %s).\nUstaw: /bilans_poczatkowy LICZBA — dodatnia: %s ma do odpracowania tyle dni dla %s, ujemna: odwrotnie.",
 				st.InitialBalance, b.balanceText(st), b.name(st.U1ID), b.name(st.U2ID)), nil)
 			return
 		}
@@ -194,7 +99,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.recalc(st)
 		b.save(st)
 		b.send(st.GroupID, fmt.Sprintf("Ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
-	case "/budowy":
+	case "/lista_budow":
 		t := "🏗 Budowy"
 		for _, o := range []int64{st.U1ID, st.U2ID} {
 			t += "\n\n" + b.name(o) + ":"
@@ -209,8 +114,8 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 				t += "\n(brak)"
 			}
 		}
-		b.send(st.GroupID, t+"\n\nNową budowę dodasz przyciskiem „Nowa budowa” w menu (/menu) albo przy dodawaniu wpisu.", nil)
-	case "/ostatni":
+		b.send(st.GroupID, t+"\n\nNową budowę dodasz komendą /nowa_budowa (przycisk 🏗 Budowy → ➕ Nowa) albo przy dodawaniu wpisu.", nil)
+	case "/ostatni_wpis":
 		if len(st.Entries) == 0 {
 			b.send(st.GroupID, "Nie ma jeszcze żadnych wpisów.", nil)
 			return
@@ -223,12 +128,14 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			stat = " [automatyczny]"
 		}
 		b.send(st.GroupID, "Ostatni wpis: "+e.Date+" "+e.Time+"\n"+b.entryDesc(e, st)+stat+"\nDodał(a): "+b.name(e.ActorID), nil)
-	case "/cofnij":
+	case "/cofnij_wpis":
 		b.cmdUndo(st, uid, participant, admin)
-	case "/eksport":
+	case "/eksport_wpisow":
 		b.cmdReport(st, arg)
-	case "/zeruj", "/wyczysc":
-		b.cmdTwoPerson(st, uid, cmd, participant)
+	case "/rozlicz":
+		b.cmdSettle(st, uid, arg, participant)
+	case "/usun_historie":
+		b.startTwoPerson(st, uid, actClean, 0, participant)
 	case "/anuluj":
 		a := b.awFor(st, uid)
 		var pid int64
@@ -319,52 +226,6 @@ func (b *Bot) cmdReport(st *core.Instance, arg string) {
 	}
 }
 
-func (b *Bot) cmdTwoPerson(st *core.Instance, uid int64, cmd string, participant bool) {
-	if !participant {
-		b.send(st.GroupID, "Tę operację zatwierdzają tylko osoby rozliczane ("+b.name(st.U1ID)+" i "+b.name(st.U2ID)+").", nil)
-		return
-	}
-	act, what := "clean", "Wyczyszczenie całej historii"
-	if cmd == "/zeruj" {
-		act, what = "zero", "Wyzerowanie bilansu"
-	}
-	now := b.Now()
-	p := b.pending[st.GroupID]
-	if p == nil || p.action != act || now.After(p.expires) {
-		p = &pendingAction{action: act, initiator: uid, expires: now.Add(15 * time.Minute)}
-		p.confirmedA = uid == st.U1ID
-		p.confirm2 = uid == st.U2ID
-		b.pending[st.GroupID] = p
-		b.send(st.GroupID, what+" wymaga zgody obu osób. Zgoda od: "+b.name(uid)+".\n"+b.name(st.OtherUser(uid))+", napisz "+cmd+", żeby potwierdzić (masz 15 minut).", nil)
-		return
-	}
-	if uid == st.U1ID {
-		p.confirmedA = true
-	}
-	if uid == st.U2ID {
-		p.confirm2 = true
-	}
-	if !(p.confirmedA && p.confirm2) {
-		b.send(st.GroupID, "Zgoda od "+b.name(uid)+" odnotowana. Czekam jeszcze na "+b.name(st.OtherUser(uid))+".", nil)
-		return
-	}
-	if act == "zero" {
-		st.Entries = append(st.Entries, core.Entry{ID: "z_" + core.NewEntryID(now, uid)[2:], Date: b.today(), Time: now.Format("15:04"), Type: core.TypeSettlement,
-			ActorID: uid, Note: "Rozliczenie — bilans wyzerowany za zgodą obu osób", Status: core.StatusActive})
-		b.recalc(st)
-		b.audit("telegram", uid, st.GroupID, "rozliczenie", "bilans wyzerowany za zgodą obu osób")
-		b.send(st.GroupID, "✅ Bilans wyzerowany. Nowy cykl liczymy od "+st.CycleStartDate+".", nil)
-	} else {
-		st.Entries = nil
-		st.Balance = 0
-		st.CycleStartDate = b.today()
-		b.audit("telegram", uid, st.GroupID, "wyczyszczenie historii", "za zgodą obu osób")
-		b.send(st.GroupID, "🧹 Historia wyczyszczona. Zaczynamy od nowa, od "+st.CycleStartDate+".", nil)
-	}
-	delete(b.pending, st.GroupID)
-	b.save(st)
-}
-
 // handleFreeText — zwykły tekst w grupie: nazwa budowy / wyszukiwanie, jeśli osoba właśnie wpisuje.
 func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 	a := b.awFor(st, from)
@@ -397,6 +258,16 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 		kb = append(kb, []tg.Button{{Text: "➕ Dodaj nową: " + a.pendingNewSite, Data: "n:="}},
 			[]tg.Button{{Text: "Bez budowy", Data: "n:-"}, {Text: "Anuluj", Data: "c"}})
 		b.prompt(st, a, "Znalezione budowy dla „"+q+"” (lista należy do: "+b.name(owner)+"):", kb)
+	case awSettleDays:
+		n, err := strconv.Atoi(strings.TrimSpace(text))
+		if err != nil || n < 1 || n > abs(st.Balance) {
+			b.send(st.GroupID, fmt.Sprintf("Napisz liczbę od 1 do %d albo /anuluj.", abs(st.Balance)), nil)
+			return
+		}
+		pid := a.promptMsg
+		*a = await{}
+		b.edit(st.GroupID, pid, "Rozliczenie "+core.PlDays(n)+" — czekam na zgodę obu osób.", nil)
+		b.startTwoPerson(st, from, actPart, n, true)
 	case awNewSite:
 		s := st.GetOrCreateSite(a.actor, text)
 		pid := a.promptMsg
@@ -421,7 +292,7 @@ func (b *Bot) adminOverview() string {
 		if st.U1ID != 0 && st.U2ID != 0 {
 			s += "  rozliczają się: " + b.name(st.U1ID) + " i " + b.name(st.U2ID) + ", bilans: " + b.balanceText(st) + "\n"
 		} else {
-			s += "  nie wybrano jeszcze osób rozliczanych (w grupie: /uczestnicy)\n"
+			s += "  nie wybrano jeszcze osób rozliczanych (w grupie: /wybierz_osoby)\n"
 		}
 	}
 	if !any {
@@ -443,7 +314,8 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 				b.pairCode = ""
 				b.upsertUser(from, label)
 				b.saveCfg()
-				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /uczestnicy.\n\nPanel WWW: "+b.PanelURL, nil)
+				go b.SyncCommands()
+				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nPanel WWW: "+b.PanelURL, nil)
 			} else {
 				if arg != "" {
 					b.pairFail++
@@ -461,9 +333,9 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 		return
 	}
 	switch cmd {
-	case "/status", "/pomoc":
+	case "/przeglad_grup", "/pomoc":
 		b.send(from, b.adminOverview(), nil)
-	case "/odswiez":
+	case "/odswiez_dane":
 		b.send(from, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
 	case "/aktualizuj":

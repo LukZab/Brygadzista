@@ -398,7 +398,7 @@
         <div id="calendarGrid" class="cal-grid"></div>
       </div>
       <div class="card" style="margin-top:18px;">
-        <h2>Budowy i roboczodni</h2>
+        <h2>Budowy i dni robocze</h2>
         <div id="sitesBox"></div>
       </div>
     </section>
@@ -897,11 +897,12 @@
         case "alone": return `${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""} sam${forW("s")}${userLabelById(item.target_id)}`;
         case "solo": return `Solo: ${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""}`;
         case "settlement": return "Rozliczenie";
+        case "partial": return `Rozliczenie częściowe: ${userLabelById(item.actor_id)} — ${Number(item.days || 0)} ${Number(item.days) === 1 ? "dzień" : "dni"}${forW("s")}${userLabelById(item.target_id)}`;
         default: return item.type || "?";
       }
     }
 
-    function refreshTypeOptions() {
+    function refreshTypeOptions(withPartial) {
       const sel = document.getElementById("entryType");
       const inst = getActiveInstance() || {};
       const u1 = inst.u1_id, u2 = inst.u2_id;
@@ -912,6 +913,7 @@
         [`alone|${u1}|${u2}`, `🔧 ${a} sam${forW("s")}${b}`], [`alone|${u2}|${u1}`, `🔧 ${b} sam${forW("s")}${a}`],
         ["solo", "👤 Solo (bilans bez zmian)"], ["settlement", "⚖️ Rozliczenie (zeruje bilans)"]
       ];
+      if (withPartial || cur === "partial") opts.push(["partial", "⚖️ Rozliczenie częściowe (dodaje się w bocie: /rozlicz X)"]);
       sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${escapeHtml(t)}</option>`).join("");
       if (cur && opts.some((o) => o[0] === cur)) sel.value = cur;
       renderSiteSelect();
@@ -936,7 +938,7 @@
       const inst = getActiveInstance() || {};
       const t = parseTypeValue();
       const row = document.getElementById("crewRow");
-      if (t.type === "settlement") { row.style.display = "none"; return; }
+      if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
       row.style.display = "";
       document.getElementById("crewOwnerLabel").textContent = userLabelById(crewOwnerOf(t, inst));
       const together = t.type === "together";
@@ -950,7 +952,7 @@
       const t = parseTypeValue();
       const row = document.getElementById("siteRow");
       updateCrewRow();
-      if (t.type === "settlement") { row.style.display = "none"; return; }
+      if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
       row.style.display = "";
       const owner = (t.type === "together" || t.type === "alone") ? t.target : t.actor;
       const keep = selectedId !== undefined ? String(selectedId) : sel.value;
@@ -976,7 +978,7 @@
       const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
       const stats = {};
       for (const e of (inst.entries || [])) {
-        if (e.status === "cancelled" || e.status === "auto" || e.type === "settlement" || !Number(e.site_id || 0)) continue;   // wpisy bez budowy nie wchodzą do statystyk
+        if (e.status === "cancelled" || e.status === "auto" || e.type === "settlement" || e.type === "partial" || !Number(e.site_id || 0)) continue;   // wpisy bez budowy nie wchodzą do statystyk
         if (range === "month" && !String(e.date).startsWith(monthPrefix)) continue;
         const key = Number(e.site_id || 0);
         const s = stats[key] || (stats[key] = { total: 0, per: {}, entries: 0 });
@@ -1101,7 +1103,7 @@
       document.getElementById("formEntryHeading").textContent = `Edycja wpisu (${entry.id})`;
       document.getElementById("editEntryId").value = entry.id || "";
       document.getElementById("entryDate").value = entry.date || selectedDateStr;
-      refreshTypeOptions();
+      refreshTypeOptions(entry.type === "partial");
       document.getElementById("entryType").value = entryTypeValue(entry);
       document.getElementById("entryStatus").value = entry.status || "active";
       populateActorSelect(entry.actor_id);
@@ -1131,7 +1133,7 @@
       if (!gid) { showToast("Najpierw skonfiguruj instancję (group_id)"); return; }
 
       const tv = parseTypeValue();
-      const siteSel = tv.type === "settlement" ? "0" : document.getElementById("entrySite").value;
+      const siteSel = (tv.type === "settlement" || tv.type === "partial") ? "0" : document.getElementById("entrySite").value;
       const payload = {
         group_id: gid,
         entry: {
@@ -1141,7 +1143,7 @@
           status: document.getElementById("entryStatus").value,
           actor_id: tv.actor,
           target_id: tv.target,
-          crew: tv.type === "settlement" ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
+          crew: (tv.type === "settlement" || tv.type === "partial") ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
           crew_host: tv.type === "together" ? Math.max(0, Math.min(9, Number(document.getElementById("entryCrewHost").value || 0))) : 0,
           site_id: siteSel === "new" || siteSel === "0" ? 0 : Number(siteSel),
           new_site: siteSel === "new" ? document.getElementById("entryNewSite").value.trim() : ""

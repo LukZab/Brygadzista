@@ -88,6 +88,13 @@ type Command struct {
 	Description string `json:"description"`
 }
 
+// CommandScope — zakres widoczności listy komend (BotCommandScope). nil = zakres domyślny.
+type CommandScope struct {
+	Type   string `json:"type"` // default | all_private_chats | all_group_chats | chat | chat_member
+	ChatID int64  `json:"chat_id,omitempty"`
+	UserID int64  `json:"user_id,omitempty"`
+}
+
 // API — to, czego potrzebuje bot (ułatwia testy z atrapą).
 type API interface {
 	Send(chat int64, text string, markup any) (int64, error)
@@ -97,7 +104,7 @@ type API interface {
 	GetUpdates(offset int64, timeoutSec int) ([]Update, error)
 	GetMe() (User, error)
 	GetChatAdministrators(chat int64) ([]User, error)
-	SetMyCommands(cmds []Command) error
+	SetMyCommands(cmds []Command, scope *CommandScope) error
 	GetChat(chat int64) (Chat, error)
 	GetChatMember(chat, user int64) (User, error)
 }
@@ -233,9 +240,16 @@ func (c *Client) GetChatAdministrators(chat int64) ([]User, error) {
 	return out, nil
 }
 
-func (c *Client) SetMyCommands(cmds []Command) error {
-	if err := c.call(context.Background(), "setMyCommands", map[string]any{"commands": cmds}, nil); err != nil {
+func (c *Client) SetMyCommands(cmds []Command, scope *CommandScope) error {
+	params := map[string]any{"commands": cmds}
+	if scope != nil {
+		params["scope"] = scope
+	}
+	if err := c.call(context.Background(), "setMyCommands", params, nil); err != nil {
 		return err
+	}
+	if scope != nil {
+		return nil
 	}
 	return c.call(context.Background(), "setChatMenuButton", map[string]any{"menu_button": map[string]string{"type": "commands"}}, nil)
 }

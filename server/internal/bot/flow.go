@@ -264,7 +264,7 @@ func (b *Bot) duplicateReason(st *core.Instance, date string, actor int64, kind 
 		typ = core.TypeSolo
 	}
 	if r := core.EntryConflict(st, date, typ, actor, "", b.name); r != "" {
-		return r + "\nJeśli to pomyłka, użyj /cofnij."
+		return r + "\nJeśli to pomyłka, użyj /cofnij_wpis."
 	}
 	return ""
 }
@@ -304,22 +304,35 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.handleMenuChoice(st, from, data[2], cq.ID)
 		return
 	}
-	if len(data) > 2 && (strings.HasPrefix(data, "s:") || strings.HasPrefix(data, "r:")) {
+	if strings.HasPrefix(data, "m:") { // przycisk czynności z menu grupy
 		b.answer(cq.ID, "")
-		code := data[2:]
-		cmd, label := "/statystyki", "Statystyki — przygotowuję…"
-		if data[0] == 'r' {
-			cmd, label = "/eksport", "Eksport — przygotowuję…"
+		if data == "m:rozlicz_dni" {
+			b.askSettleDays(st, from)
+			return
 		}
-		b.edit(chat, mid, label, nil)
-		arg := code
-		switch code {
+		b.handleGroupCommand(st, from, "/"+data[2:], "")
+		return
+	}
+	if strings.HasPrefix(data, "z:") || strings.HasPrefix(data, "q:") {
+		b.handleSettleCallback(st, cq)
+		return
+	}
+	if len(data) > 2 && strings.HasPrefix(data, "s:") {
+		b.answer(cq.ID, "")
+		b.handleGroupCommand(st, from, "/statystyki", data[2:])
+		return
+	}
+	if len(data) > 2 && strings.HasPrefix(data, "r:") {
+		b.answer(cq.ID, "")
+		b.edit(chat, mid, "Eksport — przygotowuję…", nil)
+		arg := data[2:]
+		switch arg {
 		case "m":
 			arg = "miesiąc"
 		case "a":
 			arg = "całość"
 		}
-		b.handleGroupCommand(st, from, cmd, arg)
+		b.handleGroupCommand(st, from, "/eksport_wpisow", arg)
 		return
 	}
 	if strings.HasPrefix(data, "k:") && len(data) > 4 { // zgoda autora na cofnięcie jego wpisu
@@ -421,13 +434,19 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 
 	a := b.awFor(st, from)
 	if a == nil || !a.active || a.promptMsg != mid {
-		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /wpis.")
+		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /nowy_wpis.")
 		return
 	}
 	if data == "c" {
+		step := a.step
 		*a = await{}
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /wpis.", nil)
+		switch step {
+		case awSettleDays, awNewSite:
+			b.edit(chat, mid, "Anulowane.", nil)
+		default:
+			b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /nowy_wpis.", nil)
+		}
 		return
 	}
 	switch {

@@ -1,0 +1,201 @@
+package bot
+
+import (
+	"log"
+	"strings"
+
+	"brygadzista/internal/core"
+	"brygadzista/internal/tg"
+)
+
+// Grupy komend w kolejności menu (wg użyteczności).
+const (
+	grpBilans = "Bilans"
+	grpWpisy  = "Wpisy"
+	grpStat   = "Statystyki"
+	grpBudowy = "Budowy"
+	grpPomoc  = "Pomoc"
+	grpAdmin  = "Administracja"
+)
+
+// cmdScope — gdzie i dla kogo komenda jest widoczna w menu „/” Telegrama.
+type cmdScope uint8
+
+const (
+	scopeGroup        cmdScope = 1 << iota // wszyscy uprawnieni w grupach
+	scopeAdminGroup                        // tylko administrator, w grupach
+	scopeAdminPrivate                      // tylko administrator, czat prywatny
+)
+
+// cmdDef — jedna komenda bota. Tabela commandTable jest jedynym źródłem menu „/”, tekstu /pomoc i README.
+type cmdDef struct {
+	Group string
+	Name  string // bez „/”
+	Desc  string // opis w menu Telegrama
+	Args  string // argumenty w /pomoc
+	Help  string // opis w /pomoc
+	Scope cmdScope
+}
+
+var commandTable = []cmdDef{
+	{grpBilans, "bilans", "Pokaż aktualny bilans", "", "aktualny bilans i początek cyklu", scopeGroup},
+	{grpBilans, "rozlicz", "Rozlicz bilans: na 0 albo podaną liczbę dni", "[X]", "bez liczby pyta, czy rozliczyć bilans na 0; z liczbą X rozlicza X dni (zgoda obu osób)", scopeGroup},
+	{grpWpisy, "nowy_wpis", "Dodaj nowy wpis", "", "dodaj wpis za dziś lub do 7 dni wstecz (razem / sam dla drugiego / solo)", scopeGroup},
+	{grpWpisy, "ostatni_wpis", "Pokaż ostatni wpis", "", "pokaż ostatni wpis", scopeGroup},
+	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup},
+	{grpWpisy, "usun_historie", "Usuń całą historię wpisów (zgoda obu osób)", "", "usuń całą historię wpisów (zgoda obu osób)", scopeGroup},
+	{grpStat, "statystyki", "Pokaż statystyki za tydzień, miesiąc, kwartał lub rok", "[tydzień|miesiąc|kwartał|rok]", "dni robocze na budowach i podział wpisów w bieżącym okresie", scopeGroup},
+	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup},
+	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów obu osób", scopeGroup},
+	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę (należy do Ciebie)", scopeGroup},
+	{grpPomoc, "pomoc", "Pokaż opis bota i wszystkich komend", "", "ten opis", scopeGroup},
+	{grpPomoc, "menu", "Pokaż przyciski pod polem wpisywania", "", "pokaż przyciski pod polem wpisywania", scopeGroup},
+	{grpPomoc, "anuluj", "Przerwij bieżący krok", "", "przerwij bieżący krok", scopeGroup},
+	{grpPomoc, "id", "Pokaż ID czatu i znanych osób", "", "pokaż ID czatu i wszystkich znanych osób", scopeGroup},
+	{grpAdmin, "wybierz_osoby", "Wybierz dwie osoby rozliczane", "", "wybór dwóch osób rozliczanych", scopeAdminGroup},
+	{grpAdmin, "bilans_poczatkowy", "Ustaw bilans początkowy", "[liczba]", "pokaż / ustaw bilans początkowy", scopeAdminGroup},
+	{grpAdmin, "odswiez_dane", "Odśwież grupy, osoby i zdjęcia z Telegrama", "", "odśwież grupy, osoby i zdjęcia z Telegrama", scopeAdminGroup | scopeAdminPrivate},
+	{grpAdmin, "przeglad_grup", "Pokaż przegląd wszystkich grup", "", "przegląd wszystkich grup (czat prywatny)", scopeAdminPrivate},
+	{grpAdmin, "aktualizuj", "Zaktualizuj Brygadzistę i Alpine", "", "aktualizacja Brygadzisty i Alpine (czat prywatny)", scopeAdminPrivate},
+}
+
+// commandsFor zwraca komendy (w kolejności tabeli) widoczne w którymkolwiek z zakresów mask.
+func commandsFor(mask cmdScope) []tg.Command {
+	var out []tg.Command
+	for _, c := range commandTable {
+		if c.Scope&mask != 0 {
+			out = append(out, tg.Command{Command: c.Name, Description: c.Desc})
+		}
+	}
+	return out
+}
+
+// SyncCommands ustawia menu „/” Telegrama: zwykłe komendy dla wszystkich w grupach, komplet dla administratora
+// w każdej znanej grupie oraz komendy administracji w jego czacie prywatnym.
+func (b *Bot) SyncCommands() {
+	b.mu.Lock()
+	adminID := b.cfg.AdminID
+	var groups []int64
+	for id := range b.inst {
+		groups = append(groups, id)
+	}
+	b.mu.Unlock()
+	set := func(cmds []tg.Command, scope *tg.CommandScope) {
+		if err := b.api.SetMyCommands(cmds, scope); err != nil {
+			log.Println("setMyCommands:", err)
+		}
+	}
+	set([]tg.Command{{Command: "start", Description: "Rozpocznij"}}, nil)
+	set(commandsFor(scopeGroup), &tg.CommandScope{Type: "all_group_chats"})
+	if adminID == 0 {
+		return
+	}
+	priv := append(commandsFor(scopeAdminPrivate), tg.Command{Command: "id", Description: "Pokaż moje ID"})
+	set(priv, &tg.CommandScope{Type: "chat", ChatID: adminID})
+	full := commandsFor(scopeGroup | scopeAdminGroup)
+	for _, g := range groups {
+		set(full, &tg.CommandScope{Type: "chat_member", ChatID: g, UserID: adminID})
+	}
+}
+
+// Klawiatura pod polem wpisywania: przyciski grup; każdy (poza Pomocą) otwiera przyciski czynności tej grupy.
+var kbGroups = [][2]string{
+	{"⚖️ Bilans", grpBilans}, {"📝 Wpisy", grpWpisy},
+	{"📈 Statystyki", grpStat}, {"🏗 Budowy", grpBudowy},
+	{"❓ Pomoc", grpPomoc},
+}
+
+func replyKb() tg.ReplyKB {
+	var kb tg.ReplyKB
+	for i := 0; i < len(kbGroups); i += 2 {
+		row := []string{kbGroups[i][0]}
+		if i+1 < len(kbGroups) {
+			row = append(row, kbGroups[i+1][0])
+		}
+		kb = append(kb, row)
+	}
+	return kb
+}
+
+// groupForLabel zwraca grupę dla etykiety przycisku klawiatury ("" = to nie przycisk menu).
+func groupForLabel(text string) string {
+	for _, it := range kbGroups {
+		if it[0] == text {
+			return it[1]
+		}
+	}
+	return ""
+}
+
+// groupMenu — przyciski czynności grupy (callback "m:<komenda>", statystyki: "s:<okres>").
+func groupMenu(group string) (string, tg.Inline) {
+	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
+	switch group {
+	case grpBilans:
+		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż", "m:bilans"), btn("💸 Rozlicz", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj", "m:rozlicz")}}
+	case grpWpisy:
+		return "📝 Wpisy — co zrobić?", tg.Inline{
+			{btn("➕ Dodaj nowy", "m:nowy_wpis"), btn("🕘 Pokaż ostatni", "m:ostatni_wpis")},
+			{btn("↩️ Cofnij ostatni", "m:cofnij_wpis"), btn("🧹 Usuń historię", "m:usun_historie")},
+		}
+	case grpStat:
+		return "📈 Statystyki — za jaki okres?", tg.Inline{
+			{btn("Tydzień", "s:w"), btn("Miesiąc", "s:m"), btn("Kwartał", "s:q"), btn("Rok", "s:y")},
+			{btn("📄 Eksport do pliku", "m:eksport_wpisow")},
+		}
+	case grpBudowy:
+		return "🏗 Budowy — co zrobić?", tg.Inline{{btn("📋 Lista", "m:lista_budow"), btn("➕ Nowa", "m:nowa_budowa")}}
+	}
+	return "", nil
+}
+
+func (b *Bot) sendGroupMenu(st *core.Instance, group string) {
+	if group == grpPomoc {
+		b.sendHelp(st)
+		return
+	}
+	text, kb := groupMenu(group)
+	b.send(st.GroupID, text, kb)
+}
+
+func (b *Bot) sendWithReplyKb(st *core.Instance, text string) {
+	b.send(st.GroupID, text, replyKb())
+	b.kbSent[st.GroupID] = true
+}
+
+// helpCommands — lista komend do /pomoc, pogrupowana w kolejności tabeli.
+func helpCommands() string {
+	var sb strings.Builder
+	group := ""
+	var admin []string
+	for _, c := range commandTable {
+		if c.Group == grpAdmin {
+			admin = append(admin, "/"+c.Name)
+			continue
+		}
+		if c.Group != group {
+			if group != "" {
+				sb.WriteString("\n")
+			}
+			group = c.Group
+			sb.WriteString(group + ":\n")
+		}
+		sb.WriteString("/" + c.Name)
+		if c.Args != "" {
+			sb.WriteString(" " + c.Args)
+		}
+		sb.WriteString(" — " + c.Help + "\n")
+	}
+	sb.WriteString("\nAdministracja (tylko administrator): " + strings.Join(admin, ", "))
+	return sb.String()
+}
+
+func (b *Bot) sendHelp(st *core.Instance) {
+	if !b.kbSent[st.GroupID] {
+		b.sendWithReplyKb(st, "📋 Menu Brygadzisty")
+	}
+	b.send(st.GroupID, "Brygadzista — jestem Waszym rachmistrzem 👷\n"+
+		"Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dniówki: pilnuję, ile dni każdy z Was ma jeszcze do odpracowania. Mogę też przygotować raporty.\n\n"+
+		"Codziennie o "+st.PromptTime+" zapytam, jak minął dzień. Wpis możesz też dodać sam w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"+
+		helpCommands(), nil)
+}

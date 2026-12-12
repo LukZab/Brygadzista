@@ -2,7 +2,7 @@ package core
 
 import "sort"
 
-// SiteStat — roboczodni na budowie (osobodni z pracownikami).
+// SiteStat — dni robocze na budowie (osobodni z pracownikami).
 type SiteStat struct {
 	SiteID  uint16
 	Total   int
@@ -10,7 +10,7 @@ type SiteStat struct {
 	Entries int
 }
 
-// Stats liczy roboczodni na budowach od daty cutoff (pusty = cały okres), malejąco po sumie.
+// Stats liczy dni robocze na budowach od daty cutoff (pusty = cały okres), malejąco po sumie.
 // Pomija wpisy cofnięte, automatyczne, rozliczenia i wpisy bez budowy.
 // together = (1 + CrewHost) gospodarza + (1 + Crew) gościa; alone/solo = 1 + Crew.
 func Stats(st *Instance, cutoff string) []SiteStat { return StatsRange(st, cutoff, "") }
@@ -21,7 +21,7 @@ func StatsRange(st *Instance, cutoff, to string) []SiteStat {
 	var order []uint16
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.SiteID == 0 {
+		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial || e.SiteID == 0 {
 			continue
 		}
 		if cutoff != "" && e.Date < cutoff || to != "" && e.Date > to {
