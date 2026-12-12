@@ -321,8 +321,11 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
-### W przygotowaniu
-Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lista_budow`), klawiatura z przyciskami grup, menu „/” z komendami administracji widocznymi tylko dla administratora, `/rozlicz X` (rozliczenie częściowe, typ wpisu `partial`), `/statystyki` za tydzień / miesiąc / kwartał / rok lub ostatnie X dni zamiast `/podsumowanie`, zgoda drugiej osoby przyciskiem; panel WWW z tymi samymi nazwami, rodzajami wpisów („Razem”, „Sam, dla …”, „Rozlicz na 0”, „Rozlicz X dni”) i okresami statystyk; w czacie prywatnym administratora przyciski `🛠 Administracja` (przegląd grup, odświeżenie danych, aktualizacja, ID) i `❓ Pomoc`. Stare nazwy komend nie działają (bot nie miał jeszcze użytkowników). Powrót do starszej wersji po użyciu `/rozlicz X` jest odradzany: starsza wersja nie zna typu `partial` i pominie go w bilansie.
+### 2.3.1
+Przyciski menu w czacie prywatnym administratora: `🛠 Administracja` (przegląd grup, odświeżenie danych, aktualizacja, ID) i `❓ Pomoc`; `/menu` i `/pomoc` w menu „/” czatu prywatnego.
+
+### 2.3.0
+Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lista_budow`), klawiatura z przyciskami grup, menu „/” z komendami administracji widocznymi tylko dla administratora, `/rozlicz X` (rozliczenie częściowe, typ wpisu `partial`), `/statystyki` za tydzień / miesiąc / kwartał / rok lub ostatnie X dni zamiast `/podsumowanie`, zgoda drugiej osoby przyciskiem; panel WWW z tymi samymi nazwami, rodzajami wpisów („Razem”, „Sam, dla …”, „Rozlicz na 0”, „Rozlicz X dni”) i okresami statystyk. Stare nazwy komend nie działają (bot nie miał jeszcze użytkowników). Powrót do starszej wersji po użyciu `/rozlicz X` jest odradzany: starsza wersja nie zna typu `partial` i pominie go w bilansie.
 
 **Wspólna budowa:** budowy wspólne obu osób (pole `shared`), przycisk „🤝 Wspólna budowa” przy wpisie z pytaniem „kto był” (obaj ⇒ nowy typ wpisu `joint`, jedna osoba ⇒ `solo` na budowie wspólnej), praca na wspólnej budowie nigdy nie tworzy długu; `/nowa_budowa` pyta „Moja / Wspólna”; statystyki, eksport i podsumowanie pokazują wpisy wspólne; panel: rodzaj wpisu „🤝 Wspólna budowa” i budowy w kolumnach A / B / Wspólne z przenoszeniem. Dług za pracę jednej osoby na wspólnej budowie (np. pół dnia) i budowa wspólna kilku grup to opcje rozbudowy na przyszłość.
 
