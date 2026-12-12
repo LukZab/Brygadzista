@@ -195,7 +195,7 @@ func (b *Bot) sendHelp(st *core.Instance) {
 		b.sendWithReplyKb(st, "📋 Menu Brygadzisty")
 	}
 	b.send(st.GroupID, "Brygadzista — jestem Waszym rachmistrzem 👷\n"+
-		"Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dniówki: pilnuję, ile dni każdy z Was ma jeszcze do odpracowania. Mogę też przygotować raporty.\n\n"+
+		"Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dni robocze: pilnuję, ile dni każdy z Was ma jeszcze do odpracowania. Mogę też przygotować raporty.\n\n"+
 		"Codziennie o "+st.PromptTime+" zapytam, jak minął dzień. Wpis możesz też dodać sam w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"+
 		helpCommands(), nil)
 }

@@ -2,11 +2,11 @@ package core
 
 import "sort"
 
-// SiteStat — dni robocze na budowie (osobodni z pracownikami).
+// SiteStat — dni robocze na budowie (liczone na osobę, z pracownikami).
 type SiteStat struct {
 	SiteID  uint16
 	Total   int
-	P1, P2  int // osobodni osoby 1 i 2 (z ich pracownikami)
+	P1, P2  int // dni robocze osoby 1 i 2 (z ich pracownikami)
 	Entries int
 }
 

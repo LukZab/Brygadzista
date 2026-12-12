@@ -1,6 +1,6 @@
 # Brygadzista — rachmistrz dniówek (wersja serwerowa)
 
-Bot Telegrama w **Go**, działający jako jedna statyczna binarka w kontenerze **LXC z Alpine Linux** na Proxmoxie. Zapisuje w dzienniku, kto i gdzie pracował, rozlicza *dniówki* (dni pracy) między **dwiema osobami** w każdej grupie Telegrama, pilnuje codziennego wpisu, liczy statystyki dni roboczych na budowach i ma lokalny panel WWW z kalendarzem. Dane trzyma w SQLite.
+Bot Telegrama w **Go**, działający jako jedna statyczna binarka w kontenerze **LXC z Alpine Linux** na Proxmoxie. Zapisuje w dzienniku, kto i gdzie pracował, rozlicza *dni robocze* między **dwiema osobami** w każdej grupie Telegrama, pilnuje codziennego wpisu, liczy statystyki dni roboczych na budowach i ma lokalny panel WWW z kalendarzem. Dane trzyma w SQLite.
 
 Projekt powstał najpierw jako firmware na ESP32; tamta wersja została wycofana (ostatni stan: tag `esp32-final`, wersje 1.0.0 i 1.1.0 w historii git). Dane z ESP32 nie są importowane.
 
@@ -125,7 +125,7 @@ Teksty nie odmieniają imion, więc mają postać „A dla B”, „razem, dla B
 | `settlement` | rozliczenie — zeruje bilans, otwiera nowy cykl | reset do 0 |
 | `partial` | rozliczenie częściowe: dłużnik (`actor_id`) rozlicza `days` dni dla `target_id` | dłużnik = u1 ⇒ **−days**, dłużnik = u2 ⇒ **+days** |
 
-Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 osobodni ⇒ bilans −2. Przy `together` do bilansu liczą się pracownicy gościa; ekipa gospodarza (pracuje u siebie) wchodzi tylko do statystyk.
+Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bilans −2. Przy `together` do bilansu liczą się pracownicy gościa; ekipa gospodarza (pracuje u siebie) wchodzi tylko do statystyk.
 
 - Bilans jest **przeliczany od zera** po każdej zmianie: start od bilansu początkowego, potem wpisy po kolei; cofnięte wpisy nie liczą się.
 - **Zmiana pary osób** automatycznie dopisuje rozliczenie („Zmiana osób rozliczanych — nowy cykl”). Sama zamiana kolejności u1/u2 nie zeruje bilansu.
