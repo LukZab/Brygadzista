@@ -12,10 +12,10 @@ func EntryConflict(st *Instance, date, typ string, actor int64, excludeID string
 		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial {
 			continue
 		}
-		if e.Type == TypeTogether {
+		if IsJointDay(e.Type) {
 			return "Na ten dzień jest już wpis wspólny: " + EntryDesc(e, st, name) + ". Wpis wspólny wyklucza inne wpisy z tego samego dnia."
 		}
-		if typ == TypeTogether {
+		if IsJointDay(typ) {
 			return "Nie można dodać wpisu wspólnego — " + name(e.ActorID) + " ma już wpis z tego dnia: " + EntryDesc(e, st, name) + "."
 		}
 		if e.ActorID == actor {
@@ -56,7 +56,7 @@ func UserCovered(st *Instance, date string, uid int64) bool {
 		if e.Date != date || e.Status == StatusCancelled {
 			continue
 		}
-		if e.ActorID == uid || e.Type == TypeTogether {
+		if e.ActorID == uid || IsJointDay(e.Type) {
 			return true
 		}
 	}
