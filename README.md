@@ -4,7 +4,7 @@ Bot Telegrama w **Go**, działający jako jedna statyczna binarka w kontenerze *
 
 Projekt powstał najpierw jako firmware na ESP32; tamta wersja została wycofana (ostatni stan: tag `esp32-final`, wersje 1.0.0 i 1.1.0 w historii git). Dane z ESP32 nie są importowane.
 
-> **Status:** wersja serwerowa jest w użyciu produkcyjnym — **zmiany formatu danych muszą być wstecznie zgodne** (rozdz. 8). Panel WWW działa **bez hasła, tylko w sieci lokalnej** — nie wystawiaj go do internetu.
+> **Status:** bot nie ma jeszcze użytkowników ani trwających rozliczeń — **zgodność wstecz formatu danych nie jest na razie wymagana** (rozdz. 8); po zmianie modelu można zacząć od nowej bazy. Panel WWW działa **bez hasła, tylko w sieci lokalnej** — nie wystawiaj go do internetu.
 
 ---
 
@@ -106,6 +106,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/
 - **Administrator** — jedna osoba na całą usługę: dodaje bota do grup, wybiera osoby, ustawia bilans początkowy, może cofać wszystko, aktualizuje system.
 - **Bilans** — dni, które jedna osoba ma do odpracowania dla drugiej. Konwencja: **bilans > 0 ⇒ u1 ma do odpracowania dni dla u2**, bilans < 0 ⇒ odwrotnie. Wyświetlany jako „2 dni do odpracowania — A dla B”.
 - **Budowa** — nazwa miejsca pracy przypisana do osoby; wybiera się ją przy wpisie, służy do statystyk.
+- **Wspólna budowa** — budowa należąca do obu osób naraz (wspólne zlecenie pary). Widzą ją obie osoby, a praca na niej **nigdy nie tworzy długu** — liczy się tylko do statystyk (ile dni roboczych włożyła każda osoba).
 - **Cykl** — okres od ostatniego zera bilansu (rozliczenia).
 - **Pracownicy** — osoba może mieć ze sobą pracowników; ich dni liczą się do bilansu jak dni tej osoby.
 
@@ -121,17 +122,18 @@ Teksty nie odmieniają imion, więc mają postać „A dla B”, „razem, dla B
 |---|---|---|
 | `together` | obie osoby pracowały razem **u gospodarza** | gospodarz = u1 ⇒ **+(1 + pracownicy gościa)**, gospodarz = u2 ⇒ **−(1 + …)** |
 | `alone` | jedna osoba sama pracowała **dla** drugiej | odbiorca = u1 ⇒ **+(1 + pracownicy)**, odbiorca = u2 ⇒ **−(1 + …)** |
-| `solo` | każdy osobno u siebie | 0 |
+| `solo` | każdy osobno u siebie (albo jedna osoba na wspólnej budowie) | 0 |
+| `joint` | obie osoby razem na **wspólnej budowie** (`target_id` = 0) | 0 |
 | `settlement` | rozliczenie — zeruje bilans, otwiera nowy cykl | reset do 0 |
 | `partial` | rozliczenie częściowe: dłużnik (`actor_id`) rozlicza `days` dni dla `target_id` | dłużnik = u1 ⇒ **−days**, dłużnik = u2 ⇒ **+days** |
 
-Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bilans −2. Przy `together` do bilansu liczą się pracownicy gościa; ekipa gospodarza (pracuje u siebie) wchodzi tylko do statystyk.
+Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bilans −2. Przy `together` do bilansu liczą się pracownicy gościa; ekipa gospodarza (pracuje u siebie) wchodzi tylko do statystyk. Przy `joint` pracownicy obu osób (`crew` — autora wpisu, `crew_host` — drugiej osoby) liczą się tylko do statystyk.
 
 - Bilans jest **przeliczany od zera** po każdej zmianie: start od bilansu początkowego, potem wpisy po kolei; cofnięte wpisy nie liczą się.
 - **Zmiana pary osób** automatycznie dopisuje rozliczenie („Zmiana osób rozliczanych — nowy cykl”). Sama zamiana kolejności u1/u2 nie zeruje bilansu.
-- **Reguły dnia** (bot i panel działają tak samo, panel dostaje HTTP 409): wpis wspólny wyklucza inne wpisy tego dnia; każda osoba ma najwyżej jeden wpis dziennie; dozwolone zestawy: wspólny, solo+solo, solo + „sam dla drugiego”. Wpisy automatyczne i cofnięte nie liczą się do konfliktów.
+- **Reguły dnia** (bot i panel działają tak samo, panel dostaje HTTP 409): wpis wspólny (`together` i `joint`) wyklucza inne wpisy tego dnia i pokrywa obie osoby w harmonogramie; każda osoba ma najwyżej jeden wpis dziennie; dozwolone zestawy: wspólny, solo+solo, solo + „sam dla drugiego”. Wpisy automatyczne i cofnięte nie liczą się do konfliktów.
 - `/rozlicz` (na 0 albo X dni) i `/usun_historie` wymagają **zgody obu osób** (15 minut): druga osoba klika „✅ Zgoda” albo wpisuje tę samą komendę.
-- Statystyki: dni robocze = `together` 2 + pracownicy (gość i gospodarz), `alone`/`solo` 1 + pracownicy. Nie liczą się wpisy cofnięte, automatyczne, rozliczenia (pełne i częściowe) i wpisy **bez budowy**.
+- Statystyki: dni robocze = `together` i `joint` 2 + pracownicy obu osób, `alone`/`solo` 1 + pracownicy. Nie liczą się wpisy cofnięte, automatyczne, rozliczenia (pełne i częściowe) i wpisy **bez budowy**.
 
 ---
 
@@ -152,14 +154,15 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 |---|---|---|---|
 | Bilans | `/bilans` | uprawnieni | bilans, kto komu, początek cyklu |
 | Bilans | `/rozlicz [X]` | rozliczani | bez liczby: pytanie „Rozliczyć bilans na 0?”, po potwierdzeniu — rozliczenie (zeruje bilans, nowy cykl); z liczbą X: rozliczenie częściowe X dni (1…\|bilans\|). Zawsze za zgodą obu osób |
-| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem” albo „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
+| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem”, „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby) albo „🤝 Wspólna budowa” (potem „kto był”: jedna z osób albo „👥 Obaj”; lista pokazuje tylko budowy wspólne, bilans się nie zmienia); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
 | Wpisy | `/ostatni_wpis` | uprawnieni | ostatni wpis |
 | Wpisy | `/cofnij_wpis` | uprawnieni | cofnięcie ostatniego wpisu |
 | Wpisy | `/usun_historie` | rozliczani | usunięcie całej historii — zgoda obu |
 | Statystyki | `/statystyki [okres]` | uprawnieni | bieżący tydzień (od poniedziałku), miesiąc, kwartał lub rok, albo `/statystyki X` — ostatnie X dni: podział wpisów (razem / sam / solo), zmiana bilansu i dni robocze na budowach. Bez argumentu — przyciski okresu. Podsumowanie poprzedniego miesiąca bot nadal wysyła sam 1. dnia miesiąca od 9:00 (wyłączane per instancja) |
 | Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie; cofnięte wpisy pominięte) albo `txt` do czytania |
-| Budowy | `/lista_budow` | uprawnieni | lista budów obu osób |
-| Budowy | `/nowa_budowa` | rozliczani | dodanie budowy (należy do dodającego) |
+| Budowy | `/lista_budow` | uprawnieni | lista budów: 🤝 wspólne i prywatne każdej osoby |
+| Budowy | `/nowa_budowa` | rozliczani | dodanie budowy; po nazwie pytanie „👤 Moja” albo „🤝 Wspólna” |
+| Budowy | `/wspolna_budowa` | rozliczani, admin | oznaczenie własnej budowy (admin: dowolnej) jako wspólnej, bez zgody drugiej osoby |
 | Pomoc | `/pomoc` | uprawnieni | opis i lista komend (też `/start` w znanej grupie) |
 | Pomoc | `/menu` | uprawnieni | klawiatura pod polem wpisywania |
 | Pomoc | `/anuluj` | rozliczani | przerwij bieżący krok (w każdej części menu) |
@@ -205,13 +208,13 @@ Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba
 
 `http://brygadzista.local` — jeden plik HTML (`server/web/index.html`, bez zewnętrznych bibliotek). Trzy zakładki:
 
-- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i dni robocze” ze statystykami. Panel używa tych samych pojęć co bot: przyciski „➕ Nowy wpis” i „📄 Eksport wpisów (CSV)”; rodzaj wpisu „👥 Razem” (dla kogo) albo „🔧 Sam, dla …” (👤 siebie, czyli solo, albo druga osoba), a także „⚖️ Rozlicz na 0” i „💸 Rozlicz X dni” (X od 1 do |bilans|; odrabia osoba z długiem, strony ustawia serwer). Statystyki: tydzień (od poniedziałku), miesiąc, kwartał, rok, ostatnie X dni albo cały okres — jak `/statystyki`. Rozliczenia z panelu nie wymagają zgody drugiej osoby (panel działa tylko w sieci lokalnej), ale są ogłaszane w grupie.
+- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i dni robocze”: budowy w trzech kolumnach (osoba 1, osoba 2, 🤝 Wspólne), przenoszone między nimi listą „Przenieś do”, oraz statystyki. Panel używa tych samych pojęć co bot: przyciski „➕ Nowy wpis” i „📄 Eksport wpisów (CSV)”; rodzaj wpisu „👥 Razem” (dla kogo), „🔧 Sam, dla …” (👤 siebie, czyli solo, albo druga osoba), „🤝 Wspólna budowa” (kto był: obaj albo jedna osoba; tylko budowy wspólne), a także „⚖️ Rozlicz na 0” i „💸 Rozlicz X dni” (X od 1 do |bilans|; odrabia osoba z długiem, strony ustawia serwer). Statystyki: tydzień (od poniedziałku), miesiąc, kwartał, rok, ostatnie X dni albo cały okres — jak `/statystyki`. Rozliczenia z panelu nie wymagają zgody drugiej osoby (panel działa tylko w sieci lokalnej), ale są ogłaszane w grupie.
 - **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, dwie osoby, bilans początkowy, godzina pytania, dni tygodnia, pracownicy włączani osobno dla każdej osoby i domyślne ekipy, święta, dni wolne, próg bilansu, podsumowanie miesięczne), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
 - **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, **aktualizacje programu i Alpine**, kopie dzienne, diagnostyka, **dziennik zmian**, backup ZIP (pobranie i przywracanie), eksport CSV. Panel jest responsywny (telefon: pasek zakładek na całą szerokość, większe pola i przyciski, okna jako arkusz od dołu, przewijane tabele).
 
 Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund przerwy).
 
-**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`, `/api/audit?group_id=&limit=`, `/api/diag`, `/api/backup/*`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409. Szczegółowe pola — w rozdz. 8 (Format danych).
+**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`, `/api/audit?group_id=&limit=`, `/api/diag`, `/api/backup/*`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, new_site_shared, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409, wpis `joint` bez budowy wspólnej też 409. Budowa: `POST /api/site {group_id, id?, name, owner_id, shared?}` — nowa (prywatna osoby `owner_id` albo wspólna), zmiana nazwy albo przeniesienie (`shared` + `owner_id`); wspólna budowa z wpisami `joint` nie wraca do prywatnych (409). Szczegółowe pola — w rozdz. 8 (Format danych).
 
 ---
 
@@ -242,9 +245,9 @@ Konfiguracja (`kv["config"]`): `tg_token`, `admin_id`, `privacy_warned`, `users`
 | `ask_on_holidays`, `days_off` | czy bot pyta także w święta (domyślnie nie); własne dni wolne `RRRR-MM-DD` |\n| `monthly_off`, `last_monthly` | wyłączenie podsumowania miesięcznego (domyślnie włączone); ostatni miesiąc, za który je wysłano |
 | `balance_alert`, `alert_sent` | próg bilansu (0 = wyłączony): po przekroczeniu bot ostrzega grupę raz |\n| `reminded_t`, `reminded_t1`, `auto_t2_done`, `yesterday_prompted`, `last_sched_date` | stan harmonogramu dnia |
 
-Wpis (`entries[]`): `id`, `date` (`RRRR-MM-DD`), `time`, `type` (`together`/`alone`/`solo`/`settlement`/`partial`), `actor_id`, `target_id` (gospodarz / odbiorca; przy `partial` dłużnik / wierzyciel), `site_id`, `note` (kopia nazwy budowy), `status` (`active`/`auto`/`cancelled`), `auto_pending`, `crew` (pracownicy wykonawcy lub gościa), `crew_host` (pracownicy gospodarza, tylko statystyki), `delta`, `days` (tylko `partial`: liczba rozliczonych dni). Budowa (`sites[]`): `id`, `name` (≤ 60 znaków), `norm`, `owner_id`, `last_seq`. Przykład wpisu: `{"id":"e_1796917260_1553963002_186","date":"2026-12-14","time":"20:41","type":"together","actor_id":1553963002,"target_id":1784502463,"note":"Budowa Werów","site_id":3,"status":"active","auto_pending":false,"delta":-1}`.
+Wpis (`entries[]`): `id`, `date` (`RRRR-MM-DD`), `time`, `type` (`together`/`alone`/`solo`/`joint`/`settlement`/`partial`), `actor_id`, `target_id` (gospodarz / odbiorca; przy `partial` dłużnik / wierzyciel), `site_id`, `note` (kopia nazwy budowy), `status` (`active`/`auto`/`cancelled`), `auto_pending`, `crew` (pracownicy wykonawcy, gościa albo — przy `joint` — autora), `crew_host` (pracownicy gospodarza albo — przy `joint` — drugiej osoby; tylko statystyki), `delta`, `days` (tylko `partial`: liczba rozliczonych dni). Budowa (`sites[]`): `id`, `name` (≤ 60 znaków), `norm`, `owner` (właściciel; przy wspólnej — kto ją założył), `shared` (budowa wspólna), `seq` (ostatnie użycie). Przykład wpisu: `{"id":"e_1796917260_1553963002_186","date":"2026-12-14","time":"20:41","type":"together","actor_id":1553963002,"target_id":1784502463,"note":"Budowa Werów","site_id":3,"status":"active","auto_pending":false,"delta":-1}`.
 
-**Zasady zgodności danych:** nowe pola dodawaj z wartością domyślną (brak pola przy odczycie = zero/false — dobieraj nazwy tak, żeby ta wartość była właściwym domyślnym zachowaniem); nie zmieniaj znaczenia ani nazw istniejących pól i wartości; zmiany schematu bazy robi się migracją (`PRAGMA user_version`); wersję formatu ZIP niesie `backup_info.json` (`format`).
+**Zasady zgodności danych:** dopóki bot nie ma użytkowników, zgodność wstecz nie jest wymagana — model danych można zmieniać, a po zmianie zacząć od nowej bazy. Gdy pojawią się trwające rozliczenia: nowe pola dodawaj z wartością domyślną (brak pola przy odczycie = zero/false — dobieraj nazwy tak, żeby ta wartość była właściwym domyślnym zachowaniem); nie zmieniaj znaczenia ani nazw istniejących pól i wartości; zmiany schematu bazy robi się migracją (`PRAGMA user_version`); wersję formatu ZIP niesie `backup_info.json` (`format`).
 
 ---
 
@@ -319,6 +322,8 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ### W przygotowaniu
 Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lista_budow`), klawiatura z przyciskami grup, menu „/” z komendami administracji widocznymi tylko dla administratora, `/rozlicz X` (rozliczenie częściowe, typ wpisu `partial`), `/statystyki` za tydzień / miesiąc / kwartał / rok lub ostatnie X dni zamiast `/podsumowanie`, zgoda drugiej osoby przyciskiem; panel WWW z tymi samymi nazwami, rodzajami wpisów („Razem”, „Sam, dla …”, „Rozlicz na 0”, „Rozlicz X dni”) i okresami statystyk. Stare nazwy komend nie działają (bot nie miał jeszcze użytkowników). Powrót do starszej wersji po użyciu `/rozlicz X` jest odradzany: starsza wersja nie zna typu `partial` i pominie go w bilansie.
+
+**Wspólna budowa:** budowy wspólne obu osób (pole `shared`), przycisk „🤝 Wspólna budowa” przy wpisie z pytaniem „kto był” (obaj ⇒ nowy typ wpisu `joint`, jedna osoba ⇒ `solo` na budowie wspólnej), praca na wspólnej budowie nigdy nie tworzy długu; `/nowa_budowa` pyta „Moja / Wspólna”, nowa komenda `/wspolna_budowa`; statystyki, eksport i podsumowanie pokazują wpisy wspólne; panel: rodzaj wpisu „🤝 Wspólna budowa” i budowy w kolumnach A / B / Wspólne z przenoszeniem. Dług za pracę jednej osoby na wspólnej budowie (np. pół dnia) i budowa wspólna kilku grup to opcje rozbudowy na przyszłość.
 
 ### 2.1.1\nPytanie o pracowników włączane osobno dla każdej osoby; wyraźniejsze pola wyboru w panelu.\n\n### 2.2.0\nPodsumowanie miesięczne w grupie (`/podsumowanie`), dziennik zmian (panel i Telegram, migracja schematu do wersji 2), responsywny panel na telefon.\n\n### 2.1.0\nUsunięcie ESP32 z repozytorium, migracje schematu (`PRAGMA user_version`), kopie dzienne ZIP, diagnostyka i alarmy admina, powiadomienie o nowym wydaniu, święta i dni wolne, próg bilansu, wpisy z datą wstecz w bocie (do 7 dni), walidacja daty względem ostatniego rozliczenia (bot i panel), przyciski „Dla: …”.\n\n### 2.0.0 (serwerowa)
 Przepisanie na Go: bot, harmonogram, SQLite, panel WWW, awatary, instalator LXC/Alpine z mDNS, aktualizacje programu i Alpine z panelu i bota, teksty „A dla B”, pracownicy osób rozliczanych. Bez importu danych z ESP32.
