@@ -111,3 +111,47 @@ func TestNewSiteKindAndMarkShared(t *testing.T) {
 		t.Errorf("lista budów: %q", e.api.lastText())
 	}
 }
+
+func TestAPIJointAndSiteMoves(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	post := func(path string, body map[string]any) (int, map[string]any) {
+		body["group_id"] = gid
+		c, m, _ := e.http("POST", path, body)
+		return c, m
+	}
+	if c, m := post("/api/site", map[string]any{"name": "Hala", "shared": true}); c != 200 {
+		t.Fatalf("nowa wspólna: %d %v", c, m)
+	}
+	priv := st.GetOrCreateSite(annaI, "Dom")
+	// joint na prywatnej budowie — odrzucony
+	if c, _ := post("/api/entry", map[string]any{"entry": map[string]any{"date": "2026-12-09", "type": "joint", "actor_id": annaI, "site_id": priv.ID}}); c != 409 {
+		t.Fatalf("joint wymaga budowy wspólnej: %d", c)
+	}
+	sh := st.Sites[0]
+	c, m := post("/api/entry", map[string]any{"entry": map[string]any{"date": "2026-12-09", "type": "joint", "actor_id": annaI, "target_id": bartI, "site_id": sh.ID, "crew": 1, "crew_host": 3}})
+	if c != 200 || m["balance"].(float64) != 0 {
+		t.Fatalf("joint: %d %v", c, m)
+	}
+	en := st.Entries[len(st.Entries)-1]
+	if en.Type != core.TypeJoint || en.TargetID != 0 || en.CrewHost != 3 {
+		t.Fatalf("zapis joint: %+v", en)
+	}
+	// wpis jednej osoby z nową wspólną budową
+	if c, m := post("/api/entry", map[string]any{"entry": map[string]any{"date": "2026-12-08", "type": "solo", "actor_id": bartI, "new_site": "Szkoła", "new_site_shared": true}}); c != 200 {
+		t.Fatalf("solo na nowej wspólnej: %d %v", c, m)
+	}
+	if s := st.FindSite(st.Entries[len(st.Entries)-1].SiteID); s == nil || !s.Shared {
+		t.Fatalf("nowa budowa wspólna: %+v", s)
+	}
+	// przesuwanie: prywatna A → B → wspólne; wspólna z wpisami joint nie wraca do prywatnych
+	if c, m := post("/api/site", map[string]any{"id": priv.ID, "name": "Dom", "owner_id": bartI, "shared": false}); c != 200 || st.FindSite(priv.ID).OwnerID != bartI {
+		t.Fatalf("A → B: %d %v", c, m)
+	}
+	if c, _ := post("/api/site", map[string]any{"id": priv.ID, "name": "Dom", "owner_id": 0, "shared": true}); c != 200 || !st.FindSite(priv.ID).Shared {
+		t.Fatalf("→ wspólne: %d", c)
+	}
+	if c, _ := post("/api/site", map[string]any{"id": sh.ID, "name": "Hala", "owner_id": annaI, "shared": false}); c != 409 {
+		t.Fatalf("wspólna z wpisami joint: %d", c)
+	}
+}

@@ -195,6 +195,7 @@
 
     /* ---------- układ i formularze ---------- */
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
     .row-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 
@@ -311,7 +312,7 @@
       nav button { flex: 1 1 0; padding: 10px 6px; font-size: 0.82rem; white-space: nowrap; }
       main { padding: 14px 10px 40px; }
       .card { padding: 14px 12px; }
-      .grid-2 { grid-template-columns: 1fr; gap: 12px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; gap: 12px; }
       .pair-cols { grid-template-columns: 1fr; }
       .toolbar, .toolbar-group { width: 100%; }
       .toolbar-group > select, .toolbar-group > button { flex: 1 1 auto; }
@@ -588,18 +589,18 @@
       </div>
 
       <div class="field" id="siteRow">
-        <label for="entrySite">Budowa (właściciel: <span id="siteOwnerLabel">-</span>)</label>
+        <label for="entrySite">Budowa (<span id="siteOwnerLabel">-</span>)</label>
         <select id="entrySite" onchange="onSiteChange()"></select>
         <input type="text" id="entryNewSite" placeholder="Nazwa nowej budowy" style="display:none;margin-top:6px;" />
       </div>
 
       <div id="crewRow" class="grid-2">
         <div class="field">
-          <label for="entryCrew">Pracownicy: <span id="crewOwnerLabel">-</span> (liczą się do bilansu)</label>
+          <label for="entryCrew">Pracownicy: <span id="crewOwnerLabel">-</span> <span id="crewOwnerNote">(liczą się do bilansu)</span></label>
           <input type="number" id="entryCrew" min="0" max="9" step="1" value="0" />
         </div>
         <div class="field" id="crewHostField" style="display:none;">
-          <label for="entryCrewHost">Pracownicy gospodarza: <span id="crewHostLabel">-</span> (tylko statystyki)</label>
+          <label for="entryCrewHost"><span id="crewHostTitle">Pracownicy gospodarza</span>: <span id="crewHostLabel">-</span> (tylko statystyki)</label>
           <input type="number" id="entryCrewHost" min="0" max="9" step="1" value="0" />
         </div>
       </div>
@@ -905,6 +906,10 @@
           const guest = Number(item.target_id) === Number(inst.u1_id) ? inst.u2_id : inst.u1_id;
           return `Razem${forW("k")}${userLabelById(item.target_id)}` + (Number(item.crew) ? `; ${userLabelById(guest)} ${crewTag(item.crew)}` : "") + (Number(item.crew_host) ? `; ${userLabelById(item.target_id)} ${crewTag(item.crew_host)}` : "");
         }
+        case "joint": {
+          const other = otherUser(item.actor_id);
+          return `Wspólna budowa: obaj` + (Number(item.crew) ? `; ${userLabelById(item.actor_id)} ${crewTag(item.crew)}` : "") + (Number(item.crew_host) ? `; ${userLabelById(other)} ${crewTag(item.crew_host)}` : "");
+        }
         case "alone": return `${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""} sam${forW("s")}${userLabelById(item.target_id)}`;
         case "solo": return `${userLabelById(item.actor_id)} sam, dla siebie (solo)`;
         case "settlement": return "Rozliczenie na 0";
@@ -913,7 +918,7 @@
       }
     }
 
-    const ENTRY_KINDS = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
+    const ENTRY_KINDS = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["shared", "🤝 Wspólna budowa"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
 
     function refreshTypeOptions() {
       const sel = document.getElementById("entryKind");
@@ -929,7 +934,9 @@
       const kind = document.getElementById("entryKind").value;
       const actor = Number(document.getElementById("entryActor").value || 0);
       const sel = document.getElementById("entryFor");
-      const keep = selected !== undefined ? String(selected) : sel.value;
+      // Zmiana rodzaju wpisu zaczyna od pierwszej opcji (np. „Obaj”), żeby nie przenosić wyboru z innego rodzaju.
+      const keep = selected !== undefined ? String(selected) : (sel.dataset.kind === kind ? sel.value : "");
+      sel.dataset.kind = kind;
       const forField = document.getElementById("entryForField");
       document.getElementById("entryDaysField").style.display = kind === "partial" ? "" : "none";
       let opts = [];
@@ -939,6 +946,9 @@
       } else if (kind === "alone") {
         document.getElementById("entryForLabel").textContent = "Dla kogo";
         opts = [["self", "👤 Siebie (solo)"], ["other", `🔧 ${userLabelById(otherUser(actor))}`]];
+      } else if (kind === "shared") {
+        document.getElementById("entryForLabel").textContent = "Kto był";
+        opts = [["both", "👥 Obaj"], ...[inst.u1_id, inst.u2_id].filter(Boolean).map((u) => [String(u), `👤 ${userLabelById(u)}`])];
       }
       forField.style.display = opts.length ? "" : "none";
       sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${escapeHtml(t)}</option>`).join("");
@@ -953,6 +963,7 @@
       const forV = document.getElementById("entryFor").value;
       if (kind === "together") return { type: "together", actor, target: Number(forV) };
       if (kind === "alone") return forV === "other" ? { type: "alone", actor, target: otherUser(actor) } : { type: "solo", actor, target: 0 };
+      if (kind === "shared") return forV === "both" ? { type: "joint", actor, target: 0, sharedOnly: true } : { type: "solo", actor: Number(forV) || actor, target: 0, sharedOnly: true };
       return { type: kind, actor, target: 0 };
     }
 
@@ -968,9 +979,12 @@
       if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
       row.style.display = "";
       document.getElementById("crewOwnerLabel").textContent = userLabelById(crewOwnerOf(t, inst));
-      const together = t.type === "together";
-      document.getElementById("crewHostField").style.display = together ? "" : "none";
+      const together = t.type === "together", joint = t.type === "joint";
+      document.getElementById("crewOwnerNote").textContent = (joint || t.type === "solo") ? "(tylko statystyki)" : "(liczą się do bilansu)";
+      document.getElementById("crewHostField").style.display = (together || joint) ? "" : "none";
+      document.getElementById("crewHostTitle").textContent = joint ? "Pracownicy drugiej osoby" : "Pracownicy gospodarza";
       if (together) document.getElementById("crewHostLabel").textContent = userLabelById(t.target);
+      if (joint) document.getElementById("crewHostLabel").textContent = userLabelById(otherUser(t.actor));
     }
 
     function renderSiteSelect(selectedId) {
@@ -983,11 +997,13 @@
       row.style.display = "";
       const owner = (t.type === "together" || t.type === "alone") ? t.target : t.actor;
       const keep = selectedId !== undefined ? String(selectedId) : sel.value;
-      const mine = (inst.sites || []).filter((s) => Number(s.owner) === Number(owner));
-      document.getElementById("siteOwnerLabel").textContent = userLabelById(owner);
-      sel.innerHTML = `<option value="0">— bez budowy —</option>` +
-        mine.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("") +
-        `<option value="new">➕ Nowa budowa…</option>`;
+      // Jak w bocie: razem / sam dla drugiego — budowy gospodarza; solo — własne i wspólne; wspólna budowa — tylko wspólne.
+      const sharedOnly = !!t.sharedOnly, withShared = sharedOnly || t.type === "solo";
+      const list = (inst.sites || []).filter((s) => s.shared ? withShared : (!sharedOnly && Number(s.owner) === Number(owner)));
+      document.getElementById("siteOwnerLabel").textContent = sharedOnly ? "🤝 tylko wspólne" : (withShared ? `budowy: ${userLabelById(owner)} i 🤝 wspólne` : `właściciel: ${userLabelById(owner)}`);
+      sel.innerHTML = (sharedOnly ? "" : `<option value="0">— bez budowy —</option>`) +
+        list.map((s) => `<option value="${s.id}">${s.shared && !sharedOnly ? "🤝 " : ""}${escapeHtml(s.name)}</option>`).join("") +
+        `<option value="new">${sharedOnly ? "➕ Nowa wspólna budowa…" : "➕ Nowa budowa…"}</option>`;
       if (Array.from(sel.options).some((o) => o.value === keep)) sel.value = keep;
       onSiteChange();
     }
@@ -1040,29 +1056,36 @@
         const key = Number(e.site_id || 0);
         const s = stats[key] || (stats[key] = { total: 0, per: {}, entries: 0 });
         const guest = Number(e.target_id) === Number(inst.u1_id) ? inst.u2_id : inst.u1_id;
-        const workers = e.type === "together" ? [[e.target_id, 1 + Number(e.crew_host || 0)], [guest, 1 + Number(e.crew || 0)]] : [[e.actor_id, 1 + Number(e.crew || 0)]];
+        const workers = e.type === "together" ? [[e.target_id, 1 + Number(e.crew_host || 0)], [guest, 1 + Number(e.crew || 0)]]
+          : e.type === "joint" ? [[e.actor_id, 1 + Number(e.crew || 0)], [otherUser(e.actor_id), 1 + Number(e.crew_host || 0)]]
+          : [[e.actor_id, 1 + Number(e.crew || 0)]];
         workers.forEach(([w, n]) => { s.per[w] = (s.per[w] || 0) + n; s.total += n; });
         s.entries += 1;
       }
       const siteName = (id) => { const s = (inst.sites || []).find((x) => Number(x.id) === Number(id)); return s ? s.name : "(bez budowy)"; };
-      const siteOwner = (id) => { const s = (inst.sites || []).find((x) => Number(x.id) === Number(id)); return s ? userLabelById(s.owner) : "—"; };
+      const siteOwner = (id) => { const s = (inst.sites || []).find((x) => Number(x.id) === Number(id)); return s ? (s.shared ? "🤝 wspólna" : userLabelById(s.owner)) : "—"; };
       const rows = Object.keys(stats).sort((a, b) => stats[b].total - stats[a].total).map((k) => `
         <tr><td>${escapeHtml(siteName(k))}</td><td>${escapeHtml(siteOwner(k))}</td>
         <td><b>${stats[k].total}</b></td><td>${stats[k].per[inst.u1_id] || 0}</td><td>${stats[k].per[inst.u2_id] || 0}</td><td>${stats[k].entries}</td></tr>`).join("");
       const statsHtml = rows
         ? `<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Dni robocze</th><th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th><th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<div class="hint">Brak wpisów w wybranym okresie.</div>`;
+      // Trzy kolumny: budowy osoby 1, osoby 2 i 🤝 wspólne (uid 0); budowę przenosi się listą „Przenieś do”.
+      const people = [inst.u1_id, inst.u2_id].filter(Boolean);
+      const moveSelect = (s, col) => `<select title="Przenieś do" style="width:auto;" onchange="moveSite(${s.id}, this.value)">
+          ${[...people, 0].map((u) => `<option value="${u}" ${Number(u) === Number(col) ? "selected" : ""}>${u ? escapeHtml(userLabelById(u)) : "🤝 Wspólne"}</option>`).join("")}</select>`;
       const ownerBlock = (uid) => {
-        const list = (inst.sites || []).filter((s) => Number(s.owner) === Number(uid));
+        const list = (inst.sites || []).filter((s) => uid ? (!s.shared && Number(s.owner) === Number(uid)) : s.shared);
+        const head = uid ? `${avImg(uid, 26)}<b>${escapeHtml(userLabelById(uid))}</b>` : `<b>🤝 Wspólne</b><span class="hint">bez długu</span>`;
         return `<div style="margin-bottom:12px;">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${avImg(uid, 26)}<b>${escapeHtml(userLabelById(uid))}</b></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${head}</div>
           ${list.map((s) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0;"><span style="flex:1;">${escapeHtml(s.name)}</span>
-            <button type="button" onclick="renameSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
-          <div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="newSite_${uid}" placeholder="Nowa budowa" style="flex:1;" /><button type="button" class="primary" onclick="addSite(${uid})">Dodaj</button></div>
+            ${moveSelect(s, uid)}<button type="button" onclick="renameSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
+          <div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="newSite_${uid}" placeholder="${uid ? "Nowa budowa" : "Nowa wspólna budowa"}" style="flex:1;" /><button type="button" class="primary" onclick="addSite(${uid})">Dodaj</button></div>
         </div>`;
       };
       box.innerHTML = `
-        <div class="grid-2">${[inst.u1_id, inst.u2_id].filter(Boolean).map(ownerBlock).join("")}</div>
+        <div class="grid-3">${[...people, 0].map(ownerBlock).join("")}</div>
         <hr style="border:0;border-top:1px solid var(--border);margin:6px 0 14px;" />
         <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>📈 Statystyki: dni robocze na budowach</b>
             <span style="display:flex;gap:6px;align-items:center;">
@@ -1088,7 +1111,14 @@
     function addSite(uid) {
       const name = (document.getElementById(`newSite_${uid}`).value || "").trim();
       if (!name) return;
-      sitePost("/api/site", { name, owner_id: uid }, "Dodano budowę");
+      sitePost("/api/site", uid ? { name, owner_id: uid } : { name, shared: true }, "Dodano budowę");
+    }
+    function moveSite(id, to) {
+      const inst = getActiveInstance() || {};
+      const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
+      if (!s) return;
+      const uid = Number(to);
+      sitePost("/api/site", { id, name: s.name, owner_id: uid, shared: !uid }, uid ? `Przeniesiono do: ${userLabelById(uid)}` : "Budowa jest teraz wspólna");
     }
     function renameSite(id) {
       const inst = getActiveInstance() || {};
@@ -1165,11 +1195,11 @@
       document.getElementById("editEntryId").value = entry.id || "";
       document.getElementById("entryDate").value = entry.date || selectedDateStr;
       refreshTypeOptions();
-      document.getElementById("entryKind").value = entry.type === "solo" ? "alone" : (entry.type || "together");
+      document.getElementById("entryKind").value = entry.type === "solo" ? "alone" : (entry.type === "joint" ? "shared" : (entry.type || "together"));
       document.getElementById("entryStatus").value = entry.status || "active";
       populateActorSelect(entry.actor_id);
       document.getElementById("entryDays").value = Number(entry.days || 1);
-      refreshForOptions(entry.type === "together" ? entry.target_id : (entry.type === "alone" ? "other" : "self"));
+      refreshForOptions(entry.type === "together" ? entry.target_id : (entry.type === "alone" ? "other" : (entry.type === "joint" ? "both" : "self")));
       renderSiteSelect(entry.site_id || 0);
       document.getElementById("entryCrew").value = Number(entry.crew || 0);
       document.getElementById("entryCrewHost").value = Number(entry.crew_host || 0);
@@ -1208,9 +1238,10 @@
           target_id: tv.target,
           crew: (tv.type === "settlement" || tv.type === "partial") ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
           days: tv.type === "partial" ? Math.max(1, Number(document.getElementById("entryDays").value || 1)) : 0,
-          crew_host: tv.type === "together" ? Math.max(0, Math.min(9, Number(document.getElementById("entryCrewHost").value || 0))) : 0,
+          crew_host: (tv.type === "together" || tv.type === "joint") ? Math.max(0, Math.min(9, Number(document.getElementById("entryCrewHost").value || 0))) : 0,
           site_id: siteSel === "new" || siteSel === "0" ? 0 : Number(siteSel),
-          new_site: siteSel === "new" ? document.getElementById("entryNewSite").value.trim() : ""
+          new_site: siteSel === "new" ? document.getElementById("entryNewSite").value.trim() : "",
+          new_site_shared: !!tv.sharedOnly
         }
       };
 
