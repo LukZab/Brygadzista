@@ -322,7 +322,7 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 				b.upsertUser(from, label)
 				b.saveCfg()
 				go b.SyncCommands()
-				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nPanel WWW: "+b.PanelURL, nil)
+				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nPanel WWW: "+b.PanelURL+"\n\nTutaj, w czacie prywatnym, przyciski pod polem wpisywania otwierają menu administracji.", privateKb())
 			} else {
 				if arg != "" {
 					b.pairFail++
@@ -330,7 +330,7 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 				b.send(from, "Cześć! Jestem Brygadzista 👷. Żeby mnie sparować, wyślij /start KOD — kod znajdziesz w panelu WWW ("+b.PanelURL+") albo w logu usługi.", nil)
 			}
 		case from == b.cfg.AdminID:
-			b.send(from, b.adminOverview(), nil)
+			b.send(from, b.adminOverview(), privateKb())
 		default:
 			b.send(from, "Cześć! Działam w grupach — poproś administratora, żeby dodał mnie do Waszej grupy.", nil)
 		}
@@ -340,8 +340,14 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 		return
 	}
 	switch cmd {
-	case "/przeglad_grup", "/pomoc":
+	case "/przeglad_grup":
 		b.send(from, b.adminOverview(), nil)
+	case "/pomoc":
+		b.send(from, b.adminOverview()+"\n\n"+privateHelp(), privateKb())
+	case "/menu":
+		text, kb := adminMenu()
+		b.send(from, "📋 Menu administratora", privateKb())
+		b.send(from, text, kb)
 	case "/odswiez_dane":
 		b.send(from, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
@@ -402,9 +408,32 @@ func (b *Bot) cmdUpdate(from int64) {
 	}()
 }
 
-// handleAdminCallback obsługuje przyciski aktualizacji w czacie prywatnym.
+// handlePrivateText obsługuje przyciski klawiatury w czacie prywatnym administratora.
+func (b *Bot) handlePrivateText(from int64, text string) {
+	if from != b.cfg.AdminID {
+		return
+	}
+	switch text {
+	case kbPrivAdmin:
+		t, kb := adminMenu()
+		b.send(from, t, kb)
+	case kbPrivHelp:
+		b.handlePrivate(from, "", "/pomoc", "")
+	}
+}
+
+// handleAdminCallback obsługuje przyciski w czacie prywatnym: menu administracji ("a:<komenda>") i aktualizację ("u:…").
 func (b *Bot) handleAdminCallback(cq *tg.CallbackQuery) {
-	if cq.From.ID != b.cfg.AdminID || cq.Message == nil || (b.Updater == nil && b.AppUpdater == nil) {
+	if cq.From.ID != b.cfg.AdminID || cq.Message == nil {
+		b.answer(cq.ID, "")
+		return
+	}
+	if strings.HasPrefix(cq.Data, "a:") {
+		b.answer(cq.ID, "")
+		b.handlePrivate(cq.From.ID, "", "/"+cq.Data[2:], "")
+		return
+	}
+	if b.Updater == nil && b.AppUpdater == nil {
 		b.answer(cq.ID, "")
 		return
 	}

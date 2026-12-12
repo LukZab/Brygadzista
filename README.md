@@ -148,6 +148,8 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | 📈 Statystyki | Tydzień · Miesiąc · Kwartał · Rok · 📄 Eksport do pliku |
 | 🏗 Budowy | 📋 Lista · ➕ Nowa |
 
+**Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera przyciski czynności: 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
+
 **Komendy** (kolejność jak w menu „/” Telegrama i w `/pomoc`; jedna tabela `commandTable` w `server/internal/bot/menu.go` jest źródłem menu, pomocy i tej listy — test pilnuje, żeby README wymieniało każdą komendę):
 
 | Grupa | Komenda | Kto | Działanie |
@@ -169,12 +171,12 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Administracja | `/wybierz_osoby` | admin | wybór dwóch osób rozliczanych |
 | Administracja | `/bilans_poczatkowy [N]` | admin | pokaż / ustaw bilans początkowy |
 | Administracja | `/odswiez_dane` | admin | odśwież grupy, osoby, zdjęcia z Telegrama (w grupie i prywatnie) |
-| Administracja | `/przeglad_grup` | admin, czat prywatny | przegląd wszystkich grup i bilansów (to samo `/pomoc` prywatnie) |
+| Administracja | `/przeglad_grup` | admin, czat prywatny | przegląd wszystkich grup i bilansów (`/pomoc` prywatnie dodaje listę komend) |
 | Administracja | `/aktualizuj` | admin, czat prywatny | aktualizacja Brygadzisty i Alpine (rozdz. 8) |
 
 `/start`: w nowej grupie adopcja (admin), w znanej pomoc + menu, prywatnie `/start KOD` paruje admina.
 
-**Menu „/” Telegrama** jest ustawiane przy starcie usługi, po sparowaniu admina i po dodaniu grupy, osobno dla zakresów: wszystkie grupy (komendy bez Administracji), administrator w każdej znanej grupie (`chat_member` — komplet), czat prywatny administratora (Administracja + `/id`). Komendy administracji widzi więc tylko administrator.
+**Menu „/” Telegrama** jest ustawiane przy starcie usługi, po sparowaniu admina i po dodaniu grupy, osobno dla zakresów: wszystkie grupy (komendy bez Administracji), administrator w każdej znanej grupie (`chat_member` — komplet), czat prywatny administratora (Administracja z czatu prywatnego + `/pomoc`, `/menu`, `/id`). Komendy administracji widzi więc tylko administrator.
 
 „Uprawnieni” = dwie osoby rozliczane i admin; reszta grupy jest ignorowana. Komendy w czacie prywatnym obsługuje tylko admin.
 
@@ -320,7 +322,7 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 ## 13. Historia wersji
 
 ### W przygotowaniu
-Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lista_budow`), klawiatura z przyciskami grup, menu „/” z komendami administracji widocznymi tylko dla administratora, `/rozlicz X` (rozliczenie częściowe, typ wpisu `partial`), `/statystyki` za tydzień / miesiąc / kwartał / rok lub ostatnie X dni zamiast `/podsumowanie`, zgoda drugiej osoby przyciskiem; panel WWW z tymi samymi nazwami, rodzajami wpisów („Razem”, „Sam, dla …”, „Rozlicz na 0”, „Rozlicz X dni”) i okresami statystyk. Stare nazwy komend nie działają (bot nie miał jeszcze użytkowników). Powrót do starszej wersji po użyciu `/rozlicz X` jest odradzany: starsza wersja nie zna typu `partial` i pominie go w bilansie.
+Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lista_budow`), klawiatura z przyciskami grup, menu „/” z komendami administracji widocznymi tylko dla administratora, `/rozlicz X` (rozliczenie częściowe, typ wpisu `partial`), `/statystyki` za tydzień / miesiąc / kwartał / rok lub ostatnie X dni zamiast `/podsumowanie`, zgoda drugiej osoby przyciskiem; panel WWW z tymi samymi nazwami, rodzajami wpisów („Razem”, „Sam, dla …”, „Rozlicz na 0”, „Rozlicz X dni”) i okresami statystyk; w czacie prywatnym administratora przyciski `🛠 Administracja` (przegląd grup, odświeżenie danych, aktualizacja, ID) i `❓ Pomoc`. Stare nazwy komend nie działają (bot nie miał jeszcze użytkowników). Powrót do starszej wersji po użyciu `/rozlicz X` jest odradzany: starsza wersja nie zna typu `partial` i pominie go w bilansie.
 
 **Wspólna budowa:** budowy wspólne obu osób (pole `shared`), przycisk „🤝 Wspólna budowa” przy wpisie z pytaniem „kto był” (obaj ⇒ nowy typ wpisu `joint`, jedna osoba ⇒ `solo` na budowie wspólnej), praca na wspólnej budowie nigdy nie tworzy długu; `/nowa_budowa` pyta „Moja / Wspólna”; statystyki, eksport i podsumowanie pokazują wpisy wspólne; panel: rodzaj wpisu „🤝 Wspólna budowa” i budowy w kolumnach A / B / Wspólne z przenoszeniem. Dług za pracę jednej osoby na wspólnej budowie (np. pół dnia) i budowa wspólna kilku grup to opcje rozbudowy na przyszłość.
 
