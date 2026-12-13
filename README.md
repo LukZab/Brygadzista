@@ -321,6 +321,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
+### 2.7.0
+Panel: „Osoby i administrator” pod „Bot Telegram”; zakładka System w kolejności Stan serwera (z Alpine, bazą i dyskiem), Aktualizacje, Kopie zapasowe (kopia do pobrania z listy rozwijanej), Diagnostyka, Dziennik zmian; święta w kalendarzu z serwera (`GET /api/holidays`) i dni wolne z konfiguracji grupy; przycisk „Sprawdź aktualizacje” w kolorze głównych przycisków; budowy wspólne nad kolumnami osób.
+
 ### 2.6.0
 Kalendarz w panelu: niedziele i święta mają osobny kolor, a święta także nazwę.
 
