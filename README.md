@@ -338,6 +338,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.12.1
+Przypomnienia o wydarzeniach z planu dni mają własną godzinę (panel, Konfiguracja → Harmonogram → „Przypominam o wydarzeniach o”; domyślnie 07:00), niezależną od godziny wieczornego pytania. Zmiana dotyczy obu przypomnień (3 dni robocze i 1 dzień przed), podglądu „Przypomnę …” i oceny, które przypomnienia już nie zdążą wyjść.
+
 ### 2.12.0
 Klawiatura pod polem bez śmiecenia czatu: naciśnięcie przycisku klawiatury jest kasowane (w grupie bot potrzebuje prawa usuwania wiadomości), a klawiatura grupy odświeża się sama, gdy zmienia się jej układ (jedna wiadomość „🔄 Menu zaktualizowane”, poprzednia kasowana). Czat prywatny osoby innej niż administrator ma menu „/” z `/id` i `/pomoc`. „Dziś bez pracy” zastąpiono wpisem „Dzień wolny” (typ `off`): przycisk pod pytaniem wieczornym i w panelu dopisuje zwykły wpis osoby, która kliknęła (każda odpowiada osobno), bez budowy i bez wpływu na bilans i statystyki; zwykły wpis z tego dnia go zastępuje.
 

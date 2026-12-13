@@ -52,6 +52,7 @@ func TestParsePlanDate(t *testing.T) {
 
 func TestEventLifecycleAndDue(t *testing.T) {
 	st := evInst()
+	st.EventTime = "20:00"                                // mechanika przypomnień o ustalonej godzinie
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC) // czwartek
 	if _, msg := st.AddEvent("2026-12-09", "x", 0, 1, now); msg == "" {
 		t.Fatal("data z przeszłości")
@@ -130,5 +131,29 @@ func TestValidateEventDateLeapDay(t *testing.T) {
 	}
 	if msg := ValidateEventDate("2032-01-01", "2026-12-13"); msg == "" {
 		t.Fatal("zbyt odległa data powinna być odrzucona")
+	}
+}
+
+// Przypomnienia o wydarzeniach mają własną godzinę (domyślnie 07:00), niezależną od godziny pytania wieczornego.
+func TestEventTimeSeparateFromPrompt(t *testing.T) {
+	st := evInst()
+	if st.EventHM() != "07:00" || st.PromptTime == st.EventHM() {
+		t.Fatalf("domyślna godzina: %q (pytanie %q)", st.EventHM(), st.PromptTime)
+	}
+	// wydarzenie jutro, dziś 08:00: przypomnienie „1 dzień przed” (dziś o 07:00) już minęło
+	now := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
+	e, _ := st.AddEvent("2026-12-11", "Jutro", 0, 1, now)
+	if !e.Remind1Sent {
+		t.Fatalf("po godzinie przypomnień: %+v", e)
+	}
+	// dziś 06:00: przypomnienie jeszcze wyjdzie, choć pytanie wieczorne jest dopiero o 20:00
+	early := time.Date(2026, 12, 10, 6, 0, 0, 0, time.UTC)
+	e2, _ := st.AddEvent("2026-12-11", "Jutro 2", 0, 1, early)
+	if e2.Remind1Sent {
+		t.Fatalf("przed godziną przypomnień: %+v", e2)
+	}
+	st.EventTime = "21:00"
+	if st.EventHM() != "21:00" {
+		t.Fatal("własna godzina")
 	}
 }

@@ -12,6 +12,7 @@ import (
 func TestPlanDayFlowAndReminders(t *testing.T) {
 	e := newEnv(t) // czwartek 2026-12-10, 12:00
 	st := e.setup()
+	st.EventTime = "20:00" // mechanika przypomnień o ustalonej godzinie
 	e.say(annaI, "📝 Wpisy")
 	e.clickLast(annaI, "📅 Zaplanuj dzień")
 	if !strings.Contains(e.api.lastText(), "na który dzień") {

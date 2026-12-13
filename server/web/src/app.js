@@ -1349,6 +1349,8 @@
       (appState.instances || []).forEach((inst, idx) => {
         const t = document.getElementById(`inst_${idx}_time`);
         if (t) inst.prompt_time = t.value || inst.prompt_time;
+        const evt = document.getElementById(`inst_${idx}_evtime`);
+        if (evt) inst.event_time = evt.value || inst.event_time;
         const ib = document.getElementById(`inst_${idx}_init`); if (ib) inst.initial_balance = Number(ib.value || 0);
         const co1 = document.getElementById(`inst_${idx}_crewon1`); if (co1) inst.crew_on_u1 = co1.checked;
         const co2 = document.getElementById(`inst_${idx}_crewon2`); if (co2) inst.crew_on_u2 = co2.checked;
@@ -1456,6 +1458,10 @@
                     <label for="inst_${idx}_time">Pytam o godzinie</label>
                     <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
                   </div>
+                  <div class="field" style="margin:0;">
+                    <label for="inst_${idx}_evtime">Przypominam o wydarzeniach o</label>
+                    <input type="time" id="inst_${idx}_evtime" value="${escapeHtml(inst.event_time || "07:00")}" />
+                  </div>
                   <div class="field" style="margin:0;flex:1;min-width:0;">
                     <label>W dni</label>
                     <div class="days-row">${daysHtml}</div>
@@ -1496,6 +1502,7 @@
           u1_id: Number(document.getElementById(`inst_${idx}_u1`)?.value || 0),
           u2_id: Number(document.getElementById(`inst_${idx}_u2`)?.value || 0),
           prompt_time: document.getElementById(`inst_${idx}_time`)?.value || "20:00",
+          event_time: document.getElementById(`inst_${idx}_evtime`)?.value || "07:00",
           initial_balance: Number(document.getElementById(`inst_${idx}_init`)?.value || 0),
           crew_on_u1: !!document.getElementById(`inst_${idx}_crewon1`)?.checked,
           crew_on_u2: !!document.getElementById(`inst_${idx}_crewon2`)?.checked,

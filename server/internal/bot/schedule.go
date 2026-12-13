@@ -45,7 +45,7 @@ func (b *Bot) CheckSchedule() {
 		if st.PruneEvents(today) {
 			b.save(st)
 		}
-		if nowMin >= parseHM(st.PromptTime) {
+		if nowMin >= parseHM(st.EventHM()) {
 			b.sendEventReminders(st, today)
 		}
 		if !st.HasPeople() { // wystarczy jedna oznaczona osoba; rozliczanie nie jest potrzebne do pytania o dzień

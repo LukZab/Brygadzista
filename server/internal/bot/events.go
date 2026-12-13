@@ -80,7 +80,7 @@ func (b *Bot) planTitlePrompt(st *core.Instance, a *await) {
 				days = append(days, core.PlDate(d))
 			}
 		}
-		txt += "\nPrzypomnę o " + st.PromptTime + ": " + strings.Join(days, " i ") + "."
+		txt += "\nPrzypomnę o " + st.EventHM() + ": " + strings.Join(days, " i ") + "."
 	}
 	b.prompt(st, a, txt, tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 }
