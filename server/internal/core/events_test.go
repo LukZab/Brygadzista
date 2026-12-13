@@ -97,7 +97,7 @@ func TestEventLifecycleAndDue(t *testing.T) {
 	}
 	// zmiana daty przelicza flagi
 	id3, id2 := e3.ID, e2.ID
-	if msg := st.UpdateEvent(id3, "2026-12-30", "Później", 0, now); msg != "" || st.FindEvent(id3).Remind1Sent {
+	if msg := st.UpdateEvent(id3, "2026-12-30", "Później", 0, 2, now); msg != "" || st.FindEvent(id3).Remind1Sent {
 		t.Fatalf("zmiana daty: %q %+v", msg, st.FindEvent(id3))
 	}
 	if !st.DeleteEvent(id2) || st.DeleteEvent(id2) {

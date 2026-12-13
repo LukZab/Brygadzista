@@ -218,13 +218,18 @@
       const today = formatDateYMD(new Date());
       const sel = document.getElementById("planSite");
       const keep = sel.value;
+      const psel = document.getElementById("planPerson");
+      const pkeep = psel.value;
+      const people = [...new Set([inst.u1_id, inst.u2_id, ...(inst.members || [])].filter(Boolean).map(Number))];
+      psel.innerHTML = `<option value="0">👥 Cała grupa</option>` + people.map((u) => `<option value="${u}">${escapeHtml(userLabelById(u))}</option>`).join("");
+      if (pkeep) psel.value = pkeep;
       sel.innerHTML = `<option value="0">— bez budowy —</option>` + (inst.sites || []).map((s) => `<option value="${s.id}">${s.shared ? "🤝 " : ""}${escapeHtml(s.name)}</option>`).join("");
       if (keep) sel.value = keep;
       const ev = (inst.events || []).filter((e) => e.date >= today);
       if (!ev.length) { box.innerHTML = `<div class="hint">Brak zaplanowanych wydarzeń.</div>`; return; }
       box.innerHTML = ev.map((e) => {
         const site = planSiteName(inst, e.site_id);
-        return `<div class="day-entry-row"><div><div style="font-weight:700;">${escapeHtml(e.title)}</div><div style="color:var(--muted);">${escapeHtml(e.date)}${site ? " · budowa: " + escapeHtml(site) : ""}${e.created_by ? " · dodał(a): " + escapeHtml(userLabelById(e.created_by)) : ""}</div></div>
+        return `<div class="day-entry-row"><div><div style="font-weight:700;">${escapeHtml(e.title)}</div><div style="color:var(--muted);">${escapeHtml(e.date)}${site ? " · budowa: " + escapeHtml(site) : ""}${e.created_by ? " · czyj dzień: " + escapeHtml(userLabelById(e.created_by)) : " · cała grupa"}</div></div>
           <div style="display:flex;gap:6px;flex-shrink:0;"><button type="button" onclick='editPlan(${JSON.stringify(e.id)})'>Edytuj</button><button type="button" onclick='deletePlan(${JSON.stringify(e.id)})'>Usuń</button></div></div>`;
       }).join("");
     }
@@ -250,6 +255,7 @@
       document.getElementById("planDate").value = "";
       document.getElementById("planTitle").value = "";
       document.getElementById("planSite").value = "0";
+      document.getElementById("planPerson").value = "0";
       document.getElementById("planSave").dataset.id = "";
       document.getElementById("planSave").textContent = "➕ Zaplanuj";
       document.getElementById("planCancel").classList.add("hidden");
@@ -263,6 +269,7 @@
       document.getElementById("planDate").value = e.date;
       document.getElementById("planTitle").value = e.title;
       document.getElementById("planSite").value = String(e.site_id || 0);
+      document.getElementById("planPerson").value = String(e.created_by || 0);
       const btn = document.getElementById("planSave");
       btn.dataset.id = String(e.id);
       btn.textContent = "💾 Zapisz zmiany";
@@ -280,6 +287,7 @@
         date: document.getElementById("planDate").value,
         title: document.getElementById("planTitle").value,
         site_id: Number(document.getElementById("planSite").value || 0),
+        person_id: Number(document.getElementById("planPerson").value || 0),
       };
       if (!body.date || !body.title.trim()) { showToast("Podaj datę i nazwę wydarzenia"); return; }
       try {
@@ -419,7 +427,7 @@
           return `<div class="${cls}"><div style="font-weight:700;">${escapeHtml(item.note || "(bez nazwy budowy)")}</div><div style="font-size:0.72rem;opacity:0.8;">${escapeHtml(shortType)}</div></div>`;
         }).join("");
 
-        const planChips = (inst.events || []).filter((e) => e.date === ymd).map((e) => `<div class="entry-chip plan"><div style="font-weight:700;">📅 ${escapeHtml(e.title)}</div></div>`).join("");
+        const planChips = (inst.events || []).filter((e) => e.date === ymd).map((e) => `<div class="entry-chip plan"><div style="font-weight:700;">📅 ${escapeHtml(e.title)}${e.created_by ? " · " + escapeHtml(userLabelById(e.created_by)) : ""}</div></div>`).join("");
 
         html += `
           <div class="day-cell ${isToday} ${isFree}" title="${holiday}" onclick="openDayModal('${ymd}')">

@@ -88,6 +88,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
           <div class="field" style="margin:0;"><label for="planDate">Data</label><input type="date" id="planDate" onchange="previewPlan()" /></div>
           <div class="field" style="margin:0;flex:1;min-width:200px;"><label for="planTitle">Co planujecie</label><input type="text" id="planTitle" maxlength="100" placeholder="np. odbiór budowy u Kowalskich" /></div>
+          <div class="field" style="margin:0;"><label for="planPerson">Czyj dzień</label><select id="planPerson" style="width:auto;"></select></div>
           <div class="field" style="margin:0;"><label for="planSite">Budowa</label><select id="planSite" style="width:auto;"></select></div>
           <button type="button" class="primary" id="planSave" onclick="savePlan()">➕ Zaplanuj</button>
           <button type="button" class="ghost hidden" id="planCancel" onclick="resetPlanForm()">Anuluj zmianę</button>

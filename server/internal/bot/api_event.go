@@ -15,6 +15,7 @@ type eventIn struct {
 	Date    string `json:"date"`
 	Title   string `json:"title"`
 	SiteID  uint16 `json:"site_id"`
+	Person  int64  `json:"person_id"` // czyj dzień (0 = cała grupa)
 }
 
 // apiPostEvent dodaje albo zmienia wydarzenie z panelu („Zaplanuj dzień”) i ogłasza to w grupie jak w przypadku wpisów.
@@ -38,10 +39,14 @@ func (b *Bot) apiPostEvent(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, pairNeededMsg)
 		return
 	}
+	if in.Person != 0 && !st.KnowsPerson(in.Person) {
+		fail(w, 400, "nieznana osoba")
+		return
+	}
 	var e *core.Event
 	if in.ID == 0 {
 		var msg string
-		if e, msg = st.AddEvent(in.Date, in.Title, in.SiteID, 0, b.Now()); msg != "" {
+		if e, msg = st.AddEvent(in.Date, in.Title, in.SiteID, in.Person, b.Now()); msg != "" {
 			fail(w, 400, msg)
 			return
 		}
@@ -52,7 +57,7 @@ func (b *Bot) apiPostEvent(w http.ResponseWriter, r *http.Request) {
 		if old := st.FindEvent(in.ID); old != nil {
 			before = b.eventLine(st, old)
 		}
-		if msg := st.UpdateEvent(in.ID, in.Date, in.Title, in.SiteID, b.Now()); msg != "" {
+		if msg := st.UpdateEvent(in.ID, in.Date, in.Title, in.SiteID, in.Person, b.Now()); msg != "" {
 			fail(w, 400, msg)
 			return
 		}

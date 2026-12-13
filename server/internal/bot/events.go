@@ -28,6 +28,9 @@ func (b *Bot) eventSiteName(st *core.Instance, e *core.Event) string {
 // eventLine — jedna linia opisu wydarzenia: „pon. 14.12.2026 — odbiór (budowa Hala X)”.
 func (b *Bot) eventLine(st *core.Instance, e *core.Event) string {
 	t := core.PlDate(e.Date) + " — " + e.Title
+	if e.CreatedBy != 0 {
+		t += " [" + b.name(e.CreatedBy) + "]"
+	}
 	if s := b.eventSiteName(st, e); s != "" {
 		t += " (budowa: " + s + ")"
 	}
@@ -106,7 +109,7 @@ func (b *Bot) finishEvent(st *core.Instance, a *await, siteID uint16) {
 	}
 	b.save(st)
 	b.audit("telegram", who, st.GroupID, "plan dnia", "dodano: "+b.eventLine(st, e))
-	b.edit(st.GroupID, pid, "✅ Zaplanowano: "+b.eventLine(st, e)+"\nDodał(a): "+b.name(who)+"\n"+core.ReminderPlanText(st, e, b.today())+"\nListę zobaczysz i zmienisz w /plan_dni oraz w panelu.", nil)
+	b.edit(st.GroupID, pid, "✅ Zaplanowano: "+b.eventLine(st, e)+"\n"+core.ReminderPlanText(st, e, b.today())+"\nListę zobaczysz i zmienisz w /plan_dni oraz w panelu.", nil)
 }
 
 // handlePlanText obsługuje tekst wpisany w krokach „Zaplanuj dzień”; zwraca true, gdy tekst został zużyty.
@@ -212,7 +215,7 @@ func (b *Bot) sendEventReminders(st *core.Instance, today string) {
 			when = "jutro"
 		}
 		// Przypomnienie uznajemy za wysłane dopiero po udanej wysyłce — przy błędzie Telegrama próbujemy przy następnym sprawdzeniu.
-		if b.send(st.GroupID, "📅 Przypomnienie — "+when+": "+b.eventLine(st, r.Event)+"\nDodał(a): "+b.name(r.Event.CreatedBy), nil) > 0 {
+		if b.send(st.GroupID, "📅 Przypomnienie — "+when+": "+b.eventLine(st, r.Event), nil) > 0 {
 			r.MarkReminded()
 			changed = true
 		} else {

@@ -24,8 +24,8 @@ type Event struct {
 	ID          uint32 `json:"id"`
 	Date        string `json:"date"` // RRRR-MM-DD
 	Title       string `json:"title"`
-	SiteID      uint16 `json:"site_id"` // opcjonalna budowa (0 = brak)
-	CreatedBy   int64  `json:"created_by"`
+	SiteID      uint16 `json:"site_id"`      // opcjonalna budowa (0 = brak)
+	CreatedBy   int64  `json:"created_by"`   // czyj to dzień (osoba, która zaplanowała; 0 = cała grupa)
 	Remind3Sent bool   `json:"remind3_sent"` // przypomnienie „3 dni robocze przed” już wysłane (lub pominięte)
 	Remind1Sent bool   `json:"remind1_sent"` // przypomnienie „1 dzień przed” już wysłane (lub pominięte)
 }
@@ -186,8 +186,8 @@ func (st *Instance) DeleteEvent(id uint32) bool {
 	return false
 }
 
-// UpdateEvent zmienia datę, nazwę i budowę wydarzenia; zmiana daty przelicza, które przypomnienia jeszcze przed nami.
-func (st *Instance) UpdateEvent(id uint32, date, title string, siteID uint16, now time.Time) string {
+// UpdateEvent zmienia datę, nazwę, budowę i osobę wydarzenia; zmiana daty przelicza, które przypomnienia jeszcze przed nami.
+func (st *Instance) UpdateEvent(id uint32, date, title string, siteID uint16, by int64, now time.Time) string {
 	e := st.FindEvent(id)
 	if e == nil {
 		return "Nie ma takiego wydarzenia."
@@ -206,7 +206,7 @@ func (st *Instance) UpdateEvent(id uint32, date, title string, siteID uint16, no
 	if siteID != 0 && st.FindSite(siteID) == nil {
 		siteID = 0
 	}
-	e.Title, e.SiteID = title, siteID
+	e.Title, e.SiteID, e.CreatedBy = title, siteID, by
 	sort.SliceStable(st.Events, func(i, j int) bool { return st.Events[i].Date < st.Events[j].Date })
 	return ""
 }
@@ -298,4 +298,17 @@ func PlDate(date string) string {
 		return date
 	}
 	return plWeekdays[t.Weekday()] + " " + t.Format("02.01.2006")
+}
+
+// KnowsPerson — czy uid jest osobą rozliczaną albo znaną z grupy (do przypisania wydarzenia osobie).
+func (st *Instance) KnowsPerson(uid int64) bool {
+	if uid == st.U1ID || uid == st.U2ID {
+		return true
+	}
+	for _, m := range st.Members {
+		if m == uid {
+			return true
+		}
+	}
+	return false
 }

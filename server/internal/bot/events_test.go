@@ -119,8 +119,11 @@ func TestPlanDayPanelAPI(t *testing.T) {
 	if code != 200 || m["remind3"] != "2026-12-14" || m["remind1"] != "2026-12-16" {
 		t.Fatalf("podgląd: %d %v", code, m)
 	}
-	code, m, _ = e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-17", "title": "Odbiór"})
-	if code != 200 || m["ok"] != true || len(st.Events) != 1 {
+	if code, _, _ = e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-17", "title": "X", "person_id": 777}); code != 400 {
+		t.Fatalf("nieznana osoba: %d", code)
+	}
+	code, m, _ = e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-17", "title": "Odbiór", "person_id": bartI})
+	if code != 200 || m["ok"] != true || len(st.Events) != 1 || st.Events[0].CreatedBy != bartI {
 		t.Fatalf("dodanie: %d %v", code, m)
 	}
 	id := st.Events[0].ID
