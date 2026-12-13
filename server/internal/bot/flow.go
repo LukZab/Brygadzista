@@ -530,6 +530,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			b.recalc(st)
 		}
 		b.save(st)
+		go b.SyncCommands() // menu „/” zależy od wybranej pary
 		var txt string
 		var kb tg.Inline
 		if st.U1ID != 0 && st.U2ID != 0 {
@@ -547,6 +548,9 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			}
 		}
 		b.answer(cq.ID, "")
+		if arg == "r" || (st.U1ID != 0 && st.U2ID != 0) { // klawiatura pod polem wpisywania zależy od wybranej pary
+			b.sendWithReplyKb(st, "📋 Menu Brygadzisty zaktualizowane.")
+		}
 		b.edit(chat, mid, txt, kb)
 		return
 	}

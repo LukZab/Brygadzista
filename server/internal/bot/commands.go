@@ -50,6 +50,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			return
 		}
 		st.U1ID, st.U2ID = 0, 0
+		go b.SyncCommands() // bez pary menu „/” jest krótsze
 		var kb tg.Inline
 		for _, m := range st.Members {
 			kb = append(kb, []tg.Button{{Text: b.name(m), Data: "p:" + strconv.FormatInt(m, 10)}})
