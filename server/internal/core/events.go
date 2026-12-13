@@ -14,8 +14,8 @@ import (
 const (
 	MaxEventsPerInstance = 200
 	MaxEventTitle        = 100
-	MaxEventAheadDays    = 366
-	eventKeepDays        = 30 // tyle dni po terminie wydarzenie zostaje na liście (potem jest usuwane)
+	MaxEventAheadDays    = 1470 // ok. 4 lat: pozwala zaplanować 29.02 najbliższego roku przestępnego
+	eventKeepDays        = 30   // tyle dni po terminie wydarzenie zostaje na liście (potem jest usuwane)
 	dateLayout           = "2006-01-02"
 )
 
@@ -115,7 +115,7 @@ func ValidateEventDate(date, today string) string {
 	case d.Before(t):
 		return "Ta data już minęła — wydarzenie planuje się od dziś naprzód."
 	case d.After(t.AddDate(0, 0, MaxEventAheadDays)):
-		return fmt.Sprintf("Planować można najwyżej %d dni naprzód.", MaxEventAheadDays)
+		return "Planować można najwyżej ok. 4 lat naprzód."
 	}
 	return ""
 }
