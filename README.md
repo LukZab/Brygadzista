@@ -321,6 +321,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
+### 2.5.1
+Panel: grupy w „Grupy i rozliczenia” układają się jedna pod drugą (a nie w dwóch kolumnach).
+
 ### 2.5.0
 Naprawa: `/lista_budow` bez wybranych osób rozliczanych nie powtarza już sekcji „Wspólne” trzy razy i podpowiada `/wybierz_osoby`. Panel: przyciski „Pokaż” i „Kopiuj” token pobierają go z serwera na żądanie (naprawa po 2.4.0; kopiowanie działa też po zwykłym HTTP), sekcja „Bot Telegram”; log usługi przewija się na koniec i odświeża co 10 s; zakładka System: Aktualizacje na górze, jedna karta „Kopie zapasowe”; Dziennik zmian w oknie z filtrami, wczytywaniem starszych i eksportem CSV/TXT, wpisy „ustawienia” jako różnice po polsku; karta „Osoby i administrator” ze zmianą administratora z listy (nowy administrator musi mieć otwarty czat prywatny z botem; bot najpierw wysyła mu wiadomość). Migracja bazy do schematu v3 przekształca stare wpisy „ustawienia” w dzienniku (przed nią kopia pliku bazy obok: `*.przed-v3`; nierozpoznanych wpisów nie rusza).
 
