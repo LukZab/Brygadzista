@@ -105,8 +105,10 @@ func TestPlanDayButtonsSiteAndDelete(t *testing.T) {
 		t.Fatalf("lista: %q", e.api.lastText())
 	}
 	for label := range e.api.buttons() {
-		e.clickLast(annaI, label)
-		break
+		if strings.HasPrefix(label, "🗑") {
+			e.clickLast(annaI, label)
+			break
+		}
 	}
 	if len(st.Events) != 0 {
 		t.Fatal("wydarzenie nie zostało usunięte")
