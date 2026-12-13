@@ -241,7 +241,7 @@ func TestTexts(t *testing.T) {
 		t.Fatal("PlWorkers")
 	}
 	st := inst()
-	if BalanceText(st, name) != "saldo wyrównane — brak dniówek do odpracowania" {
+	if BalanceText(st, name) != "saldo wyrównane — brak dni roboczych do odpracowania" {
 		t.Fatal("saldo 0")
 	}
 	st.Balance = 2

@@ -596,7 +596,7 @@ func TestSchedule(t *testing.T) {
 	}
 	e.now = time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if !strings.Contains(e.api.lastText(), "dopisałem dzień solo") || len(st.Entries) != 2 {
+	if !strings.Contains(e.api.lastText(), "dopisałem wpis automatyczny") || len(st.Entries) != 2 {
 		t.Fatalf("wpis automatyczny: %q (%d wpisów)", e.api.lastText(), len(st.Entries))
 	}
 	for _, en := range st.Entries {
@@ -610,7 +610,7 @@ func TestSchedule(t *testing.T) {
 	before := len(e.api.log)
 	e.now = time.Date(2026, 12, 11, 8, 5, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if len(e.api.log) != before+1 || !strings.Contains(e.api.lastText(), "Wczoraj nikt nie zgłosił dnia") {
+	if len(e.api.log) != before+1 || !strings.Contains(e.api.lastText(), "Wczoraj brakowało wpisu") {
 		t.Fatalf("poranne pytanie: %q", e.api.lastText())
 	}
 	// poprawa wczorajszego wpisu przez Annę: razem u Bartka

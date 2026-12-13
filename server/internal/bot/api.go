@@ -463,7 +463,7 @@ func (b *Bot) apiDeleteEntry(w http.ResponseWriter, r *http.Request) {
 		st.Entries = append(st.Entries[:i], st.Entries[i+1:]...)
 		b.recalc(st)
 		if e.Status != core.StatusCancelled {
-			b.send(st.GroupID, "🖥 Panel WWW — usunięto wpis ("+e.Date+"): "+desc+"\nBilans: "+b.balanceText(st), nil)
+			b.send(st.GroupID, "🖥 Panel WWW — usunięto wpis ("+e.Date+"): "+desc+b.balanceLine(st), nil)
 		}
 		b.audit("panel", 0, st.GroupID, "usunięcie wpisu", e.Date+": "+desc)
 		b.save(st)

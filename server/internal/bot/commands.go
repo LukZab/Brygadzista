@@ -226,7 +226,7 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 		b.recalc(st)
 		b.save(st)
 		b.audit("telegram", uid, st.GroupID, "cofnięcie wpisu", what)
-		b.send(st.GroupID, "↩️ Cofnięte: "+what+"\nBilans: "+b.balanceText(st), nil)
+		b.send(st.GroupID, "↩️ Cofnięte: "+what+b.balanceLine(st), nil)
 		return
 	}
 	b.send(st.GroupID, "Nie mam czego cofać — wszystkie wpisy są już cofnięte albo lista jest pusta.", nil)
@@ -260,7 +260,7 @@ func (b *Bot) cmdReport(st *core.Instance, arg string) {
 	if wantsTxt {
 		report = b.txtReport(st, cutoff, label)
 	}
-	if err := b.api.SendDocument(st.GroupID, name, mime, []byte(report), "Zestawienie: "+label+". Bilans: "+b.balanceText(st)); err != nil {
+	if err := b.api.SendDocument(st.GroupID, name, mime, []byte(report), "Zestawienie: "+label+b.balanceDot(st)); err != nil {
 		b.send(st.GroupID, "Nie udało się wysłać pliku. Spróbuj za chwilę albo pobierz CSV z panelu: "+b.PanelURL, nil)
 	}
 }

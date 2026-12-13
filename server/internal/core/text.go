@@ -24,7 +24,7 @@ func PlWorkers(n int) string {
 // BalanceText — opis bilansu bez odmiany imion i nazwisk.
 func BalanceText(st *Instance, name Namer) string {
 	if st.Balance == 0 {
-		return "saldo wyrównane — brak dniówek do odpracowania"
+		return "saldo wyrównane — brak dni roboczych do odpracowania"
 	}
 	a, b := name(st.U1ID), name(st.U2ID)
 	if st.Balance > 0 {
