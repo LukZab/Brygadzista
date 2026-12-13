@@ -203,9 +203,9 @@ func (b *Bot) showNotePrompt(st *core.Instance, a *await) {
 	if more {
 		kb = append(kb, []tg.Button{{Text: "🔍 Szukaj budowy", Data: "n:s"}})
 	}
-	newLabel := "➕ Nowa budowa"
+	newLabel := "➕ Dodaj budowę"
 	if !v.Private {
-		newLabel = "➕ Nowa wspólna budowa"
+		newLabel = "➕ Dodaj wspólną budowę"
 	}
 	kb = append(kb, []tg.Button{{Text: newLabel, Data: "n:+"}}, noSiteRow(v))
 	b.prompt(st, a, txt, kb)

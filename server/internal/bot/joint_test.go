@@ -67,7 +67,7 @@ func TestJointOnePersonNewSharedSite(t *testing.T) {
 	if !strings.Contains(e.api.lastText(), "Bartek — sam(a) na wspólnej budowie") {
 		t.Fatalf("tytuł: %q", e.api.lastText())
 	}
-	e.clickLast(annaI, "➕ Nowa wspólna budowa")
+	e.clickLast(annaI, "➕ Dodaj wspólną budowę")
 	e.say(annaI, "Szkoła")
 	if len(st.Entries) != 1 || len(st.Reg.Sites) != 1 || !st.Reg.Sites[0].Shared {
 		t.Fatalf("wpis i budowa wspólna: %+v %+v", st.Entries, st.Reg.Sites)

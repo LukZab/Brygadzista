@@ -18,7 +18,6 @@ const (
 	grpBudowy = "Budowy"
 	grpPomoc  = "Pomoc"
 	grpPlan   = "Plan"
-	grpNotes  = "Notatnik"
 	grpAdmin  = "Administracja"
 )
 
@@ -222,12 +221,15 @@ var kbGroups = [][2]string{
 // kbPlan — przycisk planowania dnia dla osób bez wybranej pary (przy parze plan jest w grupie „Wpisy”).
 const kbPlan = "📅 Plan dni"
 
-// kbNotes — przycisk notatnika dla osób bez wybranej pary (przy parze notatnik jest w grupie „Budowy”).
-const kbNotes = "🗒 Notatnik"
+// kbNotes i kbNewNote — przyciski notatek: w podmenu „Budowy”, a bez oznaczonych osób na głównej klawiaturze.
+const (
+	kbNotes   = "🗒 Pokaż notatki"
+	kbNewNote = "➕ Dodaj notatkę"
+)
 
 // planMenu — przyciski planowania dnia (dostępne dla każdej osoby w grupie).
 func planMenu() (string, tg.Inline) {
-	return "📅 Plan dni — co zrobić?", tg.Inline{{{Text: "📅 Zaplanuj dzień", Data: "m:zaplanuj_dzien"}, {Text: "📋 Plan dni", Data: "m:plan_dni"}}}
+	return "📅 Plan dni — co zrobić?", tg.Inline{{{Text: "📅 Zaplanuj dzień", Data: "m:zaplanuj_dzien"}, {Text: "📋 Pokaż plan dni", Data: "m:plan_dni"}}}
 }
 
 // replyKb — klawiatura grupy: bez oznaczonych osób większość przycisków nie miałaby co robić (plan, notatnik, pomoc);
@@ -236,7 +238,7 @@ func replyKb(st *core.Instance) tg.ReplyKB {
 	items := kbGroups
 	switch {
 	case !st.HasPeople():
-		items = [][2]string{{kbPlan, grpPlan}, {kbNotes, grpNotes}, kbGroups[len(kbGroups)-1]}
+		items = [][2]string{{kbPlan, grpPlan}, {kbNotes, ""}, {kbNewNote, ""}, kbGroups[len(kbGroups)-1]}
 	case !st.Settling():
 		items = kbGroups[1:]
 	}
@@ -256,9 +258,6 @@ func groupForLabel(text string) string {
 	if text == kbPlan {
 		return grpPlan
 	}
-	if text == kbNotes {
-		return grpNotes
-	}
 	for _, it := range kbGroups {
 		if it[0] == text {
 			return it[1]
@@ -275,26 +274,24 @@ func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 		if st != nil && st.Balance == 0 { // bilans wyrównany: nie ma czego rozliczać
 			return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans")}}
 		}
-		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans"), btn("💸 Rozlicz", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj", "m:rozlicz")}}
+		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans"), btn("💸 Rozlicz dni", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj bilans", "m:rozlicz")}}
 	case grpWpisy:
 		return "📝 Wpisy — co zrobić?", tg.Inline{
-			{btn("➕ Nowy wpis", "m:nowy_wpis"), btn("🕘 Ostatni wpis", "m:ostatni_wpis")},
+			{btn("➕ Dodaj wpis", "m:nowy_wpis"), btn("🕘 Pokaż ostatni wpis", "m:ostatni_wpis")},
 			{btn("↩️ Cofnij wpis", "m:cofnij_wpis"), btn("🧹 Usuń historię", "m:usun_historie")},
-			{btn("📅 Zaplanuj dzień", "m:zaplanuj_dzien"), btn("📋 Plan dni", "m:plan_dni")},
+			{btn("📅 Zaplanuj dzień", "m:zaplanuj_dzien"), btn("📋 Pokaż plan dni", "m:plan_dni")},
 		}
 	case grpStat:
 		return "📈 Statystyki — za jaki okres?", tg.Inline{
 			{btn("📈 Tydzień", "s:w"), btn("📈 Miesiąc", "s:m"), btn("📈 Kwartał", "s:q"), btn("📈 Rok", "s:y")},
-			{btn("📄 Eksport do pliku", "m:eksport_wpisow")},
+			{btn("📄 Eksportuj do pliku", "m:eksport_wpisow")},
 		}
 	case grpBudowy:
 		return "🏗 Budowy — co zrobić?", tg.Inline{
-			{btn("📋 Lista budów", "m:lista_budow"), btn("➕ Nowa budowa", "m:nowa_budowa")},
-			{btn("📍 Nawiguj", "m:nawiguj"), btn("📍 Edytuj adres", "m:adres_budowy")},
-			{btn("🗒 Notatnik", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")},
+			{btn("📋 Pokaż budowy", "m:lista_budow"), btn("➕ Dodaj budowę", "m:nowa_budowa")},
+			{btn("📍 Nawiguj", "m:nawiguj"), btn("✏️ Edytuj adres", "m:adres_budowy")},
+			{btn(kbNotes, "m:notatnik"), btn(kbNewNote, "m:nowa_notatka")},
 		}
-	case grpNotes:
-		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż notatki", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")}}
 	}
 	return "", nil
 }
@@ -311,8 +308,8 @@ func privateKb() tg.ReplyKB { return tg.ReplyKB{{kbPrivAdmin, kbPrivHelp}} }
 func adminMenu() (string, tg.Inline) {
 	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
 	return "🛠 Administracja — co zrobić?", tg.Inline{
-		{btn("📋 Przegląd grup", "a:przeglad_grup"), btn("🔄 Odśwież dane", "a:odswiez_dane")},
-		{btn("⬆️ Aktualizuj", "a:aktualizuj"), btn("🆔 Moje ID", "a:id")},
+		{btn("📋 Pokaż grupy", "a:przeglad_grup"), btn("🔄 Odśwież dane", "a:odswiez_dane")},
+		{btn("⬆️ Zaktualizuj system", "a:aktualizuj"), btn("🆔 Pokaż moje ID", "a:id")},
 	}
 }
 
@@ -346,7 +343,7 @@ func privateHelp() string {
 const kbBack = "⬅️ Wróć"
 
 // menuGroups — grupy z podmenu (kolejność wyszukiwania etykiet).
-var menuGroups = []string{grpBilans, grpWpisy, grpStat, grpBudowy, grpNotes, grpPlan}
+var menuGroups = []string{grpBilans, grpWpisy, grpStat, grpBudowy, grpPlan}
 
 // menuOf zwraca tytuł i przyciski czynności grupy (st == nil: komplet przycisków, do rozpoznawania etykiet).
 func menuOf(group string, st *core.Instance) (string, tg.Inline) {

@@ -74,7 +74,7 @@ func (b *Bot) CheckSchedule() {
 			st.YesterdayPrompted = true
 			if a1 || a2 {
 				b.send(st.GroupID, "Wczoraj brak wpisu: "+b.missingNames(st, a1, a2)+". Dopisałem dzień wolny. Poprawić?",
-					inlineOf([][2]string{{"✏️ Popraw wczorajszy wpis", "f:y"}, {"➕ Nowy wpis na dziś", "f:n"}}))
+					inlineOf([][2]string{{"✏️ Popraw wczorajszy wpis", "f:y"}, {"➕ Dodaj wpis na dziś", "f:n"}}))
 			}
 			b.save(st)
 		}

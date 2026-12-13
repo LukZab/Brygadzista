@@ -206,16 +206,16 @@ func (b *Bot) handleNoteSiteCallback(st *core.Instance, a *await, cq *tg.Callbac
 	b.prompt(st, a, "🗒 Budowa: "+b.noteSiteName(st, a.noteSite)+".\nNapisz notatkę"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 }
 
-// cmdNotebook pokazuje wybór budowy z liczbą notatek (/notatnik).
+// cmdNotebook pokazuje od razu notatki ze wszystkich budów (/notatnik).
 func (b *Bot) cmdNotebook(st *core.Instance, viewer int64) {
-	text, kb := b.notebookChooser(st, viewer)
+	text, kb := b.notebookList(st, core.NoteFilterAll, 0, viewer)
 	b.send(st.GroupID, text, kb)
 }
 
 func (b *Bot) notebookChooser(st *core.Instance, viewer int64) (string, tg.Inline) {
 	total := st.NoteCount(core.NoteFilterAll, viewer)
 	if total == 0 {
-		return "🗒 Notatnik jest pusty. Dodasz notatkę komendą /nowa_notatka.", nil
+		return "🗒 Notatnik jest pusty. Dodasz notatkę przyciskiem 🏗 Budowy → ➕ Dodaj notatkę albo komendą /nowa_notatka.", nil
 	}
 	kb := tg.Inline{{{Text: "Wszystkie (" + strconv.Itoa(total) + ")", Data: "t:l:a:0"}}}
 	if n := st.NoteCount(0, viewer); n > 0 {
@@ -274,7 +274,7 @@ func (b *Bot) notebookList(st *core.Instance, site, page int, viewer int64) (str
 	if len(nav) > 0 {
 		kb = append(kb, nav)
 	}
-	kb = append(kb, []tg.Button{{Text: "↩️ Budowy", Data: "t:b"}})
+	kb = append(kb, []tg.Button{{Text: "🔎 Wybierz budowę", Data: "t:b"}})
 	return t + "\n\n✅ wykonano / cofnij · ✏️ edytuj · 🗑 usuń", kb
 }
 

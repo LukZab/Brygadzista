@@ -49,23 +49,21 @@ func TestNotebookFlow(t *testing.T) {
 
 	// notatki bez budowy widzi tylko autor; notatki budowy — wszyscy
 	e.say(bartI, "/notatnik")
-	if _, ok := e.api.buttons()["Wszystkie (1)"]; !ok {
+	if !strings.Contains(e.api.lastText(), "wszystkie budowy (1)") {
 		t.Fatalf("Bart widzi tylko notatkę budowy: %q %v", e.api.lastText(), e.api.buttons())
 	}
 	e.say(celiI, "/notatnik")
-	if _, ok := e.api.buttons()["Wszystkie (2)"]; !ok {
+	if !strings.Contains(e.api.lastText(), "wszystkie budowy (2)") {
 		t.Fatalf("Celina widzi swoją i notatkę budowy: %q %v", e.api.lastText(), e.api.buttons())
 	}
 
 	// edytować i oznaczać może tylko właściciel budowy
 	e.say(bartI, "/notatnik")
-	e.clickLast(bartI, "Wszystkie (1)")
 	e.clickLast(bartI, "✅ 1")
 	if st.Reg.Notes[0].Done {
 		t.Fatal("Bart nie jest właścicielem budowy Anny")
 	}
 	e.say(annaI, "/notatnik")
-	e.clickLast(annaI, "Wszystkie (1)")
 	e.clickLast(annaI, "✅ 1")
 	if !st.Reg.Notes[0].Done || !strings.Contains(e.api.lastText(), "Z̶a̶m̶ó̶w̶i̶ć̶") {
 		t.Fatalf("wykonano: %q %+v", e.api.lastText(), st.Reg.Notes)
@@ -87,7 +85,6 @@ func TestNotebookFlow(t *testing.T) {
 
 	// usuwanie z potwierdzeniem
 	e.say(annaI, "/notatnik")
-	e.clickLast(annaI, "Wszystkie (1)")
 	e.clickLast(annaI, "🗑 1")
 	if !strings.Contains(e.api.lastText(), "Usunąć notatkę?") || len(st.Reg.Notes) != 2 {
 		t.Fatalf("pytanie o usunięcie: %q", e.api.lastText())

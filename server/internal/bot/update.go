@@ -226,7 +226,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		inPlan := a != nil && a.active && (a.step == awEventDate || a.step == awEventTitle || a.step == awNoteText || a.step == awNoteEdit)
 		item := menuItemForLabel(text)
 		memberItem := text == kbBack || (item != nil && planOnly(0, "", item.Data, true))
-		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) && !(kind == 0 && (text == kbPlan || text == kbNotes || memberItem)) {
+		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) && !(kind == 0 && (text == kbPlan || memberItem)) {
 			return
 		}
 		b.upsertUser(fromID, fname)

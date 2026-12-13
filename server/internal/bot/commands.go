@@ -157,7 +157,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		if !st.HasPeople() {
 			t += "\n\n(Budowy poszczególnych osób pojawią się po oznaczeniu osoby: /wybierz_osoby.)"
 		}
-		b.send(st.GroupID, t+"\n\nNową budowę dodasz komendą /nowa_budowa (przycisk 🏗 Budowy → ➕ Nowa) albo przy dodawaniu wpisu.", nil)
+		b.send(st.GroupID, t+"\n\nNową budowę dodasz komendą /nowa_budowa (przycisk 🏗 Budowy → ➕ Dodaj budowę) albo przy dodawaniu wpisu.", nil)
 	case "/ostatni_wpis":
 		if len(st.Entries) == 0 {
 			b.sendTemp(st.GroupID, "Nie ma jeszcze żadnych wpisów.", nil)

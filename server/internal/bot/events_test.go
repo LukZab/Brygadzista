@@ -249,7 +249,7 @@ func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
 	e.say(annaI, "⚖️ Bilans")
-	if _, ok := e.api.buttons()["💸 Rozlicz"]; ok {
+	if _, ok := e.api.buttons()["💸 Rozlicz dni"]; ok {
 		t.Fatalf("przy bilansie 0 nie ma „Rozlicz”: %v", e.api.buttons())
 	}
 	st.Entries = append(st.Entries, core.Entry{ID: "x", Date: "2026-12-09", Type: core.TypeAlone, Status: core.StatusTelegram, ActorID: annaI, TargetID: bartI})
@@ -257,7 +257,7 @@ func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
 	e.b.recalc(st)
 	e.b.mu.Unlock()
 	e.say(annaI, "⚖️ Bilans")
-	if _, ok := e.api.buttons()["💸 Rozlicz"]; !ok {
+	if _, ok := e.api.buttons()["💸 Rozlicz dni"]; !ok {
 		t.Fatalf("przy niezerowym bilansie jest „Rozlicz”: %v (bilans %d)", e.api.buttons(), st.Balance)
 	}
 }

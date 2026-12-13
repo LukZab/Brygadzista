@@ -144,12 +144,12 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 
 | Przycisk | Czynności |
 |---|---|
-| ⚖️ Bilans | 📊 Pokaż bilans · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
-| 📝 Wpisy | ➕ Nowy wpis · 🕘 Ostatni wpis · ↩️ Cofnij wpis · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
-| 📈 Statystyki | 📈 Tydzień · 📈 Miesiąc · 📈 Kwartał · 📈 Rok · 📄 Eksport do pliku |
-| 🏗 Budowy | 📋 Lista budów · ➕ Nowa budowa · 📍 Nawiguj · 📍 Edytuj adres · 🗒 Notatnik · ➕ Nowa notatka |
+| ⚖️ Bilans | 📊 Pokaż bilans · 💸 Rozlicz dni (pyta o liczbę dni) · 0️⃣ Wyzeruj bilans |
+| 📝 Wpisy | ➕ Dodaj wpis · 🕘 Pokaż ostatni wpis · ↩️ Cofnij wpis · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Pokaż plan dni |
+| 📈 Statystyki | 📈 Tydzień · 📈 Miesiąc · 📈 Kwartał · 📈 Rok · 📄 Eksportuj do pliku |
+| 🏗 Budowy | 📋 Pokaż budowy · ➕ Dodaj budowę · 📍 Nawiguj · ✏️ Edytuj adres · 🗒 Pokaż notatki · ➕ Dodaj notatkę |
 
-**Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera podmenu (klawiatura pod polem, `⬅️ Wróć`): 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
+**Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera podmenu (klawiatura pod polem, `⬅️ Wróć`): 📋 Pokaż grupy · 🔄 Odśwież dane · ⬆️ Zaktualizuj system · 🆔 Pokaż moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
 
 **Komendy** (kolejność jak w menu „/” Telegrama i w `/pomoc`; jedna tabela `commandTable` w `server/internal/bot/menu.go` jest źródłem menu, pomocy i tej listy — test pilnuje, żeby README wymieniało każdą komendę):
 
@@ -170,7 +170,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Budowy | `/nawiguj` | uprawnieni (także spoza pary) | przyciski z linkami Google Maps do budów z adresem; przycisk „📍 Nawiguj” w menu Budowy |
 | Budowy | `/adres_budowy` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
 | Budowy | `/nowa_notatka` | uprawnieni (także spoza pary) | notatka do budowy: wybór budowy (lub „Bez budowy”) → treść (do 1000 znaków) |
-| Budowy | `/notatnik` | uprawnieni (także spoza pary) | notatki wybranej budowy (lub wszystkich), po 6 na stronę; przyciski: ✅ wykonano (ponowne kliknięcie cofa), ✏️ edytuj, 🗑 usuń (z potwierdzeniem) |
+| Budowy | `/notatnik` | uprawnieni (także spoza pary) | od razu notatki ze wszystkich budów, po 6 na stronę („🔎 Wybierz budowę” zawęża); przyciski: ✅ wykonano (ponowne kliknięcie cofa), ✏️ edytuj, 🗑 usuń (z potwierdzeniem) |
 | Pomoc | `/pomoc` | uprawnieni | opis i lista komend (też `/start` w znanej grupie) |
 | Pomoc | `/menu` | uprawnieni | klawiatura pod polem wpisywania |
 | Pomoc | `/anuluj` | rozliczani | przerwij bieżący krok (w każdej części menu) |
@@ -185,11 +185,11 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 
 **Menu „/” Telegrama** jest ustawiane przy starcie usługi, po sparowaniu admina i po dodaniu grupy, osobno dla zakresów: wszystkie grupy (komendy bez Administracji), administrator w każdej znanej grupie (`chat_member` — komplet), czat prywatny administratora (Administracja z czatu prywatnego + `/pomoc`, `/menu`, `/id`). Komendy administracji widzi więc tylko administrator.
 
-**Menu dopasowane do użytkownika:** każdy widzi w menu „/” i na klawiaturze tylko to, z czego może skorzystać. Osoba spoza pary w grupie (bot ją ignoruje) widzi tylko `/id`, `/anuluj`, planowanie dnia (`/zaplanuj_dzien`, `/plan_dni` — każda osoba w grupie może zaplanować wydarzenie i je usunąć) oraz notatnik (`/nowa_notatka`, `/notatnik`); osoby rozliczane — komendy grupy; administrator — komplet z Administracją. Dopóki administrator nie wybierze pary osób, komendy wymagające pary (bilans, wpisy, statystyki, budowy…) są w menu ukryte, a klawiatura pod polem wpisywania ma tylko `📅 Plan dni`, `🗒 Notatnik` i `❓ Pomoc`. `/rozlicz` oraz przyciski „Rozlicz” i „Wyzeruj” są ukryte, gdy bilans wynosi 0 (menu odświeża się samo, gdy bilans przechodzi przez zero). Po wyborze pary menu i klawiatura rozszerzają się same.
+**Menu dopasowane do użytkownika:** każdy widzi w menu „/” i na klawiaturze tylko to, z czego może skorzystać. Osoba spoza pary w grupie (bot ją ignoruje) widzi tylko `/id`, `/anuluj`, planowanie dnia (`/zaplanuj_dzien`, `/plan_dni` — każda osoba w grupie może zaplanować wydarzenie i je usunąć) oraz notatnik (`/nowa_notatka`, `/notatnik`); osoby rozliczane — komendy grupy; administrator — komplet z Administracją. Dopóki administrator nie wybierze pary osób, komendy wymagające pary (bilans, wpisy, statystyki, budowy…) są w menu ukryte, a klawiatura pod polem wpisywania ma tylko `📅 Plan dni`, `🗒 Pokaż notatki`, `➕ Dodaj notatkę` i `❓ Pomoc`. `/rozlicz` oraz przyciski „Rozlicz” i „Wyzeruj” są ukryte, gdy bilans wynosi 0 (menu odświeża się samo, gdy bilans przechodzi przez zero). Po wyborze pary menu i klawiatura rozszerzają się same.
 
 „Uprawnieni” = dwie osoby rozliczane i admin; reszta grupy jest ignorowana. Komendy w czacie prywatnym obsługuje tylko admin.
 
-**Przepływ wpisu:** typ (`👥 Razem` / `🔧 Sam, dla …`) → przy „Sam, dla …”: `👤 Siebie (solo)` albo imię drugiej osoby (sam dla drugiego) → przy „razem”: „dla kogo dziś pracowaliście?” → *(gdy włączono pracowników)* „ilu pracowników?” (`Brak`, `+1`…`+5`, `Jak zwykle: +N`) → budowa → zapis „✅ Zapisane (data): … Bilans: …”. Lista budowy: 5 ostatnio użytych budów właściciela, `🔍 Szukaj budowy`, `➕ Nowa budowa`, `Bez budowy`. Wyszukiwanie po fragmencie nazwy ignoruje wielkość liter i polskie znaki („mlynow” znajdzie „Młynów”), do 8 wyników.
+**Przepływ wpisu:** typ (`👥 Razem` / `🔧 Sam, dla …`) → przy „Sam, dla …”: `👤 Siebie (solo)` albo imię drugiej osoby (sam dla drugiego) → przy „razem”: „dla kogo dziś pracowaliście?” → *(gdy włączono pracowników)* „ilu pracowników?” (`Brak`, `+1`…`+5`, `Jak zwykle: +N`) → budowa → zapis „✅ Zapisane (data): … Bilans: …”. Lista budowy: 5 ostatnio użytych budów właściciela, `🔍 Szukaj budowy`, `➕ Dodaj budowę`, `Bez budowy`. Wyszukiwanie po fragmencie nazwy ignoruje wielkość liter i polskie znaki („mlynow” znajdzie „Młynów”), do 8 wyników.
 
 **Cofanie** (`/cofnij_wpis`): swój wpis cofa autor; wspólny — każda z dwóch osób; cudzy — admin od razu, osoba rozliczana tylko **za zgodą autora** (przyciski Zgoda / Odmowa).
 
@@ -212,7 +212,7 @@ Sprawdzany co 15 s. Dla każdej skonfigurowanej instancji, przy domyślnych 20:0
 | **T** | pytanie „Jak minął dzisiejszy dzień?” z przyciskami typu wpisu (tylko osobom bez wpisu) |
 | **T + 1 h** | przypomnienie z ostrzeżeniem o automacie |
 | **T + 2 h** | bot dopisuje `solo` ze statusem `auto` (bez wpływu na bilans i statystyki) i informuje grupę |
-| **następny dzień, od 8:00** | „Wczoraj nikt nie zgłosił dnia…” + `✏️ Popraw wczorajszy wpis` / `➕ Nowy wpis na dziś` |
+| **następny dzień, od 8:00** | „Wczoraj nikt nie zgłosił dnia…” + `✏️ Popraw wczorajszy wpis` / `➕ Dodaj wpis na dziś` |
 
 Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba że w instancji włączono „pytaj także w święta”; osobno można zadać własną listę dni wolnych (`days_off`). Wpis wspólny pokrywa obie osoby. Po restarcie usługi bot nadrabia zaległe etapy, każdy tylko raz dziennie. Godzinę T i dni tygodnia ustawia się per instancja w panelu.
 
@@ -222,7 +222,7 @@ Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba
 
 `http://brygadzista.local` — jeden plik HTML (`server/web/index.html`, bez zewnętrznych bibliotek). Trzy zakładki:
 
-- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), wydarzenia („📅 Wydarzenie” w oknie „Nowy wpis”, obok „📝 Wpis pracy”: data, nazwa, „Kogo dotyczy?” — dowolna osoba z grupy albo wszyscy — i opcjonalna budowa; podgląd „Przypomnę: …” liczony na serwerze) widoczne w kalendarzu i w oknie dnia jak wpisy, z edycją i usuwaniem, karta „Budowy i dni robocze”: budowy w trzech kolumnach (osoba 1, osoba 2, 🤝 Wspólne), przenoszone między nimi listą „Przenieś do”, oraz statystyki. Panel używa tych samych pojęć co bot: przyciski „➕ Nowy wpis” i „📄 Eksport wpisów (CSV)”; rodzaj wpisu „👥 Razem” (dla kogo), „🔧 Sam, dla …” (👤 siebie, czyli solo, albo druga osoba), „🤝 Wspólna budowa” (kto był: obaj albo jedna osoba; tylko budowy wspólne), a także „⚖️ Rozlicz na 0” i „💸 Rozlicz X dni” (X od 1 do |bilans|; odrabia osoba z długiem, strony ustawia serwer). Pozostałe czynności bota też są w panelu: rodzaj wpisu „🚫 Dzień wolny” w oknie „Nowy wpis” (osoba i data; bez budowy, jak odpowiedź „Dzień wolny” na pytanie wieczorne w bocie), „🧹 Usuń historię” (jak `/usun_historie`, z potwierdzeniem; w panelu bez zgody drugiej osoby, ogłaszane w grupie i w dzienniku zmian) i „🔁 Jak ostatnio” w oknie nowego wpisu; ostatni wpis i cofnięcie (usunięcie wpisu) to lista wpisów dnia ze statusem będącym źródłem wpisu (webui, telegram, automat), wybór osób, bilans początkowy, odświeżanie danych i aktualizacje są w Konfiguracji i Systemie. Statystyki: tydzień (od poniedziałku), miesiąc, kwartał, rok, ostatnie X dni albo cały okres — jak `/statystyki`. Rozliczenia z panelu nie wymagają zgody drugiej osoby (panel działa tylko w sieci lokalnej), ale są ogłaszane w grupie.
+- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), wydarzenia („📅 Wydarzenie” w oknie „Nowy wpis”, obok „📝 Wpis pracy”: data, nazwa, „Kogo dotyczy?” — dowolna osoba z grupy albo wszyscy — i opcjonalna budowa; podgląd „Przypomnę: …” liczony na serwerze) widoczne w kalendarzu i w oknie dnia jak wpisy, z edycją i usuwaniem, karta „Budowy i dni robocze”: budowy w trzech kolumnach (osoba 1, osoba 2, 🤝 Wspólne), przenoszone między nimi listą „Przenieś do”, oraz statystyki. Panel używa tych samych pojęć co bot: przyciski „➕ Dodaj wpis” i „📄 Eksport wpisów (CSV)”; rodzaj wpisu „👥 Razem” (dla kogo), „🔧 Sam, dla …” (👤 siebie, czyli solo, albo druga osoba), „🤝 Wspólna budowa” (kto był: obaj albo jedna osoba; tylko budowy wspólne), a także „⚖️ Rozlicz na 0” i „💸 Rozlicz X dni” (X od 1 do |bilans|; odrabia osoba z długiem, strony ustawia serwer). Pozostałe czynności bota też są w panelu: rodzaj wpisu „🚫 Dzień wolny” w oknie „Nowy wpis” (osoba i data; bez budowy, jak odpowiedź „Dzień wolny” na pytanie wieczorne w bocie), „🧹 Usuń historię” (jak `/usun_historie`, z potwierdzeniem; w panelu bez zgody drugiej osoby, ogłaszane w grupie i w dzienniku zmian) i „🔁 Jak ostatnio” w oknie nowego wpisu; ostatni wpis i cofnięcie (usunięcie wpisu) to lista wpisów dnia ze statusem będącym źródłem wpisu (webui, telegram, automat), wybór osób, bilans początkowy, odświeżanie danych i aktualizacje są w Konfiguracji i Systemie. Statystyki: tydzień (od poniedziałku), miesiąc, kwartał, rok, ostatnie X dni albo cały okres — jak `/statystyki`. Rozliczenia z panelu nie wymagają zgody drugiej osoby (panel działa tylko w sieci lokalnej), ale są ogłaszane w grupie.
 - **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, lista wszystkich znanych osób grupy z oznaczeniem najwyżej dwóch, bilans początkowy, godzina pytania, dni tygodnia, pracownicy włączani osobno dla każdej osoby i domyślne ekipy, święta, dni wolne, próg bilansu, podsumowanie miesięczne), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
 - **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, **aktualizacje programu i Alpine**, kopie dzienne, diagnostyka, **dziennik zmian**, backup ZIP (pobranie i przywracanie), eksport CSV. Panel jest responsywny (telefon: pasek zakładek na całą szerokość, większe pola i przyciski, okna jako arkusz od dołu, przewijane tabele).
 
@@ -342,7 +342,7 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ## 13. Historia wersji
 
 ### 2.16.2
-Panel: nazwę i adres budowy edytuje się w jednym oknie; usunięto napisy „link do mapy” i „Nawiguj” pod budową (nawiguje pinezka). Bot: naprawa — pierwsze naciśnięcie przycisku klawiatury (np. „🏗 Budowy”) otwiera podmenu; przycisk „📍 Adres budowy” nazywa się „📍 Edytuj adres”; z podmenu Notatnika usunięto „Lista budów” i „Nawiguj”; wiadomość z klawiaturą zostaje w czacie do następnej zmiany menu.
+Panel: nazwę i adres budowy edytuje się w jednym oknie; usunięto napisy „link do mapy” i „Nawiguj” pod budową (nawiguje pinezka). Bot: naprawa — pierwsze naciśnięcie przycisku klawiatury (np. „🏗 Budowy”) otwiera podmenu; przycisk „📍 Adres budowy” nazywa się „✏️ Edytuj adres”; usunięto podmenu Notatnika („🗒 Pokaż notatki” i /notatnik od razu pokazują notatki); nazwy przycisków mówią wprost, co robią; wiadomość z klawiaturą zostaje w czacie do następnej zmiany menu.
 
 ### 2.16.1
 Nawigacja: `/nawiguj` i przycisk „📍 Nawiguj” na klawiaturze Budowy (także w Notatniku dla osób spoza pary) wysyłają przyciski otwierające Google Maps z trasą do budowy z adresem. Panel: ołówek przy budowie zmienia nazwę i adres, pinezka otwiera nawigację do adresu (nieaktywna bez adresu).
