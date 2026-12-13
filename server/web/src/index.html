@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brygadzista — Panel WebUI</title>
+  <style>
+    /*@include app.css*/
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" id="brandLogo">👷</div>
+      <div>
+        <div class="title">Brygadzista</div>
+        <div class="tagline">rachmistrz waszych dniówek</div>
+      </div>
+      <span class="badge" id="brandBot">bot offline</span>
+    </div>
+    <nav>
+      <button id="tabCalendar" class="active" onclick="switchTab('calendar')">📅 Kalendarz</button>
+      <button id="tabSites" onclick="switchTab('sites')">🏗 Budowy</button>
+      <button id="tabStats" onclick="switchTab('stats')">📈 Statystyki</button>
+      <button id="tabConfig" onclick="switchTab('config')">⚙️ Konfiguracja</button>
+      <button id="tabSystem" onclick="switchTab('system')">🛠 System</button>
+    </nav>
+  </header>
+
+  <button type="button" id="fab" class="primary fab" onclick="openNewEntryModal()" aria-label="Nowy wpis" title="Nowy wpis">＋</button>
+
+  <main>
+    <div class="card" id="instBar" style="margin-bottom:14px;padding:12px 16px;">
+      <div class="toolbar" style="margin:0;">
+        <div class="toolbar-group">
+          <label for="instanceSelect" style="margin:0;">Instancja</label>
+          <span id="instAvatar" style="display:inline-flex;"></span>
+          <select id="instanceSelect" style="width:auto; min-width:210px;" onchange="onInstanceChanged()"></select>
+          <button type="button" class="primary" onclick="openNewEntryModal()">➕ Nowy wpis</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="viewCalendar">
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <button type="button" onclick="exportSelectedInstanceCsv()">📄 Eksport wpisów (CSV)</button>
+          </div>
+
+          <div class="toolbar-group">
+            <button type="button" onclick="changeMonth(-1)">&lt; Poprzedni</button>
+            <strong id="monthLabel" style="min-width:130px; text-align:center;">-</strong>
+            <button type="button" onclick="changeMonth(1)">Następny &gt;</button>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi">
+            <div class="k-label">Bilans cyklu (od ostatniego 0)</div>
+            <div class="k-val" id="kpiBalance" style="font-size:2.6rem;line-height:1.1;">0</div>
+            <div class="k-sub" id="kpiBalanceDir">-</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Start bieżącego cyklu</div>
+            <div class="k-val" id="kpiCycleStart">-</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Uczestnicy instancji</div>
+            <div class="k-val" id="kpiUsers" style="font-size:0.98rem;justify-content:center;">-</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Harmonogram</div>
+            <div class="k-val" id="kpiSchedule" style="font-size:0.98rem;">-</div>
+          </div>
+        </div>
+
+        <div class="cal-weekdays">
+          <div>Pn</div><div>Wt</div><div>Śr</div><div>Cz</div><div>Pt</div><div>So</div><div class="off">Nd</div>
+        </div>
+        <div id="calendarGrid" class="cal-grid"></div>
+      </div>
+    </section>
+
+    <section id="viewSites" class="hidden">
+      <div class="card">
+        <h2>Budowy</h2>
+        <div id="sitesBox"></div>
+      </div>
+    </section>
+
+    <section id="viewStats" class="hidden">
+      <div class="card">
+        <div id="statsBox"></div>
+      </div>
+      <div class="card" style="margin-top:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Wykresy</h2>
+          <select id="chartRange" style="width:auto;" onchange="renderCharts()">
+            <option value="12w">Ostatnie 12 tygodni</option>
+            <option value="12m">Ostatnie 12 miesięcy</option>
+            <option value="all">Cały okres</option>
+          </select>
+        </div>
+        <div id="chartsBox"><div class="hint">Ładuję…</div></div>
+      </div>
+    </section>
+
+    <section id="viewConfig" class="hidden">
+      <div class="card">
+        <h2>Bot Telegram</h2>
+        <div class="field">
+          <label for="tgToken">Token bota (od @BotFather)</label>
+          <div class="token-wrap">
+            <input type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" spellcheck="false" oninput="this.dataset.revealed = ''" />
+            <button type="button" class="ghost" id="tgTokenToggle" onclick="toggleToken()">Pokaż</button>
+            <button type="button" class="ghost" onclick="copyToken()">Kopiuj</button>
+          </div>
+        </div>
+        <div class="hint">Zapisany token jest pobierany z serwera dopiero po kliknięciu „Pokaż” lub „Kopiuj”. Zmiana tokena zapisuje konfigurację i restartuje usługę (kilka sekund przerwy). Pole puste = bez zmiany.</div>
+      </div>
+
+      <div class="card">
+        <h2>Osoby i administrator</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu. Administrator dodaje bota do grup i wybiera, kto się rozlicza; nie musi być jedną z rozliczanych osób.</div>
+        <div id="adminHint" class="hint" style="margin:0 0 10px;"></div>
+        <div class="field" id="adminChangeRow" style="margin-bottom:14px;">
+          <label for="adminSelect">Administrator</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="adminSelect" style="width:auto;min-width:240px;"></select>
+            <button type="button" id="adminChangeBtn" onclick="changeAdmin()">Ustaw jako administratora</button>
+          </div>
+          <div class="hint" style="margin-top:6px;">Nowy administrator musi mieć otwarty prywatny czat z botem (wystarczy wysłać mu /start). Bot wyśle mu wiadomość i dopiero wtedy zmieni administratora; poprzedni dostanie informację.</div>
+        </div>
+        <div id="usersPoolList" style="display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(340px,1fr));"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2>Grupy i rozliczenia</h2>
+          <button type="button" onclick="refreshFromTelegram()">🔄 Odśwież z Telegramu</button>
+        </div>
+        <div class="hint" style="margin:-4px 0 12px;">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
+        <div id="instancesEditor"></div>
+        <div id="instancesHint" class="hint" style="margin:12px 0 0;"></div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="primary" onclick="saveConfig()">💾 Zapisz konfigurację</button>
+      </div>
+    </section>
+
+    <section id="viewSystem" class="hidden">
+      <div class="card">
+          <h2>Stan serwera</h2>
+          <div id="diagBox" style="font-size:0.88rem; display:grid; gap:7px;">
+            <div><strong>Wersja oprogramowania:</strong> <span id="diagFw">-</span></div>
+            <div><strong>Adres IP:</strong> <span id="diagIp">-</span></div>
+            <div><strong>Tryb sieci:</strong> <span id="diagMode">-</span></div>
+            <div><strong>Pamięć procesu:</strong> <span id="diagHeap">-</span></div>
+            <div><strong>Czas (NTP):</strong> <span id="diagNtp">-</span></div>
+            <div><strong>Bot Telegram:</strong> <span id="diagTg">-</span></div>
+            <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
+          </div>
+          <div id="dgInfo" style="font-size:0.88rem; display:grid; gap:7px; margin-top:7px;"></div>
+          <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież teraz</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
+        </div>
+
+
+      <div class="card" id="updCard">
+        <h2>Aktualizacje</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Program (bot + panel) pobiera nowe wydania z GitHuba. System Alpine aktualizuje się pakietami <b>apk</b>. Nic nie jest instalowane bez Twojego kliknięcia. Przed większą zmianą zrób kopię zapasową (karta poniżej) lub snapshot kontenera w Proxmoxie.</div>
+        <div style="display:grid;gap:12px;font-size:0.88rem;">
+          <div>
+            <div><strong>Brygadzista:</strong> <span id="updAppText">-</span></div>
+            <div id="updNotes" class="hint" style="white-space:pre-wrap;margin:6px 0;"></div>
+            <button type="button" class="primary" id="updAppBtn" style="display:none;" onclick="applyUpdate('app')">Zainstaluj nową wersję</button>
+          </div>
+          <div>
+            <div><strong>System (Alpine):</strong> <span id="updApkText">-</span></div>
+            <pre id="updApkList" class="hint" style="white-space:pre-wrap;margin:6px 0;display:none;max-height:180px;overflow:auto;"></pre>
+            <button type="button" class="primary" id="updApkBtn" style="display:none;" onclick="applyUpdate('alpine')">Zainstaluj aktualizacje systemu</button>
+          </div>
+          <pre id="updLog" class="hint" style="white-space:pre-wrap;margin:0;display:none;max-height:220px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;"></pre>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+          <button type="button" class="primary" id="updCheckBtn" onclick="checkUpdates()">Sprawdź aktualizacje</button>
+          <button type="button" onclick="restartService()">Zrestartuj usługę</button>
+        </div>
+      </div>
+
+      <div class="card" id="bkCard">
+        <h2>Kopie zapasowe</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Kopia to jedno archiwum ZIP z konfiguracją i wszystkimi grupami (zawiera token bota). Raz dziennie (po 03:15) serwer zapisuje ją w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni snapshot/backup w Proxmoxie.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz kopię (ZIP)</button>
+          <button type="button" onclick="runBackupNow()">Zapisz kopię na serwerze teraz</button>
+        </div>
+        <div id="bkLast" class="hint" style="margin:6px 0;"></div>
+        <div class="field" style="margin:0 0 12px;">
+          <label for="bkSelect">Kopie zapisane na serwerze</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="bkSelect" style="width:auto;min-width:300px;"></select>
+            <button type="button" onclick="downloadSelectedBackup()">⬇ Pobierz wybraną</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="bkDaily" /> Wykonuj kopię codziennie</label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0 14px;">
+          <div class="field" style="margin:0;max-width:220px;">
+            <label for="bkKeep">Przechowuj (dni)</label>
+            <input type="number" id="bkKeep" min="1" max="3650" step="1" value="60" />
+          </div>
+          <button type="button" class="primary" onclick="saveBackupConfig()">Zapisz ustawienia</button>
+        </div>
+        <details>
+          <summary style="cursor:pointer;">Przywróć z kopii ZIP</summary>
+          <div class="field" style="margin:10px 0 0;">
+            <label for="restoreZipFile">Przywróć wszystko z kopii ZIP (konfiguracja + grupy); obecne dane zostaną nadpisane</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="restoreZipFile" accept=".zip,application/zip" style="flex:1;min-width:220px;" /><button type="button" class="primary" onclick="restoreFromZip()">Przywróć z ZIP</button></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="card" id="diagCard">
+        <h2>Diagnostyka</h2>
+        <div class="hint" style="margin:0 0 6px;">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
+        <pre id="dgLog" class="hint" style="white-space:pre-wrap;margin:0 0 10px;max-height:300px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.76rem;"></pre>
+        <button type="button" onclick="loadDiag(true)">Odśwież i przewiń na koniec</button> <span class="hint">auto-odświeżanie co 10 s</span>
+      </div>
+
+      <div class="card" id="auditCard">
+        <h2>Dziennik zmian</h2>
+        <div class="hint" style="margin:-4px 0 10px;">Kto i kiedy zmienił wpisy, rozliczenia i ustawienia (z panelu i z Telegramu). Przechowywane ostatnie 5000 pozycji; najnowsze są na dole.</div>
+        <div class="toolbar-group" style="margin-bottom:10px;flex-wrap:wrap;">
+          <select id="auditGroup" style="width:auto;min-width:200px;" onchange="loadAudit(true)"></select>
+          <select id="auditSrc" style="width:auto;" onchange="renderAudit()"><option value="">Panel i Telegram</option><option value="panel">Tylko panel</option><option value="telegram">Tylko Telegram</option></select>
+          <input type="search" id="auditQ" placeholder="Szukaj w dzienniku…" style="width:auto;min-width:180px;" oninput="renderAudit()" />
+          <button type="button" onclick="loadAudit(true)">Odśwież</button>
+          <button type="button" onclick="exportAudit('csv')">⬇ CSV</button>
+          <button type="button" onclick="exportAudit('txt')">⬇ TXT</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;"><span id="auditCount" class="hint" style="margin:0;"></span><button type="button" id="auditMore" class="ghost" onclick="loadAuditMore()" style="display:none;">Wczytaj starsze</button></div>
+        <div id="auditRows" style="display:grid;gap:6px;font-size:0.82rem;min-width:0;max-height:420px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:8px;"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <div id="confirmBackdrop" class="modal-backdrop hidden" style="z-index:80;" onclick="if (event.target === this) closeConfirm(false)">
+    <div class="modal" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="confirmText">
+      <div id="confirmText" style="margin:0 0 16px;line-height:1.45;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+        <button type="button" class="ghost" id="confirmCancel" onclick="closeConfirm(false)">Anuluj</button>
+        <button type="button" class="primary" id="confirmOk" onclick="closeConfirm(true)">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="entryModalBackdrop" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 id="modalTitle" style="margin:0;">Wpisy dnia</h2>
+        <button type="button" onclick="closeEntryModal()">Zamknij</button>
+      </div>
+
+      <div id="modalDayEntries" class="day-entries-list"></div>
+
+      <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;" />
+
+      <h3 id="formEntryHeading" style="margin:0 0 10px; font-size:0.95rem;">Nowy wpis</h3>
+      <input type="hidden" id="editEntryId" />
+
+      <div class="row-2">
+        <div class="field">
+          <label for="entryDate">Data (YYYY-MM-DD)</label>
+          <input type="date" id="entryDate" />
+        </div>
+        <div class="field">
+          <label for="entryActor">Osoba (kto wpisuje)</label>
+          <select id="entryActor" onchange="refreshForOptions()"></select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="entryKind">Rodzaj wpisu</label>
+          <select id="entryKind" onchange="refreshForOptions()"></select>
+        </div>
+        <div class="field" id="entryForField">
+          <label for="entryFor" id="entryForLabel">Dla kogo</label>
+          <select id="entryFor" onchange="renderSiteSelect()"></select>
+        </div>
+        <div class="field" id="entryDaysField" style="display:none;">
+          <label for="entryDays">Ile dni rozliczyć</label>
+          <input type="number" id="entryDays" min="1" max="999" step="1" value="1" />
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="entryStatus">Status wpisu</label>
+          <select id="entryStatus">
+            <option value="active">aktywny</option>
+            <option value="auto">automatyczny</option>
+            <option value="cancelled">cofnięty</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field" id="siteRow">
+        <label for="entrySite">Budowa (<span id="siteOwnerLabel">-</span>)</label>
+        <select id="entrySite" onchange="onSiteChange()"></select>
+        <input type="text" id="entryNewSite" placeholder="Nazwa nowej budowy" style="display:none;margin-top:6px;" />
+      </div>
+
+      <div id="crewRow" class="grid-2">
+        <div class="field">
+          <label for="entryCrew">Pracownicy: <span id="crewOwnerLabel">-</span> <span id="crewOwnerNote">(liczą się do bilansu)</span></label>
+          <input type="number" id="entryCrew" min="0" max="9" step="1" value="0" />
+        </div>
+        <div class="field" id="crewHostField" style="display:none;">
+          <label for="entryCrewHost"><span id="crewHostTitle">Pracownicy gospodarza</span>: <span id="crewHostLabel">-</span> (tylko statystyki)</label>
+          <input type="number" id="entryCrewHost" min="0" max="9" step="1" value="0" />
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" onclick="resetEntryForm()">Wyczyść formularz</button>
+        <button type="button" class="primary" onclick="submitEntryForm()">Zapisz wpis</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    //@include app.js
+  </script>
+</body>
+</html>

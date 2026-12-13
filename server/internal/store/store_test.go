@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -133,5 +134,29 @@ func TestMigrationConvertsLegacyAudit(t *testing.T) {
 	}
 	if _, err := os.Stat(path + ".przed-v3"); err != nil {
 		t.Errorf("kopia przed migracją: %v", err)
+	}
+}
+
+// BenchmarkSaveInstance mierzy zapis całej instancji (JSON) przy rosnącej liczbie wpisów — podstawa decyzji o tabeli wpisów.
+func BenchmarkSaveInstance(b *testing.B) {
+	for _, n := range []int{500, 5000, 20000} {
+		b.Run(fmt.Sprint(n, "_wpisow"), func(b *testing.B) {
+			s, err := Open(filepath.Join(b.TempDir(), "b.db"))
+			if err != nil {
+				b.Fatal(err)
+			}
+			defer s.Close()
+			in := core.NewInstance(-1)
+			in.U1ID, in.U2ID = 1, 2
+			for i := 0; i < n; i++ {
+				in.Entries = append(in.Entries, core.Entry{ID: fmt.Sprintf("e%06d", i), Date: "2026-12-10", Time: "20:00", Type: core.TypeAlone, ActorID: 1, TargetID: 2, SiteID: 1, Status: "active", Note: "notatka"})
+			}
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				if err := s.SaveInstance(in); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

@@ -141,14 +141,14 @@ func (m *memStore) ListAudit(g int64, n int) ([]core.AuditRow, error) {
 func (m *memStore) SetKV(k, v string) error { m.kv[k] = v; return nil }
 
 type env struct {
-	t   *testing.T
+	t   testing.TB
 	b   *Bot
 	api *fakeAPI
 	now time.Time
 	uid int64
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t testing.TB) *env {
 	e := &env{t: t, api: &fakeAPI{}, now: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}
 	e.b = New(e.api, &memStore{kv: map[string]string{}}, &Config{}, nil)
 	e.b.Now = func() time.Time { return e.now }

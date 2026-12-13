@@ -295,7 +295,8 @@ server/
   internal/avatars/   # zdjęcia profilowe
   internal/sysupdate/ # aktualizacje Alpine (doas apk …)
   deploy/             # install.sh, make-bundle.sh, usługa OpenRC
-server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
+server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS, wdrażany jako pojedynczy plik)
+server/web/src/        # źródła panelu: index.html, app.css, app.js; złożenie: `cd server && go run ./cmd/buildpanel` (test pilnuje zgodności)
 .github/workflows/release.yml
 
 ```
@@ -322,7 +323,7 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 ## 13. Historia wersji
 
 ### 2.8.0
-Panel: nowe zakładki „🏗 Budowy” i „📈 Statystyki” (wybór instancji i „➕ Nowy wpis” nad wszystkimi zakładkami poza Konfiguracją i System; na telefonie pływający przycisk ＋ do szybkiego wpisu); wykresy w Statystykach (słupki dni roboczych w tygodniach lub miesiącach, udział rodzajów wpisów, trend bilansu) rysowane jako SVG z danych serwera (`GET /api/charts?group_id=&bucket=week|month&from=&to=`). Lżejsze odświeżanie: `GET /api/state?part=data` (z ETag, bez diagnostyki) po zapisach i `?part=diag` do odpytywania diagnostyki. Bot: przypomnienia mają przycisk „🚫 Dziś bez pracy” — wyłącza dalsze przypomnienia i wpis automatyczny na dziś.
+Panel: nowe zakładki „🏗 Budowy” i „📈 Statystyki” (wybór instancji i „➕ Nowy wpis” nad wszystkimi zakładkami poza Konfiguracją i System; na telefonie pływający przycisk ＋ do szybkiego wpisu); wykresy w Statystykach (słupki dni roboczych w tygodniach lub miesiącach, udział rodzajów wpisów, trend bilansu) rysowane jako SVG z danych serwera (`GET /api/charts?group_id=&bucket=week|month&from=&to=`). Lżejsze odświeżanie: `GET /api/state?part=data` (z ETag, bez diagnostyki) po zapisach i `?part=diag` do odpytywania diagnostyki. Kod: źródła panelu w `web/src` (HTML, CSS, JS osobno) składane do jednego `index.html` poleceniem `go run ./cmd/buildpanel` (wdrożenie bez zmian); walidacja wpisu z panelu (pracownicy, rozliczenie częściowe, data sprzed rozliczenia) wydzielona do `core/validate.go`, obsługa wpisów w `api_entry.go`; testy klienta Telegrama (`httptest`) i benchmarki zapisu stanu (5000 wpisów: ok. 5 ms zapisu, ok. 5 ms odpowiedzi `/api/state`), więc przebudowa zapisu stanu na tabelę wpisów nie jest potrzebna. Bot: przypomnienia mają przycisk „🚫 Dziś bez pracy” — wyłącza dalsze przypomnienia i wpis automatyczny na dziś.
 
 ### 2.7.1
 Panel: Dziennik zmian przewija się do dołu jak log (najnowsze wpisy na dole, widok zostaje na końcu, „Wczytaj starsze” nad listą); własne okienko potwierdzenia zamiast `confirm()`. Bot: pod zapisanym wpisem przycisk „↩️ Cofnij” (autor lub administrator).

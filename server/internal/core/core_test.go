@@ -383,3 +383,41 @@ func TestBuildCharts(t *testing.T) {
 		t.Errorf("punkty bilansu: %d", n)
 	}
 }
+
+func TestValidateHelpers(t *testing.T) {
+	if c, h := NormalizeCrew(TypeAlone, 9, 9); c != MaxCrew || h != 0 {
+		t.Errorf("alone: %d %d", c, h)
+	}
+	if c, h := NormalizeCrew(TypeTogether, -3, 2); c != 0 || h != 2 {
+		t.Errorf("together: %d %d", c, h)
+	}
+	if c, h := NormalizeCrew(TypePartial, 2, 2); c != 0 || h != 0 {
+		t.Errorf("partial: %d %d", c, h)
+	}
+	st := NewInstance(1)
+	st.Balance = -3
+	if d, msg := CheckPartialDays(st, nil, 3); d != 3 || msg != "" {
+		t.Errorf("3 z 3: %d %q", d, msg)
+	}
+	if _, msg := CheckPartialDays(st, nil, 4); msg == "" {
+		t.Error("ponad bilans powinno być odrzucone")
+	}
+	st.Balance = 0
+	if _, msg := CheckPartialDays(st, nil, 1); msg == "" {
+		t.Error("zerowy bilans: nie ma czego rozliczać")
+	}
+	old := &Entry{Type: TypePartial, Days: 5}
+	if d, msg := CheckPartialDays(st, old, 0); d != 5 || msg != "" {
+		t.Errorf("edycja bez zmiany: %d %q", d, msg)
+	}
+	st.Entries = []Entry{{ID: "s", Date: "2026-12-05", Type: TypeSettlement, Status: StatusActive}}
+	if CheckBeforeSettlement(st, nil, "2026-12-04") == "" {
+		t.Error("data sprzed rozliczenia")
+	}
+	if CheckBeforeSettlement(st, &Entry{Date: "2026-12-04"}, "2026-12-04") != "" {
+		t.Error("bez zmiany daty — bez błędu")
+	}
+	if CheckBeforeSettlement(st, nil, "2026-12-05") != "" {
+		t.Error("dzień rozliczenia jest dozwolony")
+	}
+}

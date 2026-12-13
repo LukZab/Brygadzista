@@ -564,3 +564,25 @@ func TestStatePartsAndCharts(t *testing.T) {
 		t.Errorf("nieznana instancja: %d", code)
 	}
 }
+
+// BenchmarkAPIState — czas odpowiedzi /api/state przy dużej liczbie wpisów (serializacja pod blokadą b.mu).
+func BenchmarkAPIState(b *testing.B) {
+	for _, n := range []int{500, 5000} {
+		b.Run(strconv.Itoa(n)+"_wpisow", func(b *testing.B) {
+			e := newEnv(b)
+			st := e.setup()
+			for i := 0; i < n; i++ {
+				st.Entries = append(st.Entries, core.Entry{ID: "e" + strconv.Itoa(i), Date: "2026-12-10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive, Note: "notatka"})
+			}
+			h := e.b.Handler()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/state?part=data", nil))
+				if rec.Code != 200 {
+					b.Fatal(rec.Code)
+				}
+			}
+		})
+	}
+}
