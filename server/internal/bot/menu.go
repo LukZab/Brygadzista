@@ -478,5 +478,5 @@ func (b *Bot) sendHelp(st *core.Instance) {
 		intro = "Brygadzista 👷 — dziennik, gdzie pracujecie, i liczenie dni roboczych na budowach.\n" +
 			"Zacznę działać, gdy administrator oznaczy osoby: /wybierz_osoby albo panel WWW.\n\n"
 	}
-	b.send(st.GroupID, intro+helpCommands(len(st.Participants())), nil)
+	b.sendTemp(st.GroupID, intro+helpCommands(len(st.Participants())), nil)
 }

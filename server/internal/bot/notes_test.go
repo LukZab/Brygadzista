@@ -91,9 +91,10 @@ func TestNotebookFlow(t *testing.T) {
 	}
 	// anulowanie w trakcie dodawania
 	e.say(annaI, "/nowa_notatka")
+	qid := e.api.last().id
 	e.clickLast(annaI, "Anuluj")
-	if !strings.Contains(e.api.lastText(), "Anulowane") {
-		t.Fatalf("anulowanie: %q", e.api.lastText())
+	if n := len(e.api.deleted); n == 0 || e.api.deleted[n-1] != [2]int64{gid, qid} {
+		t.Fatalf("anulowane pytanie powinno zniknąć: %v", e.api.deleted)
 	}
 
 	// za długa treść: pytanie zostaje

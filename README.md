@@ -338,8 +338,11 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
-### 2.13.0
+### 2.14.0
 Status wpisu to teraz **źródło wpisu**: `webui` (dodany w panelu), `telegram` albo `auto` (wpis automatyczny); w panelu widać go na liście wpisów dnia, a pole „Status wpisu” zniknęło z formularza. Edycja wpisu automatycznego w panelu robi z niego wpis ręczny (`webui`), edycja innego wpisu zachowuje jego źródło. Cofnięcie wpisu (`/cofnij_wpis`, przycisk „↩️ Cofnij”, zgoda autora) **usuwa** go, a ślad zostaje w dzienniku zmian; stary status „cofnięty” nie istnieje, a przy starcie takie wpisy są usuwane i dawne „aktywne” stają się `telegram`. Dzień wolny zastępujący wpis automatyczny lub inny dzień wolny też go usuwa. Panel: przyciski miesiąca wyśrodkowane, w kafelku Harmonogram „pytam o … , powiadamiam o …”, formularz wpisu ma pola „Kto wpisuje” (administrator, tylko do odczytu) i „Kogo dotyczy?”, rodzaj „👤 Sam dla siebie (solo)” przy jednej osobie.
+
+### 2.13.0
+Czat grupy bez śmieci po interakcji: bot kasuje swoje pośrednie wiadomości oraz Twoje tekstowe odpowiedzi na jego pytania (nazwa budowy, data, notatka, liczba dni). Anulowane pytanie (przycisk „Anuluj” albo `/anuluj`) znika zamiast zamieniać się w „Anulowane”. Podpowiedzi, odmowy i komunikaty o błędach (np. „Nie rozumiem daty”, „Wpisy dodają tylko oznaczone osoby”) oraz `/pomoc` znikają przy następnej interakcji w grupie albo po 10 minutach. Kolejne przypomnienie wieczorne zastępuje poprzednie, a pytanie znika, gdy wszystkie oznaczone osoby zgłosiły dzień albo gdy bot dopisał wpis automatyczny. Zostają: potwierdzenia efektu (zapisany wpis, notatka, rozliczenie, dzień wolny), wyniki zapytań (statystyki, bilans, listy, eksport), ogłoszenia z panelu i aktywne pytania. Wymaga prawa usuwania wiadomości w grupie (panel ostrzega, gdy go brak).
 
 ### 2.12.2
 Komunikaty bota dopasowane do liczby oznaczonych osób: przypomnienia, wpis automatyczny i poranne pytanie w liczbie pojedynczej przy jednej osobie („wpis automatyczny” zamiast „dzień solo”), wiersz „Bilans” (potwierdzenia, cofnięcia, ogłoszenia z panelu, dziennik zmian, eksport CSV/TXT) tylko przy dwóch osobach, `/pomoc` bez `/bilans` i `/rozlicz` przy jednej osobie, neutralne powitanie nowej grupy. „Dniówki” zastąpiono określeniem „dni robocze”.

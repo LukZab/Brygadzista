@@ -26,7 +26,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	case "/nowa_budowa":
 		a := b.awFor(st, uid)
 		if a == nil {
-			b.send(st.GroupID, "Budowy dodają tylko oznaczone osoby w tej grupie.", nil)
+			b.sendTemp(st.GroupID, "Budowy dodają tylko oznaczone osoby w tej grupie.", nil)
 			return
 		}
 		*a = await{active: true, step: awNewSite, actor: uid}
@@ -34,19 +34,19 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		return
 	case "/odswiez_dane":
 		if !admin {
-			b.send(st.GroupID, "Odświeżanie danych zleca administrator.", nil)
+			b.sendTemp(st.GroupID, "Odświeżanie danych zleca administrator.", nil)
 			return
 		}
-		b.send(st.GroupID, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
+		b.sendTemp(st.GroupID, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
 		return
 	case "/wybierz_osoby":
 		if !admin {
-			b.send(st.GroupID, "Uczestników rozliczenia wybiera administrator.", nil)
+			b.sendTemp(st.GroupID, "Uczestników rozliczenia wybiera administrator.", nil)
 			return
 		}
 		if len(st.Members) < 1 {
-			b.send(st.GroupID, "Nie widzę jeszcze nikogo. Niech każda osoba z tej grupy napisze tu cokolwiek (np. /id), żebym ją poznał, i spróbuj ponownie.", nil)
+			b.sendTemp(st.GroupID, "Nie widzę jeszcze nikogo. Niech każda osoba z tej grupy napisze tu cokolwiek (np. /id), żebym ją poznał, i spróbuj ponownie.", nil)
 			return
 		}
 		st.U1ID, st.U2ID = 0, 0
@@ -65,14 +65,14 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	if !st.HasPeople() {
 		switch cmd {
 		case "/bilans", "/rozlicz", "/nowy_wpis", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki":
-			b.send(st.GroupID, "Nie wiem jeszcze, kogo oznaczyć. Widzę tu: "+b.membersText(st)+".\nAdministrator może oznaczyć jedną lub dwie osoby komendą /wybierz_osoby albo w panelu: "+b.PanelURL, nil)
+			b.sendTemp(st.GroupID, "Nie wiem jeszcze, kogo oznaczyć. Widzę tu: "+b.membersText(st)+".\nAdministrator może oznaczyć jedną lub dwie osoby komendą /wybierz_osoby albo w panelu: "+b.PanelURL, nil)
 			return
 		}
 	}
 	if !st.Settling() {
 		switch cmd {
 		case "/bilans", "/rozlicz", "/bilans_poczatkowy":
-			b.send(st.GroupID, "Rozliczanie włączy się, gdy administrator oznaczy drugą osobę (/wybierz_osoby albo panel: "+b.PanelURL+"). Do tego czasu działają wpisy, budowy i statystyki bez bilansu.", nil)
+			b.sendTemp(st.GroupID, "Rozliczanie włączy się, gdy administrator oznaczy drugą osobę (/wybierz_osoby albo panel: "+b.PanelURL+"). Do tego czasu działają wpisy, budowy i statystyki bez bilansu.", nil)
 			return
 		}
 	}
@@ -80,7 +80,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	switch cmd {
 	case "/nowy_wpis":
 		if !participant {
-			b.send(st.GroupID, "Wpisy dodają tylko oznaczone osoby w tej grupie ("+b.peopleText(st)+").", nil)
+			b.sendTemp(st.GroupID, "Wpisy dodają tylko oznaczone osoby w tej grupie ("+b.peopleText(st)+").", nil)
 			return
 		}
 		b.sendMenu(st, b.name(uid)+", co wpisać za dzisiaj?")
@@ -107,7 +107,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.send(st.GroupID, b.statsText(st, from, b.today(), label), nil)
 	case "/bilans_poczatkowy":
 		if !admin {
-			b.send(st.GroupID, "Bilans początkowy ustawia administrator.", nil)
+			b.sendTemp(st.GroupID, "Bilans początkowy ustawia administrator.", nil)
 			return
 		}
 		a := strings.TrimSpace(arg)
@@ -156,7 +156,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.send(st.GroupID, t+"\n\nNową budowę dodasz komendą /nowa_budowa (przycisk 🏗 Budowy → ➕ Nowa) albo przy dodawaniu wpisu.", nil)
 	case "/ostatni_wpis":
 		if len(st.Entries) == 0 {
-			b.send(st.GroupID, "Nie ma jeszcze żadnych wpisów.", nil)
+			b.sendTemp(st.GroupID, "Nie ma jeszcze żadnych wpisów.", nil)
 			return
 		}
 		e := &st.Entries[len(st.Entries)-1]
@@ -188,11 +188,11 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		}
 		switch {
 		case pid > 0:
-			b.edit(st.GroupID, pid, "Anulowane.", nil)
+			b.deleteMsg(st.GroupID, pid) // anulowane pytanie znika
 		case had:
-			b.send(st.GroupID, "Anulowane.", nil)
+			b.sendTemp(st.GroupID, "Anulowane.", nil)
 		default:
-			b.send(st.GroupID, "Nic nie było w toku.", nil)
+			b.sendTemp(st.GroupID, "Nic nie było w toku.", nil)
 		}
 	}
 }
@@ -209,7 +209,7 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 		}
 		if !allowed {
 			if !participant {
-				b.send(st.GroupID, "Wpisy cofają tylko osoby rozliczane w tej grupie albo administrator.", nil)
+				b.sendTemp(st.GroupID, "Wpisy cofają tylko osoby rozliczane w tej grupie albo administrator.", nil)
 				return
 			}
 			author := b.name(le.ActorID)
@@ -224,7 +224,7 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 		b.send(st.GroupID, "↩️ Cofnięte: "+what+b.balanceLine(st), nil)
 		return
 	}
-	b.send(st.GroupID, "Nie mam czego cofać — lista wpisów jest pusta.", nil)
+	b.sendTemp(st.GroupID, "Nie mam czego cofać — lista wpisów jest pusta.", nil)
 }
 
 func (b *Bot) cmdReport(st *core.Instance, arg string) {
@@ -261,10 +261,15 @@ func (b *Bot) cmdReport(st *core.Instance, arg string) {
 }
 
 // handleFreeText — zwykły tekst w grupie: nazwa budowy / wyszukiwanie, jeśli osoba właśnie wpisuje.
-func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
+func (b *Bot) handleFreeText(st *core.Instance, from int64, text string, msgID int64) {
 	a := b.awAny(st, from)
 	if a == nil || !a.active {
 		return
+	}
+	b.sweepTemp(st.GroupID, 0)
+	switch a.step {
+	case awNote, awSettleDays, awNewSite, awEventDate, awEventTitle, awNoteText, awNoteEdit:
+		b.deleteMsg(st.GroupID, msgID) // odpowiedź na pytanie bota nie zostaje w czacie
 	}
 	if b.handlePlanText(st, a, text) || b.handleNoteText(st, a, text) {
 		return
@@ -297,7 +302,7 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 	case awSettleDays:
 		n, err := strconv.Atoi(strings.TrimSpace(text))
 		if err != nil || n < 1 || n > abs(st.Balance) {
-			b.send(st.GroupID, fmt.Sprintf("Napisz liczbę od 1 do %d albo /anuluj.", abs(st.Balance)), nil)
+			b.sendTemp(st.GroupID, fmt.Sprintf("Napisz liczbę od 1 do %d albo /anuluj.", abs(st.Balance)), nil)
 			return
 		}
 		pid := a.promptMsg
@@ -307,14 +312,14 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 	case awNewSite:
 		name := core.TruncateName(text, 60)
 		if core.NormalizeName(name) == "" {
-			b.send(st.GroupID, "Napisz nazwę budowy albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, "Napisz nazwę budowy albo /anuluj.", nil)
 			return
 		}
 		if !st.Settling() { // jedna osoba: budowa zawsze jej, bez pytania „czyja”
 			s := st.GetOrCreateSite(a.actor, name)
 			*a = await{}
 			if s == nil {
-				b.send(st.GroupID, "Nie udało się dodać budowy (pusta nazwa albo osiągnięto limit).", nil)
+				b.sendTemp(st.GroupID, "Nie udało się dodać budowy (pusta nazwa albo osiągnięto limit).", nil)
 				return
 			}
 			b.save(st)
@@ -396,7 +401,7 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 		b.send(from, "📋 Menu administratora", privateKb())
 		b.send(from, text, kb)
 	case "/odswiez_dane":
-		b.send(from, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
+		b.sendTemp(from, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
 	case "/aktualizuj":
 		b.cmdUpdate(from)

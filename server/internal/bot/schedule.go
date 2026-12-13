@@ -47,6 +47,7 @@ func (b *Bot) CheckSchedule() {
 	today := b.today()
 	nowMin := nowMinutes(now)
 
+	b.sweepAllTemp()
 	for _, st := range b.inst {
 		// Wydarzenia z planu dni nie zależą od wybranej pary: przypomnienia idą o godzinie pytania wieczornego
 		// do każdej znanej grupy, także w dzień wolny (1 dzień kalendarzowy przed).
@@ -109,6 +110,7 @@ func (b *Bot) CheckSchedule() {
 				if m2 {
 					b.addAutoSolo(st, today, st.U2ID)
 				}
+				b.dropReminder(st.GroupID)
 				b.send(st.GroupID, "Minęły dwie godziny bez wpisu, więc dopisałem wpis automatyczny: "+b.missingNames(st, m1, m2)+noBalanceNote(st)+". "+
 					pickYou(m1 && m2, "Jutro zapytam, czy chcecie go poprawić.", "Jutro zapytam, czy chcesz go poprawić."), nil)
 			}

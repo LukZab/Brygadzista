@@ -56,7 +56,7 @@ func (b *Bot) reminderKb(st *core.Instance) tg.Inline {
 }
 
 func (b *Bot) sendReminder(st *core.Instance, text string) {
-	b.send(st.GroupID, text, b.reminderKb(st))
+	b.replaceReminder(st.GroupID, b.send(st.GroupID, text, b.reminderKb(st)))
 }
 
 func (b *Bot) sendMenu(st *core.Instance, text string) {
@@ -328,14 +328,14 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 	if fixing && a.customDate {
 		if dup := b.duplicateReason(st, a.targetDate, from, kind); dup != "" {
 			b.answer(cbID, "")
-			b.send(st.GroupID, dup, nil)
+			b.sendTemp(st.GroupID, dup, nil)
 			return
 		}
 	}
 	if !fixing {
 		if dup := b.duplicateReason(st, today, from, kind); kind != 'j' && dup != "" {
 			b.answer(cbID, "")
-			b.send(st.GroupID, dup, nil)
+			b.sendTemp(st.GroupID, dup, nil)
 			return
 		}
 		*a = await{}
@@ -388,7 +388,7 @@ func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid in
 	today := b.today()
 	if r := core.EntryConflict(st, today, last.Type, from, "", b.name); r != "" {
 		b.answer(cbID, "")
-		b.send(st.GroupID, r+"\nJeśli to pomyłka, użyj /cofnij_wpis.", nil)
+		b.sendTemp(st.GroupID, r+"\nJeśli to pomyłka, użyj /cofnij_wpis.", nil)
 		return
 	}
 	*a = await{}
@@ -427,6 +427,10 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	b.upsertUser(from, cq.From.FullName())
 	b.noteMember(st, from)
+	b.sweepTemp(chat, 0)
+	if mid == b.remind[chat] && data != "e:x" {
+		delete(b.remind, chat) // wiadomość z pytaniem stała się krokiem wpisu — nie kasujemy jej jako przypomnienia
+	}
 
 	if data == "e:d" { // wpis za inny dzień
 		a := b.awFor(st, from)
@@ -461,7 +465,11 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.answer(cq.ID, "Ok, dzień wolny.")
 		b.send(chat, "🚫 "+b.name(from)+": dzień wolny. Jeśli jednak pracowałeś(-aś), dodaj wpis z menu /menu — zastąpi dzień wolny.", nil)
 		if left := b.missingToday(st, today); left == "" { // wszyscy odpowiedzieli: przyciski pod pytaniem już niepotrzebne
-			b.edit(chat, mid, "Dzisiejszy dzień jest już zgłoszony przez wszystkie oznaczone osoby.", nil)
+			if mid == b.remind[chat] {
+				b.dropReminder(chat) // pytanie już niepotrzebne
+			} else {
+				b.deleteMsg(chat, mid)
+			}
 		}
 		return
 	}
@@ -632,15 +640,9 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 	if data == "c" {
-		step := a.step
 		*a = await{}
 		b.answer(cq.ID, "")
-		switch step {
-		case awSettleDays, awNewSite, awNewSiteKind, awEventDate, awEventTitle, awEventWho, awEventSite, awNoteSite, awNoteText, awNoteEdit:
-			b.edit(chat, mid, "Anulowane.", nil)
-		default:
-			b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /nowy_wpis.", nil)
-		}
+		b.deleteMsg(chat, mid) // anulowane pytanie znika, nic po nim nie zostaje
 		return
 	}
 	if strings.HasPrefix(data, "v:") {
@@ -694,7 +696,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		if r := core.EntryConflict(st, date, typ, actor, a.targetEntryID, b.name); r != "" {
 			b.answer(cq.ID, "")
-			b.send(chat, r+"\nJeśli to pomyłka, użyj /cofnij_wpis.", nil)
+			b.sendTemp(chat, r+"\nJeśli to pomyłka, użyj /cofnij_wpis.", nil)
 			return
 		}
 		a.typ, a.actor, a.target, a.sharedOnly = typ, actor, 0, true
