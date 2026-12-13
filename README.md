@@ -338,6 +338,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.14.3
+Potwierdzenie zapisania i zmiany notatki w bocie pokazuje jej treść.
+
 ### 2.14.2
 Krótsze wiadomości bota. Bot pokazuje tylko imię użytkownika (przy dwóch osobach o tym samym imieniu z inicjałem nazwiska, np. „Jan K.”); imię i nazwisko zostają w WebUI, dzienniku zmian i plikach pobieranych z panelu. „Panel WWW” w tekstach bota to teraz „WebUI”. Wpis automatyczny (brak zgłoszenia o 22:00) jest teraz wpisem „Dzień wolny” (bez budowy, bez wpływu na bilans i statystyki); zwykły wpis go zastępuje. Krótsze pytania kreatorów (bez powtarzania imienia i tego, co mówią przyciski), przypomnienia („👷 Anna, jak minął dzień?”, „Brak wpisu: Anna. O 22:00 dopiszę dzień wolny.”), odmowy („Tylko oznaczone osoby.”), prośby o zgodę i potwierdzenia; plan przypomnień o wydarzeniu bez dopisków „3 dni robocze przed”.
 

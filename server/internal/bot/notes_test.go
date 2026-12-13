@@ -27,7 +27,7 @@ func TestNotebookFlow(t *testing.T) {
 	if len(st.Notes) != 1 || st.Notes[0].Text != "Zamówić beton" || st.Notes[0].By != annaI || st.Notes[0].SiteID == 0 {
 		t.Fatalf("notatka: %+v", st.Notes)
 	}
-	if !strings.Contains(e.api.lastText(), "Zapisano notatkę (budowa: Hala X)") {
+	if !strings.Contains(e.api.lastText(), "Zapisano notatkę (budowa: Hala X):\nZamówić beton") {
 		t.Fatalf("potwierdzenie: %q", e.api.lastText())
 	}
 
@@ -74,6 +74,9 @@ func TestNotebookFlow(t *testing.T) {
 		t.Fatalf("edycja: %q", e.api.lastText())
 	}
 	e.say(bartI, "Zamówić beton B25")
+	if !strings.Contains(e.api.lastText(), "Zmieniono notatkę:\nZamówić beton B25") {
+		t.Fatalf("potwierdzenie zmiany: %q", e.api.lastText())
+	}
 	if st.Notes[0].Text != "Zamówić beton B25" || st.Notes[0].Edited == "" || st.Notes[0].By != annaI {
 		t.Fatalf("po edycji: %+v", st.Notes[0])
 	}

@@ -153,7 +153,7 @@ func (b *Bot) handleNoteText(st *core.Instance, a *await, text string) bool {
 		*a = await{}
 		b.save(st)
 		b.audit("telegram", actor, st.GroupID, "notatnik", "dodano: "+b.noteLogLine(st, n))
-		b.edit(st.GroupID, pid, "✅ Zapisano notatkę (budowa: "+b.noteSiteName(st, n.SiteID)+").", nil)
+		b.edit(st.GroupID, pid, "✅ Zapisano notatkę (budowa: "+b.noteSiteName(st, n.SiteID)+"):\n"+n.Text, nil)
 		return true
 	case awNoteEdit:
 		actor, id, pid := a.actor, a.noteID, a.promptMsg
@@ -170,7 +170,7 @@ func (b *Bot) handleNoteText(st *core.Instance, a *await, text string) bool {
 		*a = await{}
 		b.save(st)
 		b.audit("telegram", actor, st.GroupID, "notatnik", "zmieniono: "+b.noteLogLine(st, st.FindNote(id)))
-		b.edit(st.GroupID, pid, "✅ Zmieniono notatkę.", nil)
+		b.edit(st.GroupID, pid, "✅ Zmieniono notatkę:\n"+st.FindNote(id).Text, nil)
 		return true
 	}
 	return false
