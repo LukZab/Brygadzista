@@ -4,7 +4,7 @@ Bot Telegrama w **Go**, działający jako jedna statyczna binarka w kontenerze *
 
 Projekt powstał najpierw jako firmware na ESP32; tamta wersja została wycofana (ostatni stan: tag `esp32-final`, wersje 1.0.0 i 1.1.0 w historii git). Dane z ESP32 nie są importowane.
 
-> **Status:** bot nie ma jeszcze użytkowników ani trwających rozliczeń — **zgodność wstecz formatu danych nie jest na razie wymagana** (rozdz. 8); po zmianie modelu można zacząć od nowej bazy. Panel WWW działa **bez hasła, tylko w sieci lokalnej** — nie wystawiaj go do internetu.
+> **Status:** bot nie ma jeszcze użytkowników ani trwających rozliczeń — **zgodność wstecz formatu danych nie jest na razie wymagana** (rozdz. 8); po zmianie modelu można zacząć od nowej bazy. Panel WWW jest przeznaczony **tylko do sieci lokalnej** (hasło jest opcjonalne, połączenie nieszyfrowane) — nie wystawiaj go do internetu.
 
 ---
 
@@ -278,7 +278,7 @@ Log: `/var/log/brygadzista.log` (zerowany przy starcie, gdy przekroczy 5 MB). We
 
 ## 10. Bezpieczeństwo
 
-- Panel i API **bez logowania** — tylko zaufana sieć lokalna. Token bota jest widoczny w panelu, a backup ZIP go zawiera.
+- Panel i API domyślnie **bez logowania** (hasło można ustawić w *Konfiguracja → Hasło panelu*; połączenie to zwykłe HTTP) — tylko zaufana sieć lokalna. Token bota jest widoczny w panelu, a backup ZIP go zawiera.
 - Bot reaguje wyłącznie na dwie osoby rozliczane i admina danej instancji; w nieznanych grupach tylko `/start` admina; w czatach prywatnych tylko admin.
 - Usługa działa jako zwykły użytkownik w kontenerze nieuprzywilejowanym. `doas` pozwala tylko na `apk update` i `apk upgrade --no-progress`.
 - Parowanie: kod 6 cyfr, 5 prób. Zgoda dwuosobowa (15 min) dla `/rozlicz` i `/usun_historie`.
