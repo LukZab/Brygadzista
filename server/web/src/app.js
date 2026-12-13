@@ -1697,7 +1697,7 @@
       const $ = (id) => document.getElementById(id);
       let t = `zainstalowana ${d.version || "?"}`;
       if (app.error) t += ` — nie udało się sprawdzić wydań (${app.error})`;
-      else if (app.latest) t += app.available ? ` — dostępna nowsza: ${app.latest.tag}` : ` — to najnowsza wersja (${app.latest.tag})`;
+      else if (app.latest) t += app.available ? ` — dostępna nowsza: ${app.latest.tag}` : " — to najnowsza wersja";
       else t += " — kliknij „Sprawdź aktualizacje”";
       if (app.checked_at) t += ` (sprawdzono ${app.checked_at})`;
       if (!app.supported) t = `zainstalowana ${d.version || "?"} — aktualizacja programu niedostępna w tej instalacji`;
