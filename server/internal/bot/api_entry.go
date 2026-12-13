@@ -96,7 +96,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		in.Type = core.TypeSolo
 	}
 	switch in.Type {
-	case core.TypeTogether, core.TypeAlone, core.TypeSolo, core.TypeSettlement:
+	case core.TypeTogether, core.TypeAlone, core.TypeSolo, core.TypeSettlement, core.TypeOff:
 	case core.TypeJoint:
 		in.TargetID = 0
 	case core.TypePartial: // „Rozlicz X dni” — jak /rozlicz X w bocie
@@ -110,13 +110,13 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "nieznany typ wpisu")
 		return
 	}
-	if !st.Settling() && in.Type != core.TypeSolo { // jedna osoba: tylko zwykłe wpisy; edycja starych wpisów pary dozwolona
+	if !st.Settling() && in.Type != core.TypeSolo && in.Type != core.TypeOff { // jedna osoba: tylko zwykłe wpisy; edycja starych wpisów pary dozwolona
 		if old := st.FindEntry(in.ID); in.ID == "" || old == nil || old.Type != in.Type {
 			fail(w, 409, "to działa dopiero, gdy oznaczone są dwie osoby")
 			return
 		}
 	}
-	special := in.Type == core.TypeSettlement || in.Type == core.TypePartial
+	special := in.Type == core.TypeSettlement || in.Type == core.TypePartial || in.Type == core.TypeOff // bez budowy
 	if in.Status == "" {
 		in.Status = core.StatusActive
 	}
@@ -153,6 +153,13 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if in.Status == core.StatusActive && in.Type != core.TypeOff { // zwykły wpis zastępuje dzień wolny tej osoby
+		if core.IsJointDay(in.Type) {
+			core.DropOff(st, in.Date, st.U1ID, st.U2ID)
+		} else {
+			core.DropOff(st, in.Date, actor)
+		}
+	}
 	target := st.FindEntry(in.ID)
 	isNew := target == nil
 	var curID string

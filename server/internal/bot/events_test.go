@@ -272,7 +272,7 @@ func TestPanelClearHistoryAndSkipToday(t *testing.T) {
 	if len(st.Events) == 0 {
 		t.Fatalf("przygotowanie wydarzenia: %+v", st.Events)
 	}
-	if code, _, _ := e.http("POST", "/api/day/skip", map[string]any{"group_id": gid}); code != 200 || !st.RemindedT || !st.AutoT2Done {
+	if code, _, _ := e.http("POST", "/api/day/skip", map[string]any{"group_id": gid}); code != 200 || len(st.Entries) < 1 || st.Entries[len(st.Entries)-1].Type != core.TypeOff {
 		t.Fatalf("dziś bez pracy: %d %+v", code, st)
 	}
 	if code, m, _ := e.http("POST", "/api/history/clear", map[string]any{"group_id": gid}); code != 200 || m["removed"].(float64) < 1 || len(st.Entries) != 0 || len(st.Events) != 0 || st.Balance != 0 {

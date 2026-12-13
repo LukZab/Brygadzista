@@ -9,6 +9,7 @@ const (
 	TypeSolo       = "solo"       // osobno, bez wpływu na bilans
 	TypeSettlement = "settlement" // rozliczenie: zeruje bilans
 	TypePartial    = "partial"    // rozliczenie częściowe: ActorID (dłużnik) rozlicza Days dni na rzecz TargetID
+	TypeOff        = "off"        // dzień wolny osoby ActorID: bez budowy, bez wpływu na bilans i statystyki
 	TypeJoint      = "joint"      // obie osoby razem na budowie wspólnej: bez wpływu na bilans, TargetID = 0
 )
 
@@ -97,6 +98,7 @@ type Instance struct {
 	NextNoteID uint32 `json:"next_note_id"`
 
 	// Stan harmonogramu dnia.
+	KbHash            string `json:"kb_hash,omitempty"` // skrót układu klawiatury pod polem ostatnio wysłanej do grupy
 	RemindedT         bool   `json:"reminded_t"`
 	RemindedT1        bool   `json:"reminded_t1"`
 	AutoT2Done        bool   `json:"auto_t2_done"`

@@ -345,6 +345,7 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			st.NormalizePeople() // jedna osoba zawsze w U1ID, bez duplikatów
 			if oldU1 != st.U1ID || oldU2 != st.U2ID {
 				b.goBg(b.SyncCommands) // menu „/” zależy od liczby oznaczonych osób
+				defer b.refreshKeyboards(false)
 			}
 			if ic.PromptTime != "" {
 				st.PromptTime = ic.PromptTime

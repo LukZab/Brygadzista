@@ -53,6 +53,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.recalc(st)
 		b.save(st)
 		b.goBg(b.SyncCommands) // bez oznaczonych osób menu „/” jest krótsze
+		b.refreshKeyboards(false)
 		var kb tg.Inline
 		for _, m := range st.Members {
 			kb = append(kb, []tg.Button{{Text: b.name(m), Data: "p:" + strconv.FormatInt(m, 10)}})
@@ -385,6 +386,9 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 		return
 	}
 	if from != b.cfg.AdminID {
+		if cmd == "/pomoc" {
+			b.send(from, "Działam w grupach: wpisy, budowy i rozliczenia obsługuję w Waszej grupie, przyciskami pod polem wpisywania. Tutaj mogę tylko pokazać Twoje ID (/id).", nil)
+		}
 		return
 	}
 	switch cmd {
@@ -457,17 +461,21 @@ func (b *Bot) cmdUpdate(from int64) {
 }
 
 // handlePrivateText obsługuje przyciski klawiatury w czacie prywatnym administratora.
-func (b *Bot) handlePrivateText(from int64, text string) {
+// Zwraca true, gdy tekst był przyciskiem klawiatury (wiadomość z jego naciśnięciem można skasować).
+func (b *Bot) handlePrivateText(from int64, text string) bool {
 	if from != b.cfg.AdminID {
-		return
+		return false
 	}
 	switch text {
 	case kbPrivAdmin:
 		t, kb := adminMenu()
 		b.send(from, t, kb)
+		return true
 	case kbPrivHelp:
 		b.handlePrivate(from, "", "/pomoc", "")
+		return true
 	}
+	return false
 }
 
 // handleAdminCallback obsługuje przyciski w czacie prywatnym: menu administracji ("a:<komenda>") i aktualizację ("u:…").

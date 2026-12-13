@@ -1,6 +1,8 @@
 package bot
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"log"
 	"strings"
 
@@ -111,6 +113,7 @@ func (b *Bot) SyncCommands() {
 	}
 	set([]tg.Command{{Command: "start", Description: "Rozpocznij"}}, nil)
 	set(commandsFor(scopeMember, 0, true), &tg.CommandScope{Type: "all_group_chats"})
+	set(memberPrivate, &tg.CommandScope{Type: "all_private_chats"}) // osoba inna niż administrator: tylko /id i /pomoc
 	for _, g := range groups {
 		people := 0
 		for _, u := range []int64{g.u1, g.u2} {
@@ -137,6 +140,55 @@ func (b *Bot) SyncCommands() {
 	if adminID != 0 {
 		set(append(commandsFor(scopeAdminPrivate, 2, true), privateExtra...), &tg.CommandScope{Type: "chat", ChatID: adminID})
 	}
+}
+
+// kbLayoutHash — skrót układu klawiatury pod polem (zmienia się razem z układem, więc nie trzeba go podbijać ręcznie).
+func kbLayoutHash(kb tg.ReplyKB) string {
+	h := sha256.New()
+	for _, row := range kb {
+		h.Write([]byte(strings.Join(row, "\x1f") + "\x1e"))
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
+}
+
+// deleteMsg kasuje wiadomość, jeśli się da (błąd — np. brak prawa usuwania w grupie — jest bez znaczenia).
+func (b *Bot) deleteMsg(chat, msg int64) {
+	if msg > 0 {
+		_ = b.api.DeleteMessage(chat, msg)
+	}
+}
+
+// refreshKeyboards wysyła do grup, w których klawiatura pod polem ma nieaktualny układ (zmiana liczby oznaczonych
+// osób albo wersji bota), krótką wiadomość z nową klawiaturą. Telegram nie pozwala podmienić klawiatury bez
+// wiadomości; poprzednia wiadomość odświeżająca jest kasowana, więc w czacie zostaje najwyżej jedna.
+//
+// Grupy, którym bot nigdy nie wysłał klawiatury (pusty skrót), dostają ją tylko przy includeNew — po starcie bota,
+// czyli po aktualizacji.
+//
+// Wywoływane z b.mu zajętym (handlery) — zaraz po zmianie stanu, przed wysłaniem komunikatu o niej.
+func (b *Bot) refreshKeyboards(includeNew bool) {
+	for id, st := range b.inst {
+		kb := replyKb(st)
+		h := kbLayoutHash(kb)
+		if st.KbHash == h || (st.KbHash == "" && !includeNew) {
+			continue
+		}
+		mid := b.send(id, "🔄 Menu zaktualizowane", kb)
+		if mid == 0 {
+			continue // brak możliwości wysyłki: spróbujemy przy następnej synchronizacji
+		}
+		b.deleteMsg(id, b.kbMsg[id])
+		b.kbMsg[id] = mid
+		b.kbSent[id] = true
+		st.KbHash = h
+		b.save(st)
+	}
+}
+
+// memberPrivate — menu „/” w czacie prywatnym osoby innej niż administrator (praca odbywa się w grupie).
+var memberPrivate = []tg.Command{
+	{Command: "id", Description: "Pokaż moje ID"},
+	{Command: "pomoc", Description: "Gdzie korzystać z bota"},
 }
 
 // privateExtra — komendy czatu prywatnego administratora spoza grupy Administracja (menu „/” i /pomoc).
@@ -289,9 +341,21 @@ func (b *Bot) sendGroupMenu(st *core.Instance, group string) {
 	b.send(st.GroupID, text, kb)
 }
 
+// RefreshKeyboards — po starcie bota (np. po aktualizacji) odświeża klawiatury grup, których układ się zmienił.
+func (b *Bot) RefreshKeyboards() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.refreshKeyboards(true)
+}
+
 func (b *Bot) sendWithReplyKb(st *core.Instance, text string) {
-	b.send(st.GroupID, text, replyKb(st))
+	kb := replyKb(st)
+	b.send(st.GroupID, text, kb)
 	b.kbSent[st.GroupID] = true
+	if h := kbLayoutHash(kb); st.KbHash != h {
+		st.KbHash = h
+		b.save(st)
+	}
 }
 
 // helpCommands — lista komend do /pomoc, pogrupowana w kolejności tabeli.

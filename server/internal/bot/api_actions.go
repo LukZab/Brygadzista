@@ -3,6 +3,9 @@ package bot
 import (
 	"net/http"
 	"strconv"
+	"strings"
+
+	"brygadzista/internal/core"
 )
 
 func itoa(n int) string { return strconv.Itoa(n) }
@@ -35,7 +38,7 @@ func (b *Bot) apiClearHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "removed": n, "removed_events": ev, "removed_notes": nt})
 }
 
-// apiSkipToday — jak przycisk „🚫 Dziś bez pracy”: koniec przypomnień i wpisu automatycznego na dziś.
+// apiSkipToday — „🚫 Dzień wolny” z panelu: wpis „dzień wolny” na dziś dla każdej oznaczonej osoby, która nie ma jeszcze wpisu.
 func (b *Bot) apiSkipToday(w http.ResponseWriter, r *http.Request) {
 	var in groupOnly
 	if !readBody(w, r, &in) {
@@ -52,9 +55,22 @@ func (b *Bot) apiSkipToday(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "najpierw oznacz przynajmniej jedną osobę")
 		return
 	}
-	st.RemindedT, st.RemindedT1, st.AutoT2Done = true, true, true
+	today := b.today()
+	var names []string
+	for _, uid := range []int64{st.U1ID, st.U2ID} {
+		if auto := core.FindAutoEntry(st, today, uid); uid != 0 && auto != nil {
+			auto.Status, auto.AutoPending = core.StatusCancelled, false
+		}
+		if core.AddOff(st, today, b.Now().Format("15:04"), uid, core.NewEntryID(b.Now(), uid)) {
+			names = append(names, b.name(uid))
+		}
+	}
+	if len(names) == 0 {
+		fail(w, 409, "wszystkie oznaczone osoby mają już wpis z dzisiaj")
+		return
+	}
 	b.save(st)
-	b.audit("panel", 0, st.GroupID, "dzień bez pracy", b.today())
-	b.send(st.GroupID, "🖥 Panel WWW — 🚫 dziś bez pracy: nie przypominam i nie dopisuję wpisu automatycznego.", nil)
+	b.audit("panel", 0, st.GroupID, "dzień wolny", today)
+	b.send(st.GroupID, "🖥 Panel WWW — 🚫 dzień wolny: "+strings.Join(names, " i ")+".", nil)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

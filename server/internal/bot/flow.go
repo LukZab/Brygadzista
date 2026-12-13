@@ -50,9 +50,9 @@ func (b *Bot) dayPickerKb(st *core.Instance) tg.Inline {
 	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
 }
 
-// reminderKb — menu z przypomnienia: jak zwykłe menu plus „Dziś bez pracy” (wyłącza dalsze przypomnienia i wpis automatyczny na dziś).
+// reminderKb — menu z przypomnienia: jak zwykłe menu plus „Dzień wolny” (wpis klikającej osoby; kończy jej przypomnienia).
 func (b *Bot) reminderKb(st *core.Instance) tg.Inline {
-	return append(b.menuKb(st), []tg.Button{{Text: "🚫 Dziś bez pracy", Data: "e:x"}})
+	return append(b.menuKb(st), []tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}})
 }
 
 func (b *Bot) sendReminder(st *core.Instance, text string) {
@@ -266,6 +266,11 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 		note = site.Name
 		st.TouchSite(site)
 	}
+	if core.IsJointDay(a.typ) { // zwykły wpis zastępuje dzień wolny
+		core.DropOff(st, date, st.U1ID, st.U2ID)
+	} else {
+		core.DropOff(st, date, actor)
+	}
 	if e == nil {
 		st.Entries = append(st.Entries, core.Entry{ID: core.NewEntryID(b.Now(), actor), Date: date, Time: b.Now().Format("15:04")})
 		e = &st.Entries[len(st.Entries)-1]
@@ -428,15 +433,25 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.edit(chat, mid, b.name(from)+", za który dzień dopisać wpis? (do "+strconv.Itoa(maxBackDays)+" dni wstecz)", kb)
 		return
 	}
-	if data == "e:x" { // dziś bez pracy: koniec przypomnień i bez wpisu automatycznego
+	if data == "e:x" { // dzień wolny: zwykły wpis w kalendarzu osoby, która kliknęła (każda odpowiada osobno)
 		if !st.HasPeople() || !st.IsParticipant(from) {
 			b.answer(cq.ID, "Tylko oznaczone osoby w tej grupie.")
 			return
 		}
-		st.RemindedT, st.RemindedT1, st.AutoT2Done = true, true, true
+		today := b.today()
+		if auto := core.FindAutoEntry(st, today, from); auto != nil { // dzień wolny zastępuje własny automat
+			auto.Status, auto.AutoPending = core.StatusCancelled, false
+		}
+		if !core.AddOff(st, today, b.Now().Format("15:04"), from, core.NewEntryID(b.Now(), from)) {
+			b.answer(cq.ID, "Masz już wpis z dzisiaj.")
+			return
+		}
 		b.save(st)
-		b.answer(cq.ID, "Ok, dziś bez przypomnień.")
-		b.edit(chat, mid, "🚫 "+b.name(from)+": dziś bez pracy — nie przypominam i nie dopisuję wpisu automatycznego. Jeśli jednak pracowaliście, dodaj wpis z menu /menu.", nil)
+		b.answer(cq.ID, "Ok, dzień wolny.")
+		b.send(chat, "🚫 "+b.name(from)+": dzień wolny. Jeśli jednak pracowałeś(-aś), dodaj wpis z menu /menu — zastąpi dzień wolny.", nil)
+		if left := b.missingToday(st, today); left == "" { // wszyscy odpowiedzieli: przyciski pod pytaniem już niepotrzebne
+			b.edit(chat, mid, "Dzisiejszy dzień jest już zgłoszony przez wszystkie oznaczone osoby.", nil)
+		}
 		return
 	}
 	if data == "e:r" { // powtórz własny ostatni wpis na dziś
@@ -541,6 +556,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.recalc(st)
 		b.save(st)
 		b.goBg(b.SyncCommands) // menu „/” zależy od liczby oznaczonych osób
+		b.refreshKeyboards(false)
 		var txt string
 		var kb tg.Inline
 		switch {

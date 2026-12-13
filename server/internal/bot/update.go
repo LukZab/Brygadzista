@@ -180,7 +180,9 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		if kind == 1 {
 			b.handlePrivate(fromID, fname, cmd, arg)
 		} else {
-			b.handlePrivateText(fromID, text)
+			if b.handlePrivateText(fromID, text) {
+				b.deleteMsg(chat.ID, msg.MessageID)
+			}
 		}
 		return
 	}
@@ -222,6 +224,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 	if kind == 1 {
 		b.handleGroupCommand(st, fromID, cmd, arg)
 	} else if g := groupForLabel(text); g != "" {
+		b.deleteMsg(chat.ID, msg.MessageID) // naciśnięcie przycisku klawiatury nie zaśmieca czatu
 		b.sendGroupMenu(st, g)
 	} else {
 		b.handleFreeText(st, fromID, text)

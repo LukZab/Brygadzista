@@ -151,6 +151,9 @@ func (b *Bot) exportRows(st *core.Instance, cutoff string) []exportRow {
 			if e.Crew > 0 {
 				crew = append(crew, b.name(e.ActorID)+": +"+fmt.Sprint(e.Crew))
 			}
+		case core.TypeOff:
+			r.Kind = "Dzień wolny"
+			r.Who = b.name(e.ActorID)
 		case core.TypeSettlement:
 			r.Kind = "Rozliczenie (bilans wyzerowany)"
 		case core.TypePartial:
