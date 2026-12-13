@@ -27,19 +27,19 @@ type entryIn struct {
 // announcePanelEntry ogłasza w grupie wpis dodany, zmieniony lub cofnięty z panelu i zapisuje to w dzienniku zmian.
 func (b *Bot) announcePanelEntry(st *core.Instance, in entryIn, curID string, isNew, wasSettlement bool, beforeDesc string) {
 	if in.Type == core.TypeSettlement && !wasSettlement {
-		b.send(st.GroupID, "⚖️ W panelu WWW zapisano rozliczenie bilansu ("+in.Date+").\nBilans: "+b.balanceText(st)+"\nNowy cykl liczymy od "+st.CycleStartDate+".", nil)
+		b.send(st.GroupID, "⚖️ W WebUI zapisano rozliczenie bilansu ("+in.Date+").\nBilans: "+b.balanceText(st)+"\nNowy cykl liczymy od "+st.CycleStartDate+".", nil)
 		b.audit("panel", 0, st.GroupID, "rozliczenie", in.Date+", bilans po: "+b.balanceText(st))
 	} else {
 		cur := st.FindEntry(curID)
 		var msg string
 		switch {
 		case isNew:
-			msg = "🖥 Panel WWW — dodano wpis (" + in.Date + "): " + b.entryDesc(cur, st)
+			msg = "🖥 WebUI: dodano wpis (" + in.Date + "): " + b.entryDesc(cur, st)
 		default:
-			msg = "🖥 Panel WWW — zmieniono wpis (" + in.Date + "): " + b.entryDesc(cur, st) + "\nByło: " + beforeDesc
+			msg = "🖥 WebUI: zmieniono wpis (" + in.Date + "): " + b.entryDesc(cur, st) + "\nByło: " + beforeDesc
 		}
 		b.send(st.GroupID, msg+b.balanceLine(st), nil)
-		b.audit("panel", 0, st.GroupID, "wpis", strings.TrimPrefix(msg, "🖥 Panel WWW — ")+b.auditBalance(st))
+		b.audit("panel", 0, st.GroupID, "wpis", strings.TrimPrefix(msg, "🖥 WebUI: ")+b.auditBalance(st))
 	}
 }
 
@@ -125,7 +125,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		actor = *in.ActorID
 	}
 	if !special || in.Type == core.TypeOff {
-		if c := core.EntryConflict(st, in.Date, in.Type, actor, in.ID, b.name); c != "" {
+		if c := core.EntryConflict(st, in.Date, in.Type, actor, in.ID, b.fullName); c != "" {
 			fail(w, 409, c)
 			return
 		}
@@ -170,7 +170,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 				actor, in.TargetID = st.U2ID, st.U1ID
 			}
 			if note == "" {
-				note = "Rozliczenie częściowe z panelu WWW"
+				note = "Rozliczenie częściowe z WebUI"
 			}
 		}
 	}

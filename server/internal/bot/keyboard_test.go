@@ -32,8 +32,8 @@ func TestKeyboardRefreshAndButtonDelete(t *testing.T) {
 	// druga osoba → układ się zmienia → kolejne odświeżenie kasuje poprzednią wiadomość
 	before := len(e.api.deleted)
 	e.say(admin, "/wybierz_osoby")
-	e.clickLast(admin, "Anna Kowalska")
-	e.clickLast(admin, "Bartek Nowak")
+	e.clickLast(admin, "Anna")
+	e.clickLast(admin, "Bartek")
 	if st.KbHash == h1 {
 		t.Fatal("układ klawiatury powinien się zmienić przy drugiej osobie")
 	}
@@ -69,7 +69,7 @@ func TestNestedKeyboard(t *testing.T) {
 		t.Fatalf("plan dla osoby spoza pary: %q", e.api.lastText())
 	}
 	e.say(bartI, "➕ Nowy wpis")
-	if !strings.Contains(e.api.lastText(), "tylko oznaczone osoby") {
+	if !strings.Contains(e.api.lastText(), "Tylko oznaczone osoby") {
 		t.Fatalf("osoba spoza pary nie dodaje wpisów: %q", e.api.lastText())
 	}
 }

@@ -232,8 +232,8 @@ func (e *env) setup() *core.Instance {
 	e.say(annaI, "/id")
 	e.say(bartI, "/id")
 	e.say(admin, "/wybierz_osoby")
-	e.clickLast(admin, "Anna Kowalska")
-	e.clickLast(admin, "Bartek Nowak")
+	e.clickLast(admin, "Anna")
+	e.clickLast(admin, "Bartek")
 	st := e.b.inst[gid]
 	if st == nil || st.U1ID != annaI || st.U2ID != bartI {
 		e.t.Fatalf("setup: %+v", st)
@@ -253,7 +253,7 @@ func TestPairingAndSetup(t *testing.T) {
 		t.Fatal("zły kod nie powinien parować")
 	}
 	st := e.setup()
-	if !strings.Contains(e.api.lastText(), "Rozliczają się: Anna Kowalska i Bartek Nowak") && !strings.Contains(e.api.lastText(), "Rozliczają się") {
+	if !strings.Contains(e.api.lastText(), "Rozliczają się: Anna i Bartek") && !strings.Contains(e.api.lastText(), "Rozliczają się") {
 		t.Errorf("potwierdzenie: %q", e.api.lastText())
 	}
 	if st.Name != "Dziennik budowy" || len(st.Members) < 3 {
@@ -295,7 +295,7 @@ func TestAloneWithCrewAndSearch(t *testing.T) {
 		t.Fatalf("wyniki: %q", e.api.lastText())
 	}
 	e.clickLast(annaI, "Domek letni")
-	if !strings.Contains(e.api.lastText(), "✅ Zapisane") || !strings.Contains(e.api.lastText(), "(+1 pracownik)") || !strings.Contains(e.api.lastText(), "2 dni do odpracowania — Bartek Nowak dla Anna Kowalska") {
+	if !strings.Contains(e.api.lastText(), "✅ Zapisane") || !strings.Contains(e.api.lastText(), "(+1 pracownik)") || !strings.Contains(e.api.lastText(), "2 dni do odpracowania — Bartek dla Anna") {
 		t.Fatalf("zapis: %q", e.api.lastText())
 	}
 	en := st.Entries[0]
@@ -315,8 +315,8 @@ func TestTogetherNoCrewQuestion(t *testing.T) {
 	st := e.setup()
 	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "👥 Razem")
-	e.clickLast(bartI, "Dla: Anna Kowalska")
-	if !strings.Contains(e.api.lastText(), "Wspólny dzień, dla Anna Kowalska") {
+	e.clickLast(bartI, "Dla: Anna")
+	if !strings.Contains(e.api.lastText(), "Wspólny dzień, dla Anna") {
 		t.Fatalf("bez pytania o ekipę gdy wyłączone: %q", e.api.lastText())
 	}
 	e.say(bartI, "Dolnych Młynów 10") // brak budów: zapis i utworzenie
@@ -334,7 +334,7 @@ func TestUndoNeedsAuthorConsent(t *testing.T) {
 	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: e.b.today(), Time: "10:00", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	e.say(bartI, "/cofnij_wpis")
-	if !strings.Contains(e.api.lastText(), "czy się zgadzasz") {
+	if !strings.Contains(e.api.lastText(), "zgoda?") {
 		t.Fatalf("prośba o zgodę: %q", e.api.lastText())
 	}
 	e.click(bartI, "k:y:x1", e.api.last().id) // nie autor
@@ -520,8 +520,8 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 		t.Fatalf("bez pary nie ma nowy_wpis: %v", adm)
 	}
 	e.say(admin, "/wybierz_osoby")
-	e.clickLast(admin, "Anna Kowalska")
-	e.clickLast(admin, "Bartek Nowak")
+	e.clickLast(admin, "Anna")
+	e.clickLast(admin, "Bartek")
 	if kb, ok := e.api.log[len(e.api.log)-2].markup.(tg.ReplyKB); !ok || len(kb) != 3 {
 		t.Fatalf("klawiatura po wyborze pary: %v", e.api.log[len(e.api.log)-2].markup)
 	}
@@ -547,7 +547,7 @@ func TestNoWorkToday(t *testing.T) {
 	e.b.CheckSchedule()
 	remind := e.api.last().id
 	e.click(annaI, "e:x", remind)
-	if !strings.Contains(e.api.lastText(), "Anna Kowalska: dzień wolny") {
+	if !strings.Contains(e.api.lastText(), "Anna: dzień wolny") {
 		t.Fatalf("potwierdzenie: %q", e.api.lastText())
 	}
 	if len(st.Entries) != 1 || st.Entries[0].Type != core.TypeOff || st.Entries[0].ActorID != annaI || st.Balance != 0 {
@@ -583,7 +583,7 @@ func TestSchedule(t *testing.T) {
 	n := len(e.api.log)
 	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if len(e.api.log) != n+1 || !strings.Contains(e.api.lastText(), "Jak minął dzisiejszy dzień") {
+	if len(e.api.log) != n+1 || !strings.Contains(e.api.lastText(), "jak minął dzień") {
 		t.Fatalf("pytanie o 20:00: %q", e.api.lastText())
 	}
 	e.b.CheckSchedule()
@@ -592,12 +592,12 @@ func TestSchedule(t *testing.T) {
 	}
 	e.now = time.Date(2026, 12, 10, 21, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if !strings.Contains(e.api.lastText(), "Przypominam jeszcze raz") {
+	if !strings.Contains(e.api.lastText(), "dopiszę dzień wolny") {
 		t.Fatalf("przypomnienie: %q", e.api.lastText())
 	}
 	e.now = time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if !strings.Contains(e.api.lastText(), "dopisałem wpis automatyczny") || len(st.Entries) != 2 {
+	if !strings.Contains(e.api.lastText(), "Dopisałem dzień wolny") || len(st.Entries) != 2 {
 		t.Fatalf("wpis automatyczny: %q (%d wpisów)", e.api.lastText(), len(st.Entries))
 	}
 	for _, en := range st.Entries {
@@ -611,7 +611,7 @@ func TestSchedule(t *testing.T) {
 	before := len(e.api.log)
 	e.now = time.Date(2026, 12, 11, 8, 5, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if len(e.api.log) != before+1 || !strings.Contains(e.api.lastText(), "Wczoraj brakowało wpisu") {
+	if len(e.api.log) != before+1 || !strings.Contains(e.api.lastText(), "Wczoraj brak wpisu") {
 		t.Fatalf("poranne pytanie: %q", e.api.lastText())
 	}
 	// poprawa wczorajszego wpisu przez Annę: razem u Bartka
@@ -619,8 +619,13 @@ func TestSchedule(t *testing.T) {
 	e.clickLast(annaI, "🔧 Sam, dla …")
 	e.clickLast(annaI, "👤 Siebie (solo)")
 	e.say(annaI, "Hala X")
-	fixed := st.FindEntry("auto_2026-12-10_" + fmt.Sprint(annaI))
-	if fixed == nil || fixed.Status != core.StatusTelegram || fixed.Note != "Hala X" || fixed.AutoPending {
+	var fixed *core.Entry // dzień wolny z automatu zostaje zastąpiony zwykłym wpisem
+	for i := range st.Entries {
+		if en := &st.Entries[i]; en.Date == "2026-12-10" && en.ActorID == annaI {
+			fixed = en
+		}
+	}
+	if fixed == nil || fixed.Type == core.TypeOff || fixed.Status != core.StatusTelegram || fixed.Note != "Hala X" || fixed.AutoPending {
 		t.Fatalf("poprawiony wpis: %+v", fixed)
 	}
 	// weekend: brak pytań (sobota 12.12); najpierw zatwierdzamy pozostałe automaty
@@ -895,7 +900,7 @@ func TestUndoButtonUnderEntry(t *testing.T) {
 	st := e.setup()
 	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "👥 Razem")
-	e.clickLast(bartI, "Dla: Anna Kowalska")
+	e.clickLast(bartI, "Dla: Anna")
 	e.say(bartI, "Dolnych Młynów 10")
 	if len(st.Entries) != 1 || st.Balance != 1 {
 		t.Fatalf("wpis: %+v bilans %d", st.Entries, st.Balance)

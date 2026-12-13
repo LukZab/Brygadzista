@@ -65,7 +65,7 @@ func (b *Bot) cmdPlanStart(st *core.Instance, uid int64) {
 		kb = append(kb, row)
 	}
 	kb = append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
-	a.promptMsg = b.send(st.GroupID, "📅 "+b.name(uid)+", na który dzień planujemy? Wybierz dzień albo napisz datę (np. 18.12 lub 18.12.2026)"+b.replyHint(), kb)
+	a.promptMsg = b.send(st.GroupID, "📅 Który dzień? Wybierz albo napisz datę"+b.replyHint(), kb)
 }
 
 // planTitlePrompt — pytanie o nazwę wydarzenia po wybraniu daty.
@@ -136,7 +136,7 @@ func (b *Bot) finishEvent(st *core.Instance, a *await, siteID uint16) {
 	}
 	b.save(st)
 	b.audit("telegram", who, st.GroupID, "plan dnia", "dodano: "+b.eventLine(st, e))
-	b.edit(st.GroupID, pid, "✅ Zaplanowano: "+b.eventLine(st, e)+" (dodał(a): "+b.name(who)+")\n"+core.ReminderPlanText(st, e, b.today())+"\nListę zobaczysz i zmienisz w /plan_dni oraz w panelu.", nil)
+	b.edit(st.GroupID, pid, "✅ Zaplanowano: "+b.eventLine(st, e)+"\n"+core.ReminderPlanText(st, e, b.today()), nil)
 }
 
 // handlePlanText obsługuje tekst wpisany w krokach „Zaplanuj dzień”; zwraca true, gdy tekst został zużyty.
@@ -145,11 +145,11 @@ func (b *Bot) handlePlanText(st *core.Instance, a *await, text string) bool {
 	case awEventDate:
 		d, err := core.ParsePlanDate(text, b.today())
 		if err != nil {
-			b.sendTemp(st.GroupID, "Nie rozumiem daty „"+strings.TrimSpace(text)+"”. Napisz np. 18.12 albo 18.12.2026 (albo /anuluj).", nil)
+			b.sendTemp(st.GroupID, "Nie rozumiem daty. Napisz np. 18.12 lub 18.12.2026.", nil)
 			return true
 		}
 		if msg := core.ValidateEventDate(d, b.today()); msg != "" {
-			b.sendTemp(st.GroupID, msg+" Napisz inną datę albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, msg+" Inna data?", nil)
 			return true
 		}
 		a.targetDate = d
@@ -158,7 +158,7 @@ func (b *Bot) handlePlanText(st *core.Instance, a *await, text string) bool {
 	case awEventTitle:
 		t := core.TruncateName(strings.TrimSpace(text), core.MaxEventTitle)
 		if core.NormalizeName(t) == "" {
-			b.sendTemp(st.GroupID, "Napisz nazwę wydarzenia albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, "Podaj nazwę wydarzenia.", nil)
 			return true
 		}
 		a.eventTitle = t

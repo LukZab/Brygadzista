@@ -36,7 +36,7 @@ func (b *Bot) apiPostNote(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, msg)
 			return
 		}
-		b.send(st.GroupID, "🖥 Panel WWW — notatka "+b.noteLogLine(st, n), nil)
+		b.send(st.GroupID, "🖥 WebUI: notatka "+b.noteLogLine(st, n), nil)
 		b.audit("panel", 0, st.GroupID, "notatnik", "dodano: "+b.noteLogLine(st, n))
 	} else {
 		old := st.FindNote(in.ID)
@@ -49,7 +49,7 @@ func (b *Bot) apiPostNote(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		n = st.FindNote(in.ID)
-		b.send(st.GroupID, "🖥 Panel WWW — zmieniono notatkę "+b.noteLogLine(st, n), nil)
+		b.send(st.GroupID, "🖥 WebUI: zmieniono notatkę "+b.noteLogLine(st, n), nil)
 		b.audit("panel", 0, st.GroupID, "notatnik", "zmieniono: "+b.noteLogLine(st, n))
 	}
 	b.save(st)
@@ -88,7 +88,7 @@ func (b *Bot) apiNoteDone(w http.ResponseWriter, r *http.Request) {
 		act = "cofnięto wykonanie"
 	}
 	b.save(st)
-	b.send(st.GroupID, "🖥 Panel WWW — "+act+" notatki "+b.noteLogLine(st, n), nil)
+	b.send(st.GroupID, "🖥 WebUI: "+act+" notatki "+b.noteLogLine(st, n), nil)
 	b.audit("panel", 0, st.GroupID, "notatnik", act+": "+b.noteLogLine(st, n))
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
@@ -116,7 +116,7 @@ func (b *Bot) apiDeleteNote(w http.ResponseWriter, r *http.Request) {
 	line := b.noteLogLine(st, n)
 	st.DeleteNote(in.ID)
 	b.save(st)
-	b.send(st.GroupID, "🖥 Panel WWW — usunięto notatkę "+line, nil)
+	b.send(st.GroupID, "🖥 WebUI: usunięto notatkę "+line, nil)
 	b.audit("panel", 0, st.GroupID, "notatnik", "usunięto: "+line)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

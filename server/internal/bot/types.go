@@ -95,20 +95,21 @@ type awKey struct{ group, user int64 }
 
 // Bot — stan i obsługa.
 type Bot struct {
-	mu      sync.Mutex
-	bg      sync.WaitGroup // krótkie zadania w tle (synchronizacja menu „/”); testy czekają na nie, by uniknąć wyścigów
-	api     tg.API
-	store   Storage
-	cfg     *Config
-	inst    map[int64]*core.Instance
-	aw      map[awKey]*await
-	pending map[int64]*pendingAction
-	kbSent  map[int64]bool
-	canDel  sync.Map            // grupa → czy bot ma prawo usuwania wiadomości (bool; brak wpisu = nieznane)
-	kbMsg   map[int64]int64     // ostatnia wiadomość odświeżająca klawiaturę w grupie (kasowana przy kolejnym odświeżeniu)
-	temp    map[int64][]tempMsg // wiadomości przejściowe grup (kasowane przy następnej interakcji)
-	remind  map[int64]int64     // ostatnie pytanie wieczorne/przypomnienie w grupie (zastępowane kolejnym)
-	debt    map[int64]bool      // czy bilans grupy jest niezerowy (ostatnio zsynchronizowane menu „/”)
+	mu        sync.Mutex
+	bg        sync.WaitGroup // krótkie zadania w tle (synchronizacja menu „/”); testy czekają na nie, by uniknąć wyścigów
+	api       tg.API
+	store     Storage
+	cfg       *Config
+	inst      map[int64]*core.Instance
+	aw        map[awKey]*await
+	pending   map[int64]*pendingAction
+	kbSent    map[int64]bool
+	canDel    sync.Map            // grupa → czy bot ma prawo usuwania wiadomości (bool; brak wpisu = nieznane)
+	kbMsg     map[int64]int64     // ostatnia wiadomość odświeżająca klawiaturę w grupie (kasowana przy kolejnym odświeżeniu)
+	temp      map[int64][]tempMsg // wiadomości przejściowe grup (kasowane przy następnej interakcji)
+	remind    map[int64]int64     // ostatnie pytanie wieczorne/przypomnienie w grupie (zastępowane kolejnym)
+	fullNames bool                // chwilowo: b.name zwraca pełne imię i nazwisko (pliki pobierane z panelu)
+	debt      map[int64]bool      // czy bilans grupy jest niezerowy (ostatnio zsynchronizowane menu „/”)
 
 	Now      func() time.Time
 	PanelURL string
@@ -122,7 +123,7 @@ type Bot struct {
 	AppUpdater AppUpdater // aktualizacja programu z GitHuba (nil = niedostępna)
 	upd        *updState
 
-	// Panel WWW / odświeżanie.
+	// WebUI / odświeżanie.
 	Avatars       *avatars.Store
 	Photos        tg.Photos
 	WebIndex      string       // ścieżka do index.html
@@ -166,11 +167,31 @@ func (b *Bot) SetBotInfo(username string, id int64, canReadAll bool) {
 
 // ---- pomocnicze ----
 
-func (b *Bot) name(uid int64) string {
+// fullName — imię i nazwisko z Telegrama (WebUI, dziennik zmian, pliki z panelu).
+func (b *Bot) fullName(uid int64) string {
 	if n := b.cfg.Users[uid]; n != "" {
 		return n
 	}
 	return fmt.Sprintf("ID %d", uid)
+}
+
+// name — nazwa osoby w wiadomościach bota: samo imię; przy tym samym imieniu dwóch osób „Jan K.”.
+// Podczas generowania pliku dla panelu (fullNames) pełne imię i nazwisko.
+func (b *Bot) name(uid int64) string {
+	full := b.cfg.Users[uid]
+	if full == "" || b.fullNames || strings.HasPrefix(full, "@") {
+		return b.fullName(uid)
+	}
+	parts := strings.Fields(full)
+	first := parts[0]
+	if len(parts) > 1 {
+		for u, o := range b.cfg.Users {
+			if f := strings.Fields(o); u != uid && len(f) > 0 && strings.EqualFold(f[0], first) {
+				return first + " " + string([]rune(parts[len(parts)-1])[:1]) + "."
+			}
+		}
+	}
+	return first
 }
 
 func (b *Bot) today() string { return b.Now().Format("2006-01-02") }

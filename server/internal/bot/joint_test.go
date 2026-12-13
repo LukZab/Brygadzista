@@ -19,11 +19,11 @@ func TestJointBothWithCrew(t *testing.T) {
 		t.Fatalf("pytanie kto był: %q", e.api.lastText())
 	}
 	e.clickLast(annaI, "👥 Obaj")
-	if !strings.Contains(e.api.lastText(), "z: Anna Kowalska") {
+	if !strings.Contains(e.api.lastText(), "z: Anna") {
 		t.Fatalf("najpierw ekipa autora: %q", e.api.lastText())
 	}
 	e.clickLast(annaI, "+1")
-	if !strings.Contains(e.api.lastText(), "z: Bartek Nowak") {
+	if !strings.Contains(e.api.lastText(), "z: Bartek") {
 		t.Fatalf("potem ekipa drugiej osoby: %q", e.api.lastText())
 	}
 	e.clickLast(annaI, "Jak zwykle: +2")
@@ -63,8 +63,8 @@ func TestJointOnePersonNewSharedSite(t *testing.T) {
 	st := e.setup()
 	e.say(annaI, "/nowy_wpis")
 	e.clickLast(annaI, "🤝 Wspólna budowa")
-	e.clickLast(annaI, "👤 Bartek Nowak") // Anna zapisuje dzień Bartka
-	if !strings.Contains(e.api.lastText(), "Bartek Nowak — sam(a) na wspólnej budowie") {
+	e.clickLast(annaI, "👤 Bartek") // Anna zapisuje dzień Bartka
+	if !strings.Contains(e.api.lastText(), "Bartek — sam(a) na wspólnej budowie") {
 		t.Fatalf("tytuł: %q", e.api.lastText())
 	}
 	e.clickLast(annaI, "➕ Nowa wspólna budowa")
@@ -93,7 +93,7 @@ func TestNewSiteKind(t *testing.T) {
 	if !strings.Contains(e.api.lastText(), "czyja?") {
 		t.Fatalf("pytanie moja/wspólna: %q", e.api.lastText())
 	}
-	e.clickLast(bartI, "👤 Moja (Bartek Nowak)")
+	e.clickLast(bartI, "👤 Moja (Bartek)")
 	if len(st.Sites) != 1 || st.Sites[0].Shared || st.Sites[0].OwnerID != bartI {
 		t.Fatalf("budowa prywatna: %+v", st.Sites)
 	}
@@ -104,7 +104,7 @@ func TestNewSiteKind(t *testing.T) {
 		t.Fatalf("budowa wspólna: %+v", st.Sites)
 	}
 	e.say(annaI, "/lista_budow")
-	if !strings.Contains(e.api.lastText(), "🤝 Wspólne:\n• Hala") || !strings.Contains(e.api.lastText(), "Bartek Nowak:\n• Garaż") {
+	if !strings.Contains(e.api.lastText(), "🤝 Wspólne:\n• Hala") || !strings.Contains(e.api.lastText(), "Bartek:\n• Garaż") {
 		t.Errorf("lista budów: %q", e.api.lastText())
 	}
 }

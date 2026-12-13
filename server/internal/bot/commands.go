@@ -26,11 +26,11 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	case "/nowa_budowa":
 		a := b.awFor(st, uid)
 		if a == nil {
-			b.sendTemp(st.GroupID, "Budowy dodają tylko oznaczone osoby w tej grupie.", nil)
+			b.sendTemp(st.GroupID, "Tylko oznaczone osoby.", nil)
 			return
 		}
 		*a = await{active: true, step: awNewSite, actor: uid}
-		a.promptMsg = b.send(st.GroupID, b.name(uid)+", napisz nazwę nowej budowy"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
+		a.promptMsg = b.send(st.GroupID, "Nazwa nowej budowy?"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 		return
 	case "/odswiez_dane":
 		if !admin {
@@ -80,10 +80,10 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	switch cmd {
 	case "/nowy_wpis":
 		if !participant {
-			b.sendTemp(st.GroupID, "Wpisy dodają tylko oznaczone osoby w tej grupie ("+b.peopleText(st)+").", nil)
+			b.sendTemp(st.GroupID, "Tylko oznaczone osoby.", nil)
 			return
 		}
-		b.sendMenu(st, b.name(uid)+", co wpisać za dzisiaj?")
+		b.sendMenu(st, "Co wpisać za dziś?")
 	case "/zaplanuj_dzien":
 		b.cmdPlanStart(st, uid)
 	case "/plan_dni":
@@ -209,11 +209,10 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 		}
 		if !allowed {
 			if !participant {
-				b.sendTemp(st.GroupID, "Wpisy cofają tylko osoby rozliczane w tej grupie albo administrator.", nil)
+				b.sendTemp(st.GroupID, "Cofać mogą tylko oznaczone osoby.", nil)
 				return
 			}
-			author := b.name(le.ActorID)
-			b.send(st.GroupID, b.name(uid)+" chce cofnąć wpis: "+what+"\nAutor wpisu: "+author+". "+author+", czy się zgadzasz?",
+			b.sendTemp(st.GroupID, "↩️ "+b.name(uid)+" cofa: "+what+"\n"+b.name(le.ActorID)+", zgoda?",
 				tg.Inline{{{Text: "Zgoda", Data: "k:y:" + le.ID}, {Text: "Odmowa", Data: "k:n:" + le.ID}}})
 			return
 		}
@@ -302,17 +301,17 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string, msgID i
 	case awSettleDays:
 		n, err := strconv.Atoi(strings.TrimSpace(text))
 		if err != nil || n < 1 || n > abs(st.Balance) {
-			b.sendTemp(st.GroupID, fmt.Sprintf("Napisz liczbę od 1 do %d albo /anuluj.", abs(st.Balance)), nil)
+			b.sendTemp(st.GroupID, fmt.Sprintf("Liczba od 1 do %d.", abs(st.Balance)), nil)
 			return
 		}
 		pid := a.promptMsg
 		*a = await{}
-		b.edit(st.GroupID, pid, "Rozliczenie "+core.PlDays(n)+" — czekam na zgodę obu osób.", nil)
+		b.edit(st.GroupID, pid, "Rozliczenie "+core.PlDays(n)+" — czekam na zgodę.", nil)
 		b.startTwoPerson(st, from, actPart, n, true)
 	case awNewSite:
 		name := core.TruncateName(text, 60)
 		if core.NormalizeName(name) == "" {
-			b.sendTemp(st.GroupID, "Napisz nazwę budowy albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, "Podaj nazwę budowy.", nil)
 			return
 		}
 		if !st.Settling() { // jedna osoba: budowa zawsze jej, bez pytania „czyja”
@@ -337,7 +336,7 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string, msgID i
 // ---- czat prywatny (administrator) ----
 
 func (b *Bot) adminOverview() string {
-	s := "Cześć! Jestem Brygadzista 👷\nPanel WWW: " + b.PanelURL + "\n\n"
+	s := "Cześć! Jestem Brygadzista 👷\nWebUI: " + b.PanelURL + "\n\n"
 	any := false
 	for _, st := range b.sortedInstances() {
 		any = true
@@ -371,12 +370,12 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 				b.upsertUser(from, label)
 				b.saveCfg()
 				b.goBg(b.SyncCommands)
-				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nPanel WWW: "+b.PanelURL+"\n\nTutaj, w czacie prywatnym, przyciski pod polem wpisywania otwierają menu administracji.", privateKb())
+				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nWebUI: "+b.PanelURL+"\n\nTutaj, w czacie prywatnym, przyciski pod polem wpisywania otwierają menu administracji.", privateKb())
 			} else {
 				if arg != "" {
 					b.pairFail++
 				}
-				b.send(from, "Cześć! Jestem Brygadzista 👷. Żeby mnie sparować, wyślij /start KOD — kod znajdziesz w panelu WWW ("+b.PanelURL+") albo w logu usługi.", nil)
+				b.send(from, "Cześć! Jestem Brygadzista 👷. Żeby mnie sparować, wyślij /start KOD — kod znajdziesz w WebUI ("+b.PanelURL+") albo w logu usługi.", nil)
 			}
 		case from == b.cfg.AdminID:
 			b.send(from, b.adminOverview(), privateKb())

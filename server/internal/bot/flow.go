@@ -110,7 +110,7 @@ func (b *Bot) showHostPrompt(st *core.Instance, a *await) {
 		{{Text: "Dla: " + b.name(st.U2ID), Data: "h:2"}},
 		{{Text: "Anuluj", Data: "c"}},
 	}
-	b.prompt(st, a, b.name(a.actor)+", dla kogo dziś pracowaliście?", kb)
+	b.prompt(st, a, "Dla kogo dziś pracowaliście?", kb)
 }
 
 // showForWhomPrompt — „Sam, dla …”: dla siebie (solo) albo dla drugiej osoby.
@@ -121,7 +121,7 @@ func (b *Bot) showForWhomPrompt(st *core.Instance, a *await) {
 		{{Text: "👤 Siebie (solo)", Data: "o:s"}, {Text: "🔧 " + b.name(other), Data: "o:o"}},
 		{{Text: "Anuluj", Data: "c"}},
 	}
-	b.prompt(st, a, b.name(a.actor)+", dla kogo pracowałeś(-aś) sam(a)?", kb)
+	b.prompt(st, a, "Dla kogo sam(a)?", kb)
 }
 
 // prompt edytuje wiadomość z pytaniem (albo wysyła nową i zapamiętuje jej id).
@@ -242,7 +242,7 @@ func (b *Bot) replyHint() string {
 	if b.botSeesAll {
 		return "."
 	}
-	return " (jako odpowiedź na tę wiadomość)."
+	return " (odpowiedz na tę wiadomość)."
 }
 
 // finalizeEntry zapisuje wpis z przebiegu w Telegramie.
@@ -388,7 +388,7 @@ func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid in
 	today := b.today()
 	if r := core.EntryConflict(st, today, last.Type, from, "", b.name); r != "" {
 		b.answer(cbID, "")
-		b.sendTemp(st.GroupID, r+"\nJeśli to pomyłka, użyj /cofnij_wpis.", nil)
+		b.sendTemp(st.GroupID, r, nil)
 		return
 	}
 	*a = await{}
@@ -445,7 +445,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		*a = await{active: true, step: awDay, actor: from, promptMsg: mid}
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, b.name(from)+", za który dzień dopisać wpis? (do "+strconv.Itoa(maxBackDays)+" dni wstecz)", kb)
+		b.edit(chat, mid, "Który dzień? (do "+strconv.Itoa(maxBackDays)+" dni wstecz)", kb)
 		return
 	}
 	if data == "e:x" { // dzień wolny: zwykły wpis w kalendarzu osoby, która kliknęła (każda odpowiada osobno)
@@ -696,7 +696,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		if r := core.EntryConflict(st, date, typ, actor, a.targetEntryID, b.name); r != "" {
 			b.answer(cq.ID, "")
-			b.sendTemp(chat, r+"\nJeśli to pomyłka, użyj /cofnij_wpis.", nil)
+			b.sendTemp(chat, r, nil)
 			return
 		}
 		a.typ, a.actor, a.target, a.sharedOnly = typ, actor, 0, true

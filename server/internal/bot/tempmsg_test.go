@@ -60,3 +60,29 @@ func TestAnswerTextDeleted(t *testing.T) {
 		t.Fatal("odpowiedź na pytanie powinna zniknąć")
 	}
 }
+
+// Bot pokazuje samo imię; przy tym samym imieniu dodaje inicjał; panel dostaje pełne imię i nazwisko.
+func TestShortNames(t *testing.T) {
+	e, _ := soloEnv(t)
+	if n := e.b.name(annaI); n != "Anna" {
+		t.Fatalf("imię: %q", n)
+	}
+	if n := e.b.fullName(annaI); n != "Anna Kowalska" {
+		t.Fatalf("pełne: %q", n)
+	}
+	e.b.cfg.Users[777] = "Anna Zielińska"
+	if n := e.b.name(annaI); n != "Anna K." {
+		t.Fatalf("inicjał: %q", n)
+	}
+	delete(e.b.cfg.Users, 777)
+}
+
+// Wpis automatyczny to dzień wolny.
+func TestAutoEntryIsDayOff(t *testing.T) {
+	e, st := soloEnv(t)
+	e.b.addAutoSolo(st, "2026-12-10", annaI)
+	en := st.Entries[len(st.Entries)-1]
+	if en.Type != "off" || en.Status != "auto" || en.Delta != 0 {
+		t.Fatalf("auto: %+v", en)
+	}
+}

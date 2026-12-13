@@ -39,7 +39,7 @@ func (b *Bot) apiChangeAdmin(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "ta osoba jest już administratorem")
 		return
 	}
-	if _, err := b.api.Send(in.UserID, "Zostajesz administratorem Brygadzisty. Panel WWW: "+b.PanelURL+"\nPrzyciski administracji pojawią się pod polem wpisywania w tym czacie.", privateKb()); err != nil {
+	if _, err := b.api.Send(in.UserID, "Zostajesz administratorem Brygadzisty. WebUI: "+b.PanelURL+"\nPrzyciski administracji pojawią się pod polem wpisywania w tym czacie.", privateKb()); err != nil {
 		fail(w, 409, "Telegram nie dostarczył wiadomości do tej osoby — niech otworzy prywatny czat z botem i wyśle /start, potem spróbuj ponownie")
 		return
 	}
@@ -47,9 +47,9 @@ func (b *Bot) apiChangeAdmin(w http.ResponseWriter, r *http.Request) {
 	b.saveCfg()
 	b.goBg(b.SyncCommands)
 	if old != 0 {
-		b.send(old, "Administratorem Brygadzisty jest teraz "+b.name(in.UserID)+" (zmiana z panelu WWW). Nie masz już menu administracji.", nil)
+		b.send(old, "Administratorem Brygadzisty jest teraz "+b.name(in.UserID)+" (zmiana z WebUI). Nie masz już menu administracji.", nil)
 	}
-	b.audit("panel", 0, 0, "zmiana administratora", b.name(old)+" → "+b.name(in.UserID)+" (ID "+strconv.FormatInt(in.UserID, 10)+")")
+	b.audit("panel", 0, 0, "zmiana administratora", b.fullName(old)+" → "+b.fullName(in.UserID)+" (ID "+strconv.FormatInt(in.UserID, 10)+")")
 	writeJSON(w, 200, map[string]any{"ok": true, "admin_id": in.UserID})
 }
 

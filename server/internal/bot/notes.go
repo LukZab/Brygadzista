@@ -105,7 +105,7 @@ func (b *Bot) cmdNoteStart(st *core.Instance, uid int64) {
 	*a = await{active: true, step: awNoteSite, actor: uid}
 	if len(st.Sites) == 0 {
 		a.step, a.noteSite = awNoteText, 0
-		a.promptMsg = b.send(st.GroupID, "🗒 "+b.name(uid)+", napisz notatkę"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
+		a.promptMsg = b.send(st.GroupID, "🗒 Napisz notatkę"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 		return
 	}
 	sites := recentSites(st)
@@ -121,7 +121,7 @@ func (b *Bot) cmdNoteStart(st *core.Instance, uid int64) {
 		kb = append(kb, []tg.Button{{Text: label, Data: "t:s:" + strconv.Itoa(int(s.ID))}})
 	}
 	kb = append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
-	a.promptMsg = b.send(st.GroupID, "🗒 "+b.name(uid)+", do której budowy ta notatka?", kb)
+	a.promptMsg = b.send(st.GroupID, "🗒 Do której budowy?", kb)
 }
 
 // recentSites — budowy od ostatnio używanej.
@@ -147,7 +147,7 @@ func (b *Bot) handleNoteText(st *core.Instance, a *await, text string) bool {
 				b.send(st.GroupID, msg, nil)
 				return true
 			}
-			b.sendTemp(st.GroupID, msg+" Napisz jeszcze raz albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, msg+" Spróbuj jeszcze raz.", nil)
 			return true
 		}
 		*a = await{}
@@ -339,7 +339,7 @@ func (b *Bot) handleNoteCallback(st *core.Instance, cq *tg.CallbackQuery) {
 			}
 			*a = await{active: true, step: awNoteEdit, actor: from, noteID: n.ID}
 			b.answer(cq.ID, "")
-			a.promptMsg = b.send(st.GroupID, "✏️ "+b.name(from)+", napisz nową treść notatki"+b.replyHint()+"\nObecna: "+n.Text, tg.Inline{{{Text: "Anuluj", Data: "c"}}})
+			a.promptMsg = b.send(st.GroupID, "✏️ Nowa treść notatki"+b.replyHint()+"\nObecna: "+n.Text, tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 		}
 	default:
 		b.answer(cq.ID, "")
