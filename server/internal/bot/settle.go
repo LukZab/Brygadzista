@@ -30,11 +30,11 @@ func (b *Bot) actionText(act string, days int) string {
 // cmdSettle: /rozlicz bez liczby pyta o rozliczenie na 0; /rozlicz X rozlicza X dni.
 func (b *Bot) cmdSettle(st *core.Instance, uid int64, arg string, participant bool) {
 	if !participant {
-		b.send(st.GroupID, "Rozliczenie zatwierdzają tylko osoby rozliczane ("+b.peopleText(st)+").", nil)
+		b.sendTemp(st.GroupID, "Rozliczenie zatwierdzają tylko osoby rozliczane ("+b.peopleText(st)+").", nil)
 		return
 	}
 	if st.Balance == 0 {
-		b.send(st.GroupID, "Bilans jest wyrównany — nie ma czego rozliczać.", nil)
+		b.sendTemp(st.GroupID, "Bilans jest wyrównany — nie ma czego rozliczać.", nil)
 		return
 	}
 	arg = strings.TrimSpace(arg)
@@ -45,7 +45,7 @@ func (b *Bot) cmdSettle(st *core.Instance, uid int64, arg string, participant bo
 	}
 	n, err := strconv.Atoi(strings.Fields(arg)[0])
 	if lim := abs(st.Balance); err != nil || n < 1 || n > lim {
-		b.send(st.GroupID, fmt.Sprintf("Podaj liczbę dni od 1 do %d, np. /rozlicz %d.\nTeraz: %s", lim, min(2, lim), b.balanceText(st)), nil)
+		b.sendTemp(st.GroupID, fmt.Sprintf("Podaj liczbę dni od 1 do %d, np. /rozlicz %d.\nTeraz: %s", lim, min(2, lim), b.balanceText(st)), nil)
 		return
 	}
 	b.startTwoPerson(st, uid, actPart, n, participant)
@@ -62,11 +62,11 @@ func abs(n int) int {
 func (b *Bot) askSettleDays(st *core.Instance, uid int64) {
 	a := b.awFor(st, uid)
 	if a == nil {
-		b.send(st.GroupID, "Rozliczenie zatwierdzają tylko osoby rozliczane w tej grupie.", nil)
+		b.sendTemp(st.GroupID, "Rozliczenie zatwierdzają tylko osoby rozliczane w tej grupie.", nil)
 		return
 	}
 	if st.Balance == 0 {
-		b.send(st.GroupID, "Bilans jest wyrównany — nie ma czego rozliczać.", nil)
+		b.sendTemp(st.GroupID, "Bilans jest wyrównany — nie ma czego rozliczać.", nil)
 		return
 	}
 	*a = await{active: true, step: awSettleDays, actor: uid}
@@ -77,7 +77,7 @@ func (b *Bot) askSettleDays(st *core.Instance, uid int64) {
 // startTwoPerson zbiera zgody obu osób; druga osoba potwierdza przyciskiem albo tą samą komendą.
 func (b *Bot) startTwoPerson(st *core.Instance, uid int64, act string, days int, participant bool) {
 	if !participant {
-		b.send(st.GroupID, "Tę operację zatwierdzają tylko oznaczone osoby ("+b.peopleText(st)+").", nil)
+		b.sendTemp(st.GroupID, "Tę operację zatwierdzają tylko oznaczone osoby ("+b.peopleText(st)+").", nil)
 		return
 	}
 	now := b.Now()
@@ -132,7 +132,7 @@ func (b *Bot) confirmTwoPerson(st *core.Instance, uid int64) {
 		b.send(st.GroupID, "✅ Bilans rozliczony na 0. Nowy cykl liczymy od "+st.CycleStartDate+".", nil)
 	case actPart:
 		if st.Balance == 0 || p.days > abs(st.Balance) {
-			b.send(st.GroupID, "Bilans zmienił się w międzyczasie ("+b.balanceText(st)+"). Rozliczenie nie zostało zapisane — spróbuj ponownie.", nil)
+			b.sendTemp(st.GroupID, "Bilans zmienił się w międzyczasie ("+b.balanceText(st)+"). Rozliczenie nie zostało zapisane — spróbuj ponownie.", nil)
 			return
 		}
 		debtor, creditor := st.U1ID, st.U2ID // bilans > 0 ⇒ osoba 1 ma do odpracowania

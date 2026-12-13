@@ -223,6 +223,9 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		b.upsertUser(fromID, fname)
 		b.noteMember(st, fromID)
 	}
+	if kind == 1 || groupForLabel(text) != "" || text == kbBack || menuItemForLabel(text) != nil {
+		b.sweepTemp(chat.ID, 0) // podpowiedzi i odmowy z poprzedniej interakcji znikają
+	}
 	if kind == 1 {
 		b.handleGroupCommand(st, fromID, cmd, arg)
 	} else if g := groupForLabel(text); g != "" {
@@ -235,7 +238,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		b.deleteMsg(chat.ID, msg.MessageID)
 		b.menuAction(st, fromID, item.Data)
 	} else {
-		b.handleFreeText(st, fromID, text)
+		b.handleFreeText(st, fromID, text, msg.MessageID)
 	}
 }
 

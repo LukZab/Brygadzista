@@ -147,7 +147,7 @@ func (b *Bot) handleNoteText(st *core.Instance, a *await, text string) bool {
 				b.send(st.GroupID, msg, nil)
 				return true
 			}
-			b.send(st.GroupID, msg+" Napisz jeszcze raz albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, msg+" Napisz jeszcze raz albo /anuluj.", nil)
 			return true
 		}
 		*a = await{}
@@ -160,11 +160,11 @@ func (b *Bot) handleNoteText(st *core.Instance, a *await, text string) bool {
 		old := st.FindNote(id)
 		if old == nil {
 			*a = await{}
-			b.send(st.GroupID, "Ta notatka już nie istnieje.", nil)
+			b.sendTemp(st.GroupID, "Ta notatka już nie istnieje.", nil)
 			return true
 		}
 		if msg := st.UpdateNote(id, old.SiteID, text, b.Now()); msg != "" {
-			b.send(st.GroupID, msg+" Napisz jeszcze raz albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, msg+" Napisz jeszcze raz albo /anuluj.", nil)
 			return true
 		}
 		*a = await{}
