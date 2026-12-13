@@ -141,14 +141,14 @@ func (m *memStore) ListAudit(g int64, n int) ([]core.AuditRow, error) {
 func (m *memStore) SetKV(k, v string) error { m.kv[k] = v; return nil }
 
 type env struct {
-	t   *testing.T
+	t   testing.TB
 	b   *Bot
 	api *fakeAPI
 	now time.Time
 	uid int64
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t testing.TB) *env {
 	e := &env{t: t, api: &fakeAPI{}, now: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}
 	e.b = New(e.api, &memStore{kv: map[string]string{}}, &Config{}, nil)
 	e.b.Now = func() time.Time { return e.now }
@@ -464,6 +464,23 @@ func TestReadmeListsAllCommands(t *testing.T) {
 		if !strings.Contains(readme, "`/"+c.Name) {
 			t.Errorf("README nie opisuje /%s", c.Name)
 		}
+	}
+}
+
+func TestNoWorkToday(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	e.clickLast(annaI, "🚫 Dziś bez pracy")
+	if !strings.Contains(e.api.lastText(), "dziś bez pracy") {
+		t.Fatalf("potwierdzenie: %q", e.api.lastText())
+	}
+	n := len(e.api.log)
+	e.now = time.Date(2026, 12, 10, 22, 30, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if len(e.api.log) != n || len(st.Entries) != 0 {
+		t.Fatalf("po „bez pracy” brak przypomnień i wpisów automatycznych: %d wpisów", len(st.Entries))
 	}
 }
 
@@ -785,5 +802,34 @@ func TestSiteListWithoutPair(t *testing.T) {
 	}
 	if !strings.Contains(txt, "/wybierz_osoby") {
 		t.Fatalf("brak podpowiedzi: %q", txt)
+	}
+}
+
+func TestUndoButtonUnderEntry(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(bartI, "/nowy_wpis")
+	e.clickLast(bartI, "👥 Razem")
+	e.clickLast(bartI, "Dla: Anna Kowalska")
+	e.say(bartI, "Dolnych Młynów 10")
+	if len(st.Entries) != 1 || st.Balance != 1 {
+		t.Fatalf("wpis: %+v bilans %d", st.Entries, st.Balance)
+	}
+	if _, ok := e.api.buttons()["↩️ Cofnij"]; !ok {
+		t.Fatalf("brak przycisku Cofnij: %v", e.api.buttons())
+	}
+	mid := e.api.last().id
+	data := e.api.buttons()["↩️ Cofnij"]
+	e.click(annaI, data, mid) // nie autor
+	if st.Entries[0].Status == core.StatusCancelled {
+		t.Fatal("cudzy wpis nie cofa się przyciskiem")
+	}
+	e.click(bartI, data, mid)
+	if st.Entries[0].Status != core.StatusCancelled || st.Balance != 0 || !strings.Contains(e.api.lastText(), "↩️ Cofnięte") {
+		t.Fatalf("po cofnięciu: %+v bilans %d %q", st.Entries[0], st.Balance, e.api.lastText())
+	}
+	e.click(bartI, data, mid) // drugi raz: już cofnięty, bilans bez zmian
+	if st.Balance != 0 || !strings.Contains(e.api.lastText(), "już cofnięty") {
+		t.Fatalf("podwójne cofnięcie: %q", e.api.lastText())
 	}
 }

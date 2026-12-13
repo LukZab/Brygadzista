@@ -33,24 +33,10 @@ func StatsRange(st *Instance, cutoff, to string) []SiteStat {
 			idx[e.SiteID] = r
 			order = append(order, e.SiteID)
 		}
-		add := func(who int64, n int) {
-			r.Total += n
-			if who == st.U1ID {
-				r.P1 += n
-			} else if who == st.U2ID {
-				r.P2 += n
-			}
-		}
-		switch e.Type {
-		case TypeTogether:
-			add(e.TargetID, 1+int(e.CrewHost))
-			add(st.GuestOf(e), 1+int(e.Crew))
-		case TypeJoint:
-			add(e.ActorID, 1+int(e.Crew))
-			add(st.OtherUser(e.ActorID), 1+int(e.CrewHost))
-		default:
-			add(e.ActorID, 1+int(e.Crew))
-		}
+		a, b := EntryDays(st, e)
+		r.P1 += a
+		r.P2 += b
+		r.Total += a + b
 		r.Entries++
 	}
 	out := make([]SiteStat, 0, len(order))
@@ -59,4 +45,31 @@ func StatsRange(st *Instance, cutoff, to string) []SiteStat {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Total > out[j].Total })
 	return out
+}
+
+// CountsInStats — czy wpis liczy się do statystyk dni roboczych (nie cofnięty, nie automatyczny, nie rozliczenie, z budową).
+func CountsInStats(e *Entry) bool {
+	return !(e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial || e.SiteID == 0)
+}
+
+// EntryDays — dni robocze wpisu przypadające na osobę 1 i osobę 2 (z ich pracownikami).
+func EntryDays(st *Instance, e *Entry) (p1, p2 int) {
+	add := func(who int64, n int) {
+		if who == st.U1ID {
+			p1 += n
+		} else if who == st.U2ID {
+			p2 += n
+		}
+	}
+	switch e.Type {
+	case TypeTogether:
+		add(e.TargetID, 1+int(e.CrewHost))
+		add(st.GuestOf(e), 1+int(e.Crew))
+	case TypeJoint:
+		add(e.ActorID, 1+int(e.Crew))
+		add(st.OtherUser(e.ActorID), 1+int(e.CrewHost))
+	default:
+		add(e.ActorID, 1+int(e.Crew))
+	}
+	return
 }

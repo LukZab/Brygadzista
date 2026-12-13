@@ -1,11 +1,14 @@
 package bot
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"runtime"
@@ -42,6 +45,7 @@ func (b *Bot) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /api/config", b.apiPostConfig)
 	mux.HandleFunc("GET /api/holidays", apiHolidays)
+	mux.HandleFunc("GET /api/charts", b.apiCharts)
 	mux.HandleFunc("POST /api/token/reveal", b.apiRevealToken)
 	mux.HandleFunc("POST /api/admin/change", b.apiChangeAdmin)
 	mux.HandleFunc("GET /api/audit.csv", b.apiAuditExport)
@@ -63,7 +67,24 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("POST /api/system/update/check", b.apiUpdateCheck)
 	mux.HandleFunc("POST /api/system/update/apply", b.apiUpdateApply)
 	mux.HandleFunc("POST /api/system/restart", b.apiRestart)
-	return mux
+	return sameOriginOnly(mux)
+}
+
+// sameOriginOnly odrzuca żądania zmieniające dane (inne niż GET/HEAD) z nagłówkiem Origin innym niż adres panelu —
+// ochrona przed CSRF (obca strona otwarta w przeglądarce nie wyśle formularza do panelu w LAN). Brak nagłówka (curl, testy) przechodzi.
+func sameOriginOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if o := r.Header.Get("Origin"); o != "" {
+				u, err := url.Parse(o)
+				if err != nil || u.Host != r.Host {
+					fail(w, 403, "niedozwolone źródło żądania (Origin)")
+					return
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (b *Bot) serveIndex(w http.ResponseWriter, r *http.Request) {
@@ -128,9 +149,12 @@ func maskToken(t string) string {
 	return "••••" + t[len(t)-4:]
 }
 
+// apiState zwraca stan panelu. ?part=data — tylko dane (grupy, osoby, instancje; z ETag, więc niezmieniony stan to 304),
+// ?part=diag — tylko lekka diagnostyka do odpytywania; bez parametru — całość.
 func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	part := r.URL.Query().Get("part")
 	groups := []map[string]any{}
 	gids := make([]int64, 0, len(b.cfg.Groups))
 	for g := range b.cfg.Groups {
@@ -170,11 +194,58 @@ func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	if b.cfg.AdminID == 0 {
 		diag["pair_code"] = b.pairCode
 	}
-	writeJSON(w, 200, map[string]any{
-		"admin_id": b.cfg.AdminID, "tg_token_hint": maskToken(b.cfg.TgToken),
-		"groups": groups, "diag": diag, "users": users,
-		"instances": insts,
-	})
+	out := map[string]any{"admin_id": b.cfg.AdminID, "tg_token_hint": maskToken(b.cfg.TgToken)}
+	switch part {
+	case "diag":
+		out["diag"] = diag
+	case "data":
+		out["groups"], out["users"], out["instances"] = groups, users, insts
+		body, err := json.Marshal(out)
+		if err != nil {
+			fail(w, 500, "błąd serializacji")
+			return
+		}
+		sum := sha256.Sum256(body)
+		etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Cache-Control", "no-cache")
+		if r.Header.Get("If-None-Match") == etag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write(body)
+		return
+	default:
+		out["groups"], out["diag"], out["users"], out["instances"] = groups, diag, users, insts
+	}
+	writeJSON(w, 200, out)
+}
+
+// apiCharts — agregaty do wykresów: ?group_id=&bucket=week|month&from=&to= (daty RRRR-MM-DD, puste = bez granicy).
+func (b *Bot) apiCharts(w http.ResponseWriter, r *http.Request) {
+	gid, err := strconv.ParseInt(r.URL.Query().Get("group_id"), 10, 64)
+	if err != nil {
+		fail(w, 400, "brak group_id")
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	st := b.inst[gid]
+	if st == nil {
+		fail(w, 404, "nieznana instancja")
+		return
+	}
+	from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to")
+	for _, d := range []string{from, to} {
+		if d != "" {
+			if _, err := time.Parse("2006-01-02", d); err != nil {
+				fail(w, 400, "data w formacie RRRR-MM-DD")
+				return
+			}
+		}
+	}
+	writeJSON(w, 200, core.BuildCharts(st, from, to, r.URL.Query().Get("bucket")))
 }
 
 func (b *Bot) apiAvatar(w http.ResponseWriter, r *http.Request) {
@@ -332,202 +403,6 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 		cb(body.TgToken)
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "restarting": restart && cb != nil})
-}
-
-type entryIn struct {
-	ID       string `json:"id"`
-	Date     string `json:"date"`
-	Type     string `json:"type"`
-	Status   string `json:"status"`
-	ActorID  *int64 `json:"actor_id"`
-	TargetID int64  `json:"target_id"`
-	Note     string `json:"note"`
-	SiteID   uint16 `json:"site_id"`
-	NewSite  string `json:"new_site"`
-	// NewSiteShared — nowa budowa (new_site) ma być wspólna (wpis jednej osoby na budowie wspólnej).
-	NewSiteShared bool `json:"new_site_shared"`
-	Crew          int  `json:"crew"`
-	CrewHost      int  `json:"crew_host"`
-	Days          int  `json:"days"` // tylko dla rozliczenia częściowego (partial)
-}
-
-func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		GroupID int64   `json:"group_id"`
-		Entry   entryIn `json:"entry"`
-	}
-	if !readBody(w, r, &body) {
-		return
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	st := b.inst[body.GroupID]
-	if st == nil {
-		fail(w, 404, "nieznany group_id")
-		return
-	}
-	in := body.Entry
-	if in.Date == "" {
-		in.Date = b.today()
-	}
-	if !dateRe.MatchString(in.Date) {
-		fail(w, 400, "niepoprawna data")
-		return
-	}
-	if in.Type == "" {
-		in.Type = core.TypeSolo
-	}
-	switch in.Type {
-	case core.TypeTogether, core.TypeAlone, core.TypeSolo, core.TypeSettlement:
-	case core.TypeJoint:
-		in.TargetID = 0
-	case core.TypePartial: // „Rozlicz X dni” — jak /rozlicz X w bocie
-		if old := st.FindEntry(in.ID); old != nil && old.Type == core.TypePartial {
-			if in.Days == 0 {
-				in.Days = old.Days
-			}
-			if in.Days < 1 || in.Days > 3660 {
-				fail(w, 400, "liczba dni do rozliczenia musi być od 1 do 3660")
-				return
-			}
-			break
-		}
-		lim := st.Balance
-		if lim < 0 {
-			lim = -lim
-		}
-		if lim == 0 {
-			fail(w, 400, "bilans wynosi 0 — nie ma czego rozliczać")
-			return
-		}
-		if in.Days < 1 || in.Days > lim {
-			fail(w, 400, fmt.Sprintf("liczba dni do rozliczenia musi być od 1 do %d", lim))
-			return
-		}
-	default:
-		fail(w, 400, "nieznany typ wpisu")
-		return
-	}
-	special := in.Type == core.TypeSettlement || in.Type == core.TypePartial
-	if in.Status == "" {
-		in.Status = core.StatusActive
-	}
-	if in.Status != core.StatusActive && in.Status != core.StatusAuto && in.Status != core.StatusCancelled {
-		fail(w, 400, "nieznany status")
-		return
-	}
-	actor := st.U1ID
-	if in.ActorID != nil {
-		actor = *in.ActorID
-	}
-	if in.Status == core.StatusActive && !special {
-		if c := core.EntryConflict(st, in.Date, in.Type, actor, in.ID, b.name); c != "" {
-			fail(w, 409, c)
-			return
-		}
-	}
-	crew := uint8(max(0, min(core.MaxCrew, in.Crew)))
-	crewHost := uint8(max(0, min(core.MaxCrew, in.CrewHost)))
-	if special {
-		crew, crewHost = 0, 0
-	}
-	if !core.IsJointDay(in.Type) {
-		crewHost = 0
-	}
-	if !special && in.Status != core.StatusCancelled {
-		if old := st.FindEntry(in.ID); old == nil || old.Date != in.Date {
-			if ls := core.LastSettlementDate(st); ls != "" && in.Date < ls {
-				fail(w, 400, "data wpisu jest sprzed ostatniego rozliczenia ("+ls+")")
-				return
-			}
-		}
-	}
-	note := strings.TrimSpace(in.Note)
-	var siteID uint16
-	if !special {
-		v := core.SiteViewForEntry(in.Type, actor, in.TargetID)
-		var site *core.Site
-		switch {
-		case strings.TrimSpace(in.NewSite) != "" && in.NewSiteShared:
-			site = st.GetOrCreateSharedSite(actor, in.NewSite)
-		case strings.TrimSpace(in.NewSite) != "":
-			site = st.GetOrCreateSiteIn(v, in.NewSite)
-		case in.SiteID != 0:
-			site = st.FindSite(in.SiteID)
-		case note != "":
-			site = st.GetOrCreateSiteIn(v, note)
-		}
-		if in.Type == core.TypeJoint && in.Status != core.StatusCancelled && (site == nil || !site.Shared) {
-			fail(w, 409, "wpis „wspólna budowa” wymaga budowy wspólnej")
-			return
-		}
-		if site != nil {
-			note = site.Name
-			siteID = site.ID
-			st.TouchSite(site)
-		}
-	}
-
-	target := st.FindEntry(in.ID)
-	isNew := target == nil
-	var curID string
-	wasSettlement := target != nil && target.Type == core.TypeSettlement && target.Status != core.StatusCancelled
-	var beforeDesc, beforeStatus string
-	if in.Type == core.TypePartial {
-		if target != nil && target.Type == core.TypePartial { // strony i opis zostają jak przy utworzeniu
-			actor, in.TargetID, note = target.ActorID, target.TargetID, target.Note
-		} else { // nowe: odrabia dłużnik na rzecz drugiej osoby (bilans > 0 ⇒ osoba 1 ma do odpracowania)
-			actor, in.TargetID = st.U1ID, st.U2ID
-			if st.Balance < 0 {
-				actor, in.TargetID = st.U2ID, st.U1ID
-			}
-			if note == "" {
-				note = "Rozliczenie częściowe z panelu WWW"
-			}
-		}
-	}
-	days := 0
-	if in.Type == core.TypePartial {
-		days = in.Days
-	}
-	if target != nil {
-		beforeDesc, beforeStatus = b.entryDesc(target, st), target.Status
-		curID = target.ID
-		target.Date, target.Type, target.Status = in.Date, in.Type, in.Status
-		target.ActorID, target.TargetID, target.Note, target.SiteID = actor, in.TargetID, note, siteID
-		target.Crew, target.CrewHost, target.Days = crew, crewHost, days
-		if in.Status != core.StatusAuto {
-			target.AutoPending = false
-		}
-	} else {
-		id := in.ID
-		if id == "" {
-			id = core.NewEntryID(b.Now(), actor)
-		}
-		st.Entries = append(st.Entries, core.Entry{ID: id, Date: in.Date, Time: b.Now().Format("15:04"), Type: in.Type, Status: in.Status,
-			ActorID: actor, TargetID: in.TargetID, Note: note, SiteID: siteID, Crew: crew, CrewHost: crewHost, Days: days, AutoPending: in.Status == core.StatusAuto})
-		curID = st.Entries[len(st.Entries)-1].ID
-	}
-	b.recalc(st)
-	if in.Type == core.TypeSettlement && in.Status != core.StatusCancelled && !wasSettlement {
-		b.send(st.GroupID, "⚖️ W panelu WWW zapisano rozliczenie bilansu ("+in.Date+").\nBilans: "+b.balanceText(st)+"\nNowy cykl liczymy od "+st.CycleStartDate+".", nil)
-		b.audit("panel", 0, st.GroupID, "rozliczenie", in.Date+", bilans po: "+b.balanceText(st))
-	} else {
-		cur := st.FindEntry(curID)
-		var msg string
-		switch {
-		case isNew:
-			msg = "🖥 Panel WWW — dodano wpis (" + in.Date + "): " + b.entryDesc(cur, st)
-		case in.Status == core.StatusCancelled && beforeStatus != core.StatusCancelled:
-			msg = "🖥 Panel WWW — cofnięto wpis (" + in.Date + "): " + beforeDesc
-		default:
-			msg = "🖥 Panel WWW — zmieniono wpis (" + in.Date + "): " + b.entryDesc(cur, st) + "\nByło: " + beforeDesc
-		}
-		b.send(st.GroupID, msg+"\nBilans: "+b.balanceText(st), nil)
-		b.audit("panel", 0, st.GroupID, "wpis", strings.TrimPrefix(msg, "🖥 Panel WWW — ")+" | bilans: "+b.balanceText(st))
-	}
-	b.save(st)
-	writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance})
 }
 
 func (b *Bot) apiDeleteEntry(w http.ResponseWriter, r *http.Request) {

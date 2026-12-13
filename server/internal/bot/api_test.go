@@ -528,3 +528,87 @@ func TestAPIHolidays(t *testing.T) {
 		t.Fatalf("zły rok: %d", code)
 	}
 }
+
+func TestStatePartsAndCharts(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	code, m, _ := e.http("GET", "/api/state?part=diag", nil)
+	if code != 200 || m["diag"] == nil || m["instances"] != nil {
+		t.Fatalf("part=diag: %d %v", code, m)
+	}
+	rec := httptest.NewRecorder()
+	e.b.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/state?part=data", nil))
+	etag := rec.Header().Get("ETag")
+	if rec.Code != 200 || etag == "" || strings.Contains(rec.Body.String(), `"diag"`) {
+		t.Fatalf("part=data: %d etag=%q", rec.Code, etag)
+	}
+	req := httptest.NewRequest("GET", "/api/state?part=data", nil)
+	req.Header.Set("If-None-Match", etag)
+	rec = httptest.NewRecorder()
+	e.b.Handler().ServeHTTP(rec, req)
+	if rec.Code != 304 {
+		t.Errorf("niezmieniony stan: %d, oczekiwano 304", rec.Code)
+	}
+
+	e.http("POST", "/api/site", map[string]any{"group_id": gid, "name": "Dom", "owner_id": bartI})
+	sid := e.b.inst[gid].Sites[0].ID
+	e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-09", "type": "alone", "actor_id": annaI, "target_id": bartI, "site_id": sid}})
+	code, m, _ = e.http("GET", "/api/charts?group_id="+strconv.FormatInt(gid, 10)+"&bucket=month", nil)
+	if code != 200 || len(m["buckets"].([]any)) != 1 || m["bucket"] != "month" {
+		t.Fatalf("charts: %d %v", code, m)
+	}
+	if code, _, _ = e.http("GET", "/api/charts?group_id="+strconv.FormatInt(gid, 10)+"&from=wczoraj", nil); code != 400 {
+		t.Errorf("zła data: %d", code)
+	}
+	if code, _, _ = e.http("GET", "/api/charts?group_id=1", nil); code != 404 {
+		t.Errorf("nieznana instancja: %d", code)
+	}
+}
+
+// BenchmarkAPIState — czas odpowiedzi /api/state przy dużej liczbie wpisów (serializacja pod blokadą b.mu).
+func BenchmarkAPIState(b *testing.B) {
+	for _, n := range []int{500, 5000} {
+		b.Run(strconv.Itoa(n)+"_wpisow", func(b *testing.B) {
+			e := newEnv(b)
+			st := e.setup()
+			for i := 0; i < n; i++ {
+				st.Entries = append(st.Entries, core.Entry{ID: "e" + strconv.Itoa(i), Date: "2026-12-10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive, Note: "notatka"})
+			}
+			h := e.b.Handler()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/state?part=data", nil))
+				if rec.Code != 200 {
+					b.Fatal(rec.Code)
+				}
+			}
+		})
+	}
+}
+
+func TestRejectsForeignOrigin(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	do := func(method, origin string) int {
+		req := httptest.NewRequest(method, "/api/entry/delete", strings.NewReader(`{"group_id":1,"id":"x"}`))
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		rec := httptest.NewRecorder()
+		e.b.Handler().ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if c := do("POST", "http://zlosliwa.example"); c != 403 {
+		t.Errorf("obcy Origin: %d, oczekiwano 403", c)
+	}
+	if c := do("POST", "http://example.com"); c == 403 { // httptest.NewRequest używa Host example.com
+		t.Errorf("własny Origin odrzucony: %d", c)
+	}
+	if c := do("POST", ""); c == 403 {
+		t.Errorf("brak Origin (curl) odrzucony: %d", c)
+	}
+	if c := do("GET", "http://zlosliwa.example"); c == 403 {
+		t.Errorf("GET nie jest blokowany: %d", c)
+	}
+}

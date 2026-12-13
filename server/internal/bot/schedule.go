@@ -88,15 +88,15 @@ func (b *Bot) CheckSchedule() {
 		case !st.RemindedT1 && nowMin >= t1:
 			st.RemindedT1, st.RemindedT = true, true
 			if m1 || m2 {
-				b.sendMenu(st, "Przypominam jeszcze raz — brak wpisu za dziś: "+b.missingNames(st, m1, m2)+".\nJeśli do "+minToHHMM(tAuto)+" nic nie zgłosicie, dopiszę dzień solo automatycznie.")
+				b.sendReminder(st, "Przypominam jeszcze raz — brak wpisu za dziś: "+b.missingNames(st, m1, m2)+".\nJeśli do "+minToHHMM(tAuto)+" nic nie zgłosicie, dopiszę dzień solo automatycznie.")
 			}
 			b.save(st)
 		case !st.RemindedT && nowMin >= tMin:
 			st.RemindedT = true
 			if m1 && m2 {
-				b.sendMenu(st, "Cześć "+b.name(st.U1ID)+" i "+b.name(st.U2ID)+"! 👷 Jak minął dzisiejszy dzień? Zgłoście wpis poniżej.")
+				b.sendReminder(st, "Cześć "+b.name(st.U1ID)+" i "+b.name(st.U2ID)+"! 👷 Jak minął dzisiejszy dzień? Zgłoście wpis poniżej.")
 			} else if m1 || m2 {
-				b.sendMenu(st, b.missingNames(st, m1, m2)+", jak minął Twój dzień? Brakuje dzisiejszego wpisu.")
+				b.sendReminder(st, b.missingNames(st, m1, m2)+", jak minął Twój dzień? Brakuje dzisiejszego wpisu.")
 			}
 			b.save(st)
 		}
