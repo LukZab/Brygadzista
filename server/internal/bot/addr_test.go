@@ -70,9 +70,9 @@ func TestSiteAddressFlow(t *testing.T) {
 		t.Fatalf("lista dla osoby spoza pary (adres bez linku): %q", e.api.lastText())
 	}
 
-	// /nawiguj: przyciski z linkami do budów z adresem
+	// /nawiguj: jedna budowa z adresem — od razu odpowiedź z linkiem; kilka — pytanie, które po wyborze staje się odpowiedzią
 	e.say(celiI, "/nawiguj")
-	if !strings.Contains(e.api.lastText(), "Dokąd nawigować?") {
+	if !strings.Contains(e.api.lastText(), "maps/dir/?api=1&destination=") {
 		t.Fatalf("nawiguj (jedna): %q", e.api.lastText())
 	}
 	e.b.mu.Lock()
@@ -82,5 +82,13 @@ func TestSiteAddressFlow(t *testing.T) {
 	e.say(celiI, "/nawiguj")
 	if !strings.Contains(e.api.lastText(), "Dokąd nawigować?") {
 		t.Fatalf("nawiguj (kilka): %q", e.api.lastText())
+	}
+	if _, ok := e.api.buttons()["Anuluj"]; !ok {
+		t.Fatalf("pytanie o cel ma „Anuluj”: %v", e.api.buttons())
+	}
+	qid := e.api.last().id
+	e.clickLast(celiI, "📍 Dom Y")
+	if !strings.Contains(e.api.lastText(), "ul. Krótka 1, Łódź") || !strings.Contains(e.api.lastText(), "maps/dir") || wasDeleted(e, qid) {
+		t.Fatalf("odpowiedź zamiast pytania: %q", e.api.lastText())
 	}
 }

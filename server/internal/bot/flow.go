@@ -308,7 +308,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	*a = await{}
 	b.save(st)
 	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+b.auditBalance(st))
-	b.edit(st.GroupID, pid, done, tg.Inline{{{Text: "↩️ Cofnij", Data: "k:u:" + eid}}})
+	b.edit(st.GroupID, pid, done, nil) // bez przycisku „Cofnij” pod wpisem (łatwo kliknąć przez pomyłkę); cofanie: „⋯ Więcej” albo /cofnij_wpis
 }
 
 func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID string) {
@@ -489,6 +489,10 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	if len(data) == 3 && strings.HasPrefix(data, "e:") {
 		b.handleMenuChoice(st, from, data[2], cq.ID)
+		return
+	}
+	if strings.HasPrefix(data, "g:") { // wybór budowy w pytaniu „Dokąd nawigować?”
+		b.handleNavCallback(st, cq)
 		return
 	}
 	if strings.HasPrefix(data, "m:") { // przycisk czynności z wiadomości menu: wiadomość znika, czynność zadaje własne pytanie
