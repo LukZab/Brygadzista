@@ -596,7 +596,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		*a = await{}
 		b.answer(cq.ID, "")
 		switch step {
-		case awSettleDays, awNewSite, awNewSiteKind, awEventDate, awEventTitle, awEventSite:
+		case awSettleDays, awNewSite, awNewSiteKind, awEventDate, awEventTitle, awEventWho, awEventSite:
 			b.edit(chat, mid, "Anulowane.", nil)
 		default:
 			b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /nowy_wpis.", nil)

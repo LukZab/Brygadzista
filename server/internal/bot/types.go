@@ -53,6 +53,7 @@ const (
 	awSettleDays  // liczba dni do rozliczenia częściowego
 	awEventDate   // „Zaplanuj dzień”: data wydarzenia
 	awEventTitle  // „Zaplanuj dzień”: nazwa wydarzenia
+	awEventWho    // „Zaplanuj dzień”: czyj dzień (osoba albo wszyscy)
 	awEventSite   // „Zaplanuj dzień”: budowa (opcjonalnie)
 )
 
@@ -73,6 +74,7 @@ type await struct {
 	sharedOnly      bool   // tylko budowy wspólne (przycisk „Wspólna budowa”)
 	crewSecond      bool   // joint: pytanie o pracowników drugiej osoby
 	eventTitle      string // „Zaplanuj dzień”: nazwa wydarzenia w toku
+	eventPerson     int64  // „Zaplanuj dzień”: czyj dzień (0 = wszyscy)
 }
 
 type pendingAction struct {

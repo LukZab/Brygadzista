@@ -202,45 +202,36 @@
 
     function renderAll() {
       renderInstanceSelector();
-      renderCalendar(); // rysuje też plan dni (onInstanceChanged)
+      renderCalendar();
     }
 
-    // ---- Plan dni („Zaplanuj dzień”): te same wydarzenia i te same przypomnienia co w bocie ----
+    // ---- Wydarzenia („Zaplanuj dzień”): dodawane w oknie „Nowy wpis” (rodzaj „Wydarzenie”), te same co w bocie ----
     function planSiteName(inst, id) {
       const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
       return s ? s.name : "";
     }
 
-    function renderPlan() {
-      const inst = getActiveInstance();
-      const box = document.getElementById("planList");
-      if (!inst) { box.innerHTML = ""; return; }
-      const today = formatDateYMD(new Date());
-      const sel = document.getElementById("planSite");
-      const keep = sel.value;
-      const psel = document.getElementById("planPerson");
-      const pkeep = psel.value;
+    function eventsOfDay(inst, ymd) { return (inst.events || []).filter((e) => e.date === ymd); }
+
+    // Listy „Czyj dzień” i „Budowa” w formularzu wydarzenia (dla aktywnej instancji).
+    function fillEventSelects() {
+      const inst = getActiveInstance() || {};
+      const psel = document.getElementById("planPerson"), ssel = document.getElementById("planSite");
+      const pkeep = psel.value, skeep = ssel.value;
       const people = [...new Set([inst.u1_id, inst.u2_id, ...(inst.members || [])].filter(Boolean).map(Number))];
-      psel.innerHTML = `<option value="0">👥 Cała grupa</option>` + people.map((u) => `<option value="${u}">${escapeHtml(userLabelById(u))}</option>`).join("");
+      psel.innerHTML = `<option value="0">👥 Wszyscy</option>` + people.map((u) => `<option value="${u}">${escapeHtml(userLabelById(u))}</option>`).join("");
+      ssel.innerHTML = `<option value="0">— bez budowy —</option>` + (inst.sites || []).map((s) => `<option value="${s.id}">${s.shared ? "🤝 " : ""}${escapeHtml(s.name)}</option>`).join("");
       if (pkeep) psel.value = pkeep;
-      sel.innerHTML = `<option value="0">— bez budowy —</option>` + (inst.sites || []).map((s) => `<option value="${s.id}">${s.shared ? "🤝 " : ""}${escapeHtml(s.name)}</option>`).join("");
-      if (keep) sel.value = keep;
-      const ev = (inst.events || []).filter((e) => e.date >= today);
-      if (!ev.length) { box.innerHTML = `<div class="hint">Brak zaplanowanych wydarzeń.</div>`; return; }
-      box.innerHTML = ev.map((e) => {
-        const site = planSiteName(inst, e.site_id);
-        return `<div class="day-entry-row"><div><div style="font-weight:700;">${escapeHtml(e.title)}</div><div style="color:var(--muted);">${escapeHtml(e.date)}${site ? " · budowa: " + escapeHtml(site) : ""}${e.created_by ? " · czyj dzień: " + escapeHtml(userLabelById(e.created_by)) : " · cała grupa"}</div></div>
-          <div style="display:flex;gap:6px;flex-shrink:0;"><button type="button" onclick='editPlan(${JSON.stringify(e.id)})'>Edytuj</button><button type="button" onclick='deletePlan(${JSON.stringify(e.id)})'>Usuń</button></div></div>`;
-      }).join("");
+      if (skeep) ssel.value = skeep;
     }
 
     let planPreviewSeq = 0;
     let planFormGroup = null;
     async function previewPlan() {
       const inst = getActiveInstance();
-      const date = document.getElementById("planDate").value;
+      const date = document.getElementById("entryDate").value;
       const out = document.getElementById("planPreview");
-      if (!inst || !date) { planPreviewSeq++; out.textContent = ""; return; }
+      if (!inst || !date || document.getElementById("entryMode").value !== "event") { planPreviewSeq++; out.textContent = ""; return; }
       const seq = ++planPreviewSeq;
       try {
         const r = await fetch(`/api/event/preview?group_id=${encodeURIComponent(inst.group_id)}&date=${encodeURIComponent(date)}`);
@@ -250,41 +241,53 @@
       } catch { if (seq === planPreviewSeq) out.textContent = ""; }
     }
 
-    function resetPlanForm() {
-      planPreviewSeq++; // spóźniona odpowiedź podglądu nie wypełni wyczyszczonego formularza
-      document.getElementById("planDate").value = "";
+    // Przełącznik „Wpis pracy” / „Wydarzenie”: pola wpisu pracy są ukryte dla wydarzenia i odwrotnie.
+    function onEntryModeChange() {
+      const ev = document.getElementById("entryMode").value === "event";
+      document.getElementById("workBlock").classList.toggle("hidden", ev);
+      document.getElementById("workActorField").classList.toggle("hidden", ev);
+      document.getElementById("eventBlock").classList.toggle("hidden", !ev);
+      document.getElementById("repeatLastBtn").classList.toggle("hidden", ev);
+      document.getElementById("formEntryHeading").textContent = ev ? (document.getElementById("editEventId").value ? "Edycja wydarzenia" : "Nowe wydarzenie") : (document.getElementById("editEntryId").value ? document.getElementById("formEntryHeading").textContent : "Nowy wpis");
+      if (ev) fillEventSelects();
+      previewPlan();
+    }
+
+    function setEntryMode(mode) {
+      document.getElementById("entryMode").value = mode;
+      onEntryModeChange();
+    }
+
+    function resetEventForm() {
+      document.getElementById("editEventId").value = "";
       document.getElementById("planTitle").value = "";
-      document.getElementById("planSite").value = "0";
       document.getElementById("planPerson").value = "0";
-      document.getElementById("planSave").dataset.id = "";
-      document.getElementById("planSave").textContent = "➕ Zaplanuj";
-      document.getElementById("planCancel").classList.add("hidden");
+      document.getElementById("planSite").value = "0";
+      planPreviewSeq++;
       document.getElementById("planPreview").textContent = "";
     }
 
-    function editPlan(id) {
-      const inst = getActiveInstance();
-      const e = inst && (inst.events || []).find((x) => Number(x.id) === Number(id));
+    function startEditEvent(id) {
+      const inst = getActiveInstance() || {};
+      const e = (inst.events || []).find((x) => Number(x.id) === Number(id));
       if (!e) return;
-      document.getElementById("planDate").value = e.date;
+      document.getElementById("editEntryId").value = "";
+      document.getElementById("entryDate").value = e.date;
+      setEntryMode("event");
+      document.getElementById("editEventId").value = String(e.id);
       document.getElementById("planTitle").value = e.title;
-      document.getElementById("planSite").value = String(e.site_id || 0);
       document.getElementById("planPerson").value = String(e.created_by || 0);
-      const btn = document.getElementById("planSave");
-      btn.dataset.id = String(e.id);
-      btn.textContent = "💾 Zapisz zmiany";
-      document.getElementById("planCancel").classList.remove("hidden");
+      document.getElementById("planSite").value = String(e.site_id || 0);
+      document.getElementById("formEntryHeading").textContent = "Edycja wydarzenia";
       previewPlan();
-      document.getElementById("planCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
-    async function savePlan() {
+    async function submitEventForm() {
       const inst = getActiveInstance();
       if (!inst) return;
-      const btn = document.getElementById("planSave");
       const body = {
-        group_id: Number(inst.group_id), id: Number(btn.dataset.id || 0),
-        date: document.getElementById("planDate").value,
+        group_id: Number(inst.group_id), id: Number(document.getElementById("editEventId").value || 0),
+        date: document.getElementById("entryDate").value,
         title: document.getElementById("planTitle").value,
         site_id: Number(document.getElementById("planSite").value || 0),
         person_id: Number(document.getElementById("planPerson").value || 0),
@@ -294,23 +297,25 @@
         const res = await fetch("/api/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.err || "Błąd zapisu wydarzenia");
-        resetPlanForm();
         await loadState("data").catch(() => {});
         renderAll();
+        renderModalDayEntries(body.date);
+        resetEntryForm();
         showToast("Zapisano wydarzenie");
       } catch (err) { showToast(err.message || "Nie udało się zapisać wydarzenia"); }
     }
 
-    async function deletePlan(id) {
+    async function deleteEvent(id, ymd) {
       const inst = getActiveInstance();
       if (!inst) return;
       try {
         const res = await fetch("/api/event/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), id: Number(id) }) });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.err || "Błąd usuwania");
-        if (document.getElementById("planSave").dataset.id === String(id)) resetPlanForm(); // usunięto wydarzenie otwarte w formularzu (renderAll go nie czyści)
         await loadState("data").catch(() => {});
+        if (document.getElementById("editEventId").value === String(id)) resetEntryForm(); // usunięto wydarzenie otwarte w formularzu
         renderAll();
+        renderModalDayEntries(ymd);
         showToast("Usunięto wydarzenie");
       } catch (err) { showToast(err.message || "Nie udało się usunąć wydarzenia"); }
     }
@@ -338,8 +343,8 @@
 
     function onInstanceChanged() {
       const inst = getActiveInstance() || {};
-      if (planFormGroup !== inst.group_id) { planFormGroup = inst.group_id; resetPlanForm(); } // formularz dotyczył poprzedniej instancji
-      renderPlan();
+      if (planFormGroup !== inst.group_id) { planFormGroup = inst.group_id; resetEventForm(); } // formularz wydarzenia dotyczył poprzedniej instancji
+      fillEventSelects();
       {
         const bal = Number(inst.balance ?? 0);
         document.getElementById("kpiBalance").textContent = String(Math.abs(bal));
@@ -427,13 +432,15 @@
           return `<div class="${cls}"><div style="font-weight:700;">${escapeHtml(item.note || "(bez nazwy budowy)")}</div><div style="font-size:0.72rem;opacity:0.8;">${escapeHtml(shortType)}</div></div>`;
         }).join("");
 
-        const planChips = (inst.events || []).filter((e) => e.date === ymd).map((e) => `<div class="entry-chip plan"><div style="font-weight:700;">📅 ${escapeHtml(e.title)}${e.created_by ? " · " + escapeHtml(userLabelById(e.created_by)) : ""}</div></div>`).join("");
+        const dayEvents = eventsOfDay(inst, ymd);
+        const planCount = dayEvents.length;
+        const planChips = dayEvents.map((e) => `<div class="entry-chip plan"><div style="font-weight:700;">📅 ${escapeHtml(e.title)}</div><div style="font-size:0.72rem;opacity:0.8;">Wydarzenie${e.created_by ? " · " + escapeHtml(userLabelById(e.created_by)) : ""}</div></div>`).join("");
 
         html += `
           <div class="day-cell ${isToday} ${isFree}" title="${holiday}" onclick="openDayModal('${ymd}')">
             <div class="day-head">
               <span>${d}</span>
-              <span style="font-size:0.7rem; color:var(--muted);">${dayItems.length ? dayItems.length : ""}</span>
+              <span style="font-size:0.7rem; color:var(--muted);">${dayItems.length + planCount ? dayItems.length + planCount : ""}</span>
             </div>
             ${holiday ? `<div class="day-holiday">${holiday}</div>` : ""}
             ${planChips}
@@ -820,14 +827,30 @@
     function renderModalDayEntries(ymd) {
       const inst = getActiveInstance() || { entries: [] };
       const items = (inst.entries || []).filter((e) => e.date === ymd);
+      const events = eventsOfDay(inst, ymd);
       const box = document.getElementById("modalDayEntries");
 
-      if (!items.length) {
-        box.innerHTML = `<div style="font-size:0.84rem; color:var(--muted);">Brak wpisów w tym dniu.</div>`;
+      if (!items.length && !events.length) {
+        box.innerHTML = `<div style="font-size:0.84rem; color:var(--muted);">Brak wpisów i wydarzeń w tym dniu.</div>`;
         return;
       }
 
-      box.innerHTML = items.map((e) => `
+      const evHtml = events.map((e) => {
+        const site = planSiteName(inst, e.site_id);
+        return `
+        <div class="day-entry-row">
+          <div>
+            <div style="font-weight:700;">📅 ${escapeHtml(e.title)}</div>
+            <div style="color:var(--muted);">Wydarzenie · ${e.created_by ? "dotyczy: " + escapeHtml(userLabelById(e.created_by)) : "dotyczy: wszystkich"}${site ? " · budowa: " + escapeHtml(site) : ""}</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button type="button" onclick='startEditEvent(${JSON.stringify(e.id)})'>Edytuj</button>
+            <button type="button" onclick='deleteEvent(${JSON.stringify(e.id)}, ${JSON.stringify(ymd)})'>Usuń</button>
+          </div>
+        </div>`;
+      }).join("");
+
+      box.innerHTML = evHtml + items.map((e) => `
         <div class="day-entry-row">
           <div>
             <div style="font-weight:700;">${escapeHtml(e.note || "(bez nazwy budowy)")}</div>
@@ -879,6 +902,9 @@
     }
 
     function startEditEntry(entry) {
+      resetEventForm();
+      document.getElementById("entryMode").value = "work";
+      onEntryModeChange();
       document.getElementById("formEntryHeading").textContent = `Edycja wpisu (${entry.id})`;
       document.getElementById("editEntryId").value = entry.id || "";
       document.getElementById("entryDate").value = entry.date || selectedDateStr;
@@ -894,6 +920,8 @@
     }
 
     function resetEntryForm() {
+      resetEventForm();
+      document.getElementById("entryMode").value = "work";
       document.getElementById("formEntryHeading").textContent = "Nowy wpis";
       document.getElementById("editEntryId").value = "";
       document.getElementById("entryDate").value = selectedDateStr;
@@ -906,9 +934,11 @@
       const own0 = crewOwnerOf(t0, inst0);
       document.getElementById("entryCrew").value = own0 === inst0.u1_id ? Number(inst0.crew_def_u1 || 0) : (own0 === inst0.u2_id ? Number(inst0.crew_def_u2 || 0) : 0);
       document.getElementById("entryCrewHost").value = 0;
+      onEntryModeChange();
     }
 
     async function submitEntryForm() {
+      if (document.getElementById("entryMode").value === "event") return submitEventForm();
       const inst = getActiveInstance();
       const gid = inst ? Number(inst.group_id || 0) : 0;
       if (!gid) { showToast("Najpierw skonfiguruj instancję (group_id)"); return; }
