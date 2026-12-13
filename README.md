@@ -159,7 +159,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem”, „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby) albo „🤝 Wspólna budowa” (potem „kto był”: jedna z osób albo „👥 Obaj”; lista pokazuje tylko budowy wspólne, bilans się nie zmienia); przycisk „🔁 Jak ostatnio” zapisuje na dziś wpis o tych samych parametrach co Twój ostatni wpis (typ, osoba, budowa, pracownicy); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
 | Wpisy | `/ostatni_wpis` | uprawnieni | ostatni wpis |
 | Wpisy | `/cofnij_wpis` | uprawnieni | cofnięcie ostatniego wpisu |
-| Wpisy | `/zaplanuj_dzien` | rozliczani | wydarzenie wpisane z wyprzedzeniem (do 366 dni naprzód; działa także w grupie bez wybranej pary — plan dni i jego przypomnienia nie zależą od wyboru osób rozliczanych): data (przycisk najbliższych dni albo wpisana: `18.12`, `18.12.2026`, `2026-12-18`) → nazwa → *(gdy są budowy)* opcjonalna budowa. Bot pyta, czyj to dzień (ja, dowolna znana osoba albo wszyscy), a przypomnienie mówi, kogo dotyczy. Przypomina w grupie **3 dni robocze** i **1 dzień (kalendarzowy)** przed, o godzinie wieczornego pytania; przypomnienie „1 dzień przed” wychodzi też w dzień wolny (np. w niedzielę przed poniedziałkowym wydarzeniem). Dni robocze liczy serwer tak jak pytanie dzienne: dni tygodnia instancji, święta ustawowe i własne dni wolne. W dniu wydarzenia pytanie wieczorne dopisuje „Dziś w planie” |
+| Wpisy | `/zaplanuj_dzien` | rozliczani | wydarzenie wpisane z wyprzedzeniem (do ok. 4 lat naprzód; działa także w grupie bez wybranej pary — plan dni i jego przypomnienia nie zależą od wyboru osób rozliczanych): data (przycisk najbliższych dni albo wpisana: `18.12`, `18.12.2026`, `2026-12-18`) → nazwa → *(gdy są budowy)* opcjonalna budowa. Bot pyta, czyj to dzień (ja, dowolna znana osoba albo wszyscy), a przypomnienie mówi, kogo dotyczy. Przypomina w grupie **3 dni robocze** i **1 dzień (kalendarzowy)** przed, o godzinie wieczornego pytania; przypomnienie „1 dzień przed” wychodzi też w dzień wolny (np. w niedzielę przed poniedziałkowym wydarzeniem). Dni robocze liczy serwer tak jak pytanie dzienne: dni tygodnia instancji, święta ustawowe i własne dni wolne. W dniu wydarzenia pytanie wieczorne dopisuje „Dziś w planie” |
 | Wpisy | `/plan_dni` | uprawnieni | nadchodzące wydarzenia z przyciskiem 🗑 (usuwa wydarzenie); to samo jest w panelu |
 | Wpisy | `/usun_historie` | rozliczani | usunięcie całej historii — zgoda obu |
 | Statystyki | `/statystyki [okres]` | uprawnieni | bieżący tydzień (od poniedziałku), miesiąc, kwartał lub rok, albo `/statystyki X` — ostatnie X dni: podział wpisów (razem / sam / solo), zmiana bilansu i dni robocze na budowach. Bez argumentu — przyciski okresu. Podsumowanie poprzedniego miesiąca bot nadal wysyła sam 1. dnia miesiąca od 9:00 (wyłączane per instancja) |
@@ -332,6 +332,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ---
 
 ## 13. Historia wersji
+
+### 2.9.4
+Plan dni: wydarzenie można ustawić do ok. 4 lat naprzód (wcześniej limit 366 dni uniemożliwiał wpisanie 29.02 najbliższego roku przestępnego).
 
 ### 2.9.3
 Klawiatura pod polem wpisywania w grupie bez wybranej pary ma teraz przyciski „📅 Plan dni” (otwiera „Zaplanuj dzień” i „Plan dni”) oraz „❓ Pomoc”; przyciski działają też dla osób spoza pary.

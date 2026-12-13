@@ -123,3 +123,12 @@ func TestDueRemindersSameDay(t *testing.T) {
 		t.Fatal("jedna wiadomość zamyka oba przypomnienia")
 	}
 }
+
+func TestValidateEventDateLeapDay(t *testing.T) {
+	if msg := ValidateEventDate("2028-02-29", "2026-12-13"); msg != "" {
+		t.Fatalf("29.02 najbliższego roku przestępnego powinno dać się zaplanować: %q", msg)
+	}
+	if msg := ValidateEventDate("2032-01-01", "2026-12-13"); msg == "" {
+		t.Fatal("zbyt odległa data powinna być odrzucona")
+	}
+}
