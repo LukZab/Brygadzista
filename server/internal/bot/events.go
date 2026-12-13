@@ -35,10 +35,9 @@ func (b *Bot) eventLine(st *core.Instance, e *core.Event) string {
 }
 
 // cmdPlanStart rozpoczyna dodawanie wydarzenia (/zaplanuj_dzien).
-func (b *Bot) cmdPlanStart(st *core.Instance, uid int64, participant bool) {
-	a := b.awFor(st, uid)
-	if !participant || a == nil {
-		b.send(st.GroupID, "Dzień planują tylko osoby rozliczane w tej grupie ("+b.name(st.U1ID)+" i "+b.name(st.U2ID)+").", nil)
+func (b *Bot) cmdPlanStart(st *core.Instance, uid int64) {
+	a := b.awAny(st, uid)
+	if a == nil {
 		return
 	}
 	*a = await{active: true, step: awEventDate, actor: uid}
@@ -237,4 +236,12 @@ func (b *Bot) eventsDayNote(st *core.Instance, today string) string {
 		return ""
 	}
 	return "\n📅 Dziś w planie:\n" + strings.Join(lines, "\n")
+}
+
+// planOnly — czy osoba spoza pary i administratora może to wysłać: planowanie dnia jest dla każdej osoby w grupie.
+func planOnly(kind int, cmd, data string, callback bool) bool {
+	if callback {
+		return data == "c" || strings.HasPrefix(data, "v:")
+	}
+	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/anuluj")
 }

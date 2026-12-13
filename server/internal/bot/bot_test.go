@@ -171,18 +171,21 @@ func (e *env) say(from int64, text string) {
 	e.uid++
 	u := e.user(from)
 	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, Message: &tg.Message{MessageID: e.uid + 1000, From: &u, Chat: tg.Chat{ID: gid, Type: "supergroup", Title: "Dziennik budowy"}, Date: e.now.Unix(), Text: text}})
+	e.b.bg.Wait()
 }
 
 func (e *env) priv(from int64, text string) {
 	e.uid++
 	u := e.user(from)
 	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, Message: &tg.Message{MessageID: e.uid + 1000, From: &u, Chat: tg.Chat{ID: from, Type: "private"}, Date: e.now.Unix(), Text: text}})
+	e.b.bg.Wait()
 }
 
 func (e *env) click(from int64, data string, mid int64) {
 	e.uid++
 	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: fmt.Sprint("cb", e.uid), From: e.user(from), Data: data,
 		Message: &tg.Message{MessageID: mid, Chat: tg.Chat{ID: gid, Type: "supergroup"}}}})
+	e.b.bg.Wait()
 }
 
 // clickLast klika przycisk o danej etykiecie w ostatniej wiadomości bota.
@@ -436,6 +439,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 			t.Errorf("/pomoc nie wymienia /%s", c.Name)
 		}
 	}
+	e.say(celiI, "/id") // znana osoba spoza pary
 	e.b.SyncCommands()
 	e.api.mu.Lock()
 	defer e.api.mu.Unlock()
@@ -446,17 +450,17 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if all := names("all_group_chats:0:0"); all != "id" {
+	if all := names("all_group_chats:0:0"); all != "anuluj,id" {
 		t.Fatalf("menu domyślne grupy (obcy): %s", all)
 	}
 	group := names(fmt.Sprintf("chat_member:%d:%d", gid, annaI))
-	if !strings.HasPrefix(group, "bilans,rozlicz,nowy_wpis,") || !strings.Contains(group, "zaplanuj_dzien") || strings.Contains(group, "wybierz_osoby") || strings.Contains(group, "aktualizuj") {
+	if !strings.HasPrefix(group, "bilans,nowy_wpis,") || strings.Contains(group, "rozlicz") || !strings.Contains(group, "zaplanuj_dzien") || strings.Contains(group, "wybierz_osoby") || strings.Contains(group, "aktualizuj") {
 		t.Fatalf("menu osoby rozliczanej: %s", group)
 	}
 	if bart := names(fmt.Sprintf("chat_member:%d:%d", gid, bartI)); bart != group {
 		t.Fatalf("menu drugiej osoby: %s", bart)
 	}
-	if cel := names(fmt.Sprintf("chat_member:%d:%d", gid, celiI)); cel != "" && cel != "id" {
+	if cel := names(fmt.Sprintf("chat_member:%d:%d", gid, celiI)); cel != "zaplanuj_dzien,plan_dni,anuluj,id" {
 		t.Fatalf("menu osoby spoza pary: %s", cel)
 	}
 	adm := names(fmt.Sprintf("chat_member:%d:%d", gid, admin))

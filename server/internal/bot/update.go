@@ -63,7 +63,7 @@ func (b *Bot) adoptGroup(id int64, title string) *core.Instance {
 	st.CycleStartDate = b.today()
 	b.inst[id] = st
 	b.save(st)
-	go b.SyncCommands() // menu administratora w nowej grupie
+	b.goBg(b.SyncCommands) // menu administratora w nowej grupie
 	return st
 }
 
@@ -209,7 +209,15 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		return
 	}
 	if !b.authorized(st, fromID) {
-		return // osoby spoza pary i admina: bot milczy
+		// osoby spoza pary i admina: bot milczy, poza planowaniem dnia (komendy /zaplanuj_dzien, /plan_dni, /anuluj
+		// i kolejne kroki wpisywane tekstem)
+		a := b.aw[awKey{st.GroupID, fromID}]
+		inPlan := a != nil && a.active && (a.step == awEventDate || a.step == awEventTitle)
+		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) {
+			return
+		}
+		b.upsertUser(fromID, fname)
+		b.noteMember(st, fromID)
 	}
 	if kind == 1 {
 		b.handleGroupCommand(st, fromID, cmd, arg)

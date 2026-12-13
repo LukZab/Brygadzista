@@ -45,7 +45,7 @@ func (b *Bot) apiChangeAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 	b.cfg.AdminID = in.UserID
 	b.saveCfg()
-	go b.SyncCommands()
+	b.goBg(b.SyncCommands)
 	if old != 0 {
 		b.send(old, "Administratorem Brygadzisty jest teraz "+b.name(in.UserID)+" (zmiana z panelu WWW). Nie masz już menu administracji.", nil)
 	}

@@ -181,3 +181,67 @@ func TestPlanDayPanelNeedsPair(t *testing.T) {
 		t.Fatalf("edycja istniejącego bez pary: %d", code)
 	}
 }
+
+func TestPlanDayForPersonOutsidePair(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	n := len(e.api.log)
+	e.say(celiI, "/bilans")
+	if len(e.api.log) != n {
+		t.Fatal("osoba spoza pary nie dostaje bilansu")
+	}
+	e.say(celiI, "/zaplanuj_dzien")
+	if !strings.Contains(e.api.lastText(), "na który dzień") {
+		t.Fatalf("planowanie dla osoby spoza pary: %q", e.api.lastText())
+	}
+	e.clickLast(celiI, "pt. 11.12")
+	e.say(celiI, "Wizyta geodety")
+	if len(st.Events) != 1 || st.Events[0].CreatedBy != celiI {
+		t.Fatalf("wydarzenie osoby spoza pary: %+v", st.Events)
+	}
+	e.say(celiI, "/plan_dni")
+	if !strings.Contains(e.api.lastText(), "Wizyta geodety") {
+		t.Fatalf("lista: %q", e.api.lastText())
+	}
+	// tekst spoza kroku planowania jest ignorowany
+	n = len(e.api.log)
+	e.say(celiI, "Hala X")
+	if len(e.api.log) != n {
+		t.Fatal("zwykły tekst osoby spoza pary jest ignorowany")
+	}
+}
+
+func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(annaI, "⚖️ Bilans")
+	if _, ok := e.api.buttons()["💸 Rozlicz"]; ok {
+		t.Fatalf("przy bilansie 0 nie ma „Rozlicz”: %v", e.api.buttons())
+	}
+	st.Entries = append(st.Entries, core.Entry{ID: "x", Date: "2026-12-09", Type: core.TypeAlone, Status: core.StatusActive, ActorID: annaI, TargetID: bartI})
+	e.b.mu.Lock()
+	e.b.recalc(st)
+	e.b.mu.Unlock()
+	e.say(annaI, "⚖️ Bilans")
+	if _, ok := e.api.buttons()["💸 Rozlicz"]; !ok {
+		t.Fatalf("przy niezerowym bilansie jest „Rozlicz”: %v (bilans %d)", e.api.buttons(), st.Balance)
+	}
+}
+
+func TestPanelClearHistoryAndSkipToday(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-09", "type": "alone", "actor_id": annaI, "target_id": bartI}})
+	if len(st.Entries) == 0 || st.Balance == 0 {
+		t.Fatalf("przygotowanie: %+v", st)
+	}
+	if code, _, _ := e.http("POST", "/api/day/skip", map[string]any{"group_id": gid}); code != 200 || !st.RemindedT || !st.AutoT2Done {
+		t.Fatalf("dziś bez pracy: %d %+v", code, st)
+	}
+	if code, m, _ := e.http("POST", "/api/history/clear", map[string]any{"group_id": gid}); code != 200 || m["removed"].(float64) < 1 || len(st.Entries) != 0 || st.Balance != 0 {
+		t.Fatalf("usunięcie historii: %d %v %+v", code, m, st)
+	}
+	if code, _, _ := e.http("POST", "/api/history/clear", map[string]any{"group_id": 12345}); code != 404 {
+		t.Fatalf("nieznana grupa: %d", code)
+	}
+}

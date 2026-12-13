@@ -398,7 +398,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	chat, mid, from, data := cq.Message.Chat.ID, cq.Message.MessageID, cq.From.ID, cq.Data
 	st := b.inst[chat]
-	if st == nil || !b.authorized(st, from) {
+	if st == nil || (!b.authorized(st, from) && !planOnly(0, "", data, true)) {
 		b.answer(cq.ID, "")
 		return
 	}
@@ -530,7 +530,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			b.recalc(st)
 		}
 		b.save(st)
-		go b.SyncCommands() // menu „/” zależy od wybranej pary
+		b.goBg(b.SyncCommands) // menu „/” zależy od wybranej pary
 		var txt string
 		var kb tg.Inline
 		if st.U1ID != 0 && st.U2ID != 0 {
@@ -586,7 +586,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 
-	a := b.awFor(st, from)
+	a := b.awAny(st, from)
 	if a == nil || !a.active || a.promptMsg != mid {
 		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /nowy_wpis.")
 		return

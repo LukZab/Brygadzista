@@ -833,6 +833,43 @@
       `).join("");
     }
 
+    async function postAction(path, okMsg) {
+      const inst = getActiveInstance();
+      if (!inst) return;
+      try {
+        const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id) }) });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.err || "Błąd");
+        await loadState("data").catch(() => {});
+        renderAll();
+        showToast(okMsg);
+      } catch (err) { showToast(err.message || "Nie udało się wykonać czynności"); }
+    }
+
+    // Jak w bocie: „🚫 Dziś bez pracy” i „/usun_historie” (w panelu bez zgody drugiej osoby; ogłaszane w grupie).
+    async function skipToday() {
+      if (await askConfirm("Dziś bez pracy: bot nie będzie przypominał ani dopisywał wpisu automatycznego na dziś. Kontynuować?", "Dziś bez pracy")) postAction("/api/day/skip", "Ok, dziś bez przypomnień");
+    }
+
+    async function clearHistory() {
+      if (await askConfirm("Usunąć WSZYSTKIE wpisy tej grupy i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
+    }
+
+    // „🔁 Jak ostatnio”: wypełnia formularz nowego wpisu parametrami ostatniego aktywnego wpisu wybranej osoby (data bez zmian).
+    function repeatLastEntry() {
+      const inst = getActiveInstance() || {};
+      const actor = Number(document.getElementById("entryActor").value || 0);
+      const kinds = ["together", "alone", "solo", "joint"];
+      const last = [...(inst.entries || [])].reverse().find((e) => Number(e.actor_id) === actor && (e.status || "active") === "active" && !e.auto_pending && kinds.includes(e.type));
+      if (!last) { showToast("Ta osoba nie ma jeszcze wpisu do powtórzenia"); return; }
+      const date = document.getElementById("entryDate").value;
+      startEditEntry(last);
+      document.getElementById("editEntryId").value = "";
+      document.getElementById("formEntryHeading").textContent = "Nowy wpis (jak ostatnio)";
+      document.getElementById("entryDate").value = date;
+      document.getElementById("entryStatus").value = "active";
+    }
+
     function startEditEntry(entry) {
       document.getElementById("formEntryHeading").textContent = `Edycja wpisu (${entry.id})`;
       document.getElementById("editEntryId").value = entry.id || "";

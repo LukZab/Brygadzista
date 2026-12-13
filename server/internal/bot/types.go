@@ -89,6 +89,7 @@ type awKey struct{ group, user int64 }
 // Bot — stan i obsługa.
 type Bot struct {
 	mu      sync.Mutex
+	bg      sync.WaitGroup // krótkie zadania w tle (synchronizacja menu „/”); testy czekają na nie, by uniknąć wyścigów
 	api     tg.API
 	store   Storage
 	cfg     *Config
@@ -96,6 +97,7 @@ type Bot struct {
 	aw      map[awKey]*await
 	pending map[int64]*pendingAction
 	kbSent  map[int64]bool
+	debt    map[int64]bool // czy bilans grupy jest niezerowy (ostatnio zsynchronizowane menu „/”)
 
 	Now      func() time.Time
 	PanelURL string
@@ -136,7 +138,7 @@ func New(api tg.API, store Storage, cfg *Config, instances []*core.Instance) *Bo
 		cfg.Groups = map[int64]string{}
 	}
 	b := &Bot{api: api, store: store, cfg: cfg, inst: map[int64]*core.Instance{}, aw: map[awKey]*await{},
-		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local", started: time.Now(), upd: &updState{}}
+		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, debt: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local", started: time.Now(), upd: &updState{}}
 	for _, in := range instances {
 		b.inst[in.GroupID] = in
 	}
@@ -174,9 +176,24 @@ func (b *Bot) saveCfg() {
 	}
 }
 
+// goBg uruchamia krótkie zadanie w tle.
+func (b *Bot) goBg(f func()) {
+	b.bg.Add(1)
+	go func() {
+		defer b.bg.Done()
+		f()
+	}()
+}
+
 func (b *Bot) recalc(st *core.Instance) {
 	core.Recalculate(st, b.Now())
 	b.checkBalanceAlert(st)
+	// menu „/” pokazuje „Rozlicz” tylko przy niezerowym bilansie — odśwież je, gdy bilans przechodzi przez zero
+	debt := st.Balance != 0
+	if prev, known := b.debt[st.GroupID]; !known || prev != debt {
+		b.debt[st.GroupID] = debt
+		b.goBg(b.SyncCommands)
+	}
 }
 
 // checkBalanceAlert powiadamia grupę, gdy |bilans| osiągnie ustawiony próg (raz; ponownie dopiero po spadku poniżej progu).
@@ -246,6 +263,20 @@ func (b *Bot) entryDesc(e *core.Entry, st *core.Instance) string {
 
 func (b *Bot) authorized(st *core.Instance, uid int64) bool {
 	return uid != 0 && (uid == st.U1ID || uid == st.U2ID || uid == b.cfg.AdminID)
+}
+
+// awAny — jak awFor, ale także dla osób spoza pary (planowanie dni jest dla każdej osoby w grupie).
+func (b *Bot) awAny(st *core.Instance, uid int64) *await {
+	if uid == 0 {
+		return nil
+	}
+	k := awKey{st.GroupID, uid}
+	a := b.aw[k]
+	if a == nil {
+		a = &await{}
+		b.aw[k] = a
+	}
+	return a
 }
 
 func (b *Bot) awFor(st *core.Instance, uid int64) *await {

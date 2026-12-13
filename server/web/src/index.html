@@ -46,6 +46,8 @@
         <div class="toolbar">
           <div class="toolbar-group">
             <button type="button" onclick="exportSelectedInstanceCsv()">📄 Eksport wpisów (CSV)</button>
+            <button type="button" onclick="skipToday()" title="Koniec przypomnień i wpisu automatycznego na dziś">🚫 Dziś bez pracy</button>
+            <button type="button" onclick="clearHistory()" title="Usuwa wszystkie wpisy i zaczyna nowy cykl">🧹 Usuń historię</button>
           </div>
 
           <div class="toolbar-group">
@@ -280,7 +282,10 @@
 
       <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;" />
 
-      <h3 id="formEntryHeading" style="margin:0 0 10px; font-size:0.95rem;">Nowy wpis</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;">
+        <h3 id="formEntryHeading" style="margin:0; font-size:0.95rem;">Nowy wpis</h3>
+        <button type="button" class="ghost" onclick="repeatLastEntry()" title="Wypełnij formularz jak ostatni wpis wybranej osoby">🔁 Jak ostatnio</button>
+      </div>
       <input type="hidden" id="editEntryId" />
 
       <div class="row-2">
