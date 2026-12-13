@@ -274,7 +274,7 @@ func (b *Bot) eventsDayNote(st *core.Instance, today string) string {
 // planOnly — czy osoba spoza pary i administratora może to wysłać: planowanie dnia jest dla każdej osoby w grupie.
 func planOnly(kind int, cmd, data string, callback bool) bool {
 	if callback {
-		return data == "c" || strings.HasPrefix(data, "v:")
+		return data == "c" || strings.HasPrefix(data, "v:") || data == "m:zaplanuj_dzien" || data == "m:plan_dni"
 	}
 	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/anuluj")
 }

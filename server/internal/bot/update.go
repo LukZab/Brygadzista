@@ -213,7 +213,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		// i kolejne kroki wpisywane tekstem)
 		a := b.aw[awKey{st.GroupID, fromID}]
 		inPlan := a != nil && a.active && (a.step == awEventDate || a.step == awEventTitle)
-		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) {
+		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) && !(kind == 0 && text == kbPlan) {
 			return
 		}
 		b.upsertUser(fromID, fname)

@@ -15,6 +15,7 @@ const (
 	grpStat   = "Statystyki"
 	grpBudowy = "Budowy"
 	grpPomoc  = "Pomoc"
+	grpPlan   = "Plan"
 	grpAdmin  = "Administracja"
 )
 
@@ -144,11 +145,19 @@ var kbGroups = [][2]string{
 	{"❓ Pomoc", grpPomoc},
 }
 
+// kbPlan — przycisk planowania dnia dla osób bez wybranej pary (przy parze plan jest w grupie „Wpisy”).
+const kbPlan = "📅 Plan dni"
+
+// planMenu — przyciski planowania dnia (dostępne dla każdej osoby w grupie).
+func planMenu() (string, tg.Inline) {
+	return "📅 Plan dni — co zrobić?", tg.Inline{{{Text: "📅 Zaplanuj dzień", Data: "m:zaplanuj_dzien"}, {Text: "📋 Plan dni", Data: "m:plan_dni"}}}
+}
+
 // replyKb — klawiatura grupy: bez wybranej pary osób większość przycisków nie miałaby jeszcze co robić, więc jest tylko Pomoc.
 func replyKb(st *core.Instance) tg.ReplyKB {
 	items := kbGroups
 	if st.U1ID == 0 || st.U2ID == 0 {
-		items = kbGroups[len(kbGroups)-1:]
+		items = [][2]string{{kbPlan, grpPlan}, kbGroups[len(kbGroups)-1]}
 	}
 	var kb tg.ReplyKB
 	for i := 0; i < len(items); i += 2 {
@@ -163,6 +172,9 @@ func replyKb(st *core.Instance) tg.ReplyKB {
 
 // groupForLabel zwraca grupę dla etykiety przycisku klawiatury ("" = to nie przycisk menu).
 func groupForLabel(text string) string {
+	if text == kbPlan {
+		return grpPlan
+	}
 	for _, it := range kbGroups {
 		if it[0] == text {
 			return it[1]
@@ -243,6 +255,11 @@ func privateHelp() string {
 func (b *Bot) sendGroupMenu(st *core.Instance, group string) {
 	if group == grpPomoc {
 		b.sendHelp(st)
+		return
+	}
+	if group == grpPlan {
+		text, kb := planMenu()
+		b.send(st.GroupID, text, kb)
 		return
 	}
 	text, kb := groupMenu(group, st)
