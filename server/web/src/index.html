@@ -121,6 +121,19 @@
       </div>
 
       <div class="card">
+        <h2>Hasło panelu</h2>
+        <div class="hint" id="passState" style="margin:-4px 0 12px;">-</div>
+        <div class="field" id="passOldBox" style="display:none;"><label for="passOld">Obecne hasło</label><input type="password" id="passOld" autocomplete="current-password" /></div>
+        <div class="field"><label for="passNew">Nowe hasło (min. 6 znaków)</label><input type="password" id="passNew" autocomplete="new-password" /></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="primary" onclick="savePassword(false)">Zapisz hasło</button>
+          <button type="button" class="danger" id="passRemove" style="display:none;" onclick="savePassword(true)">Usuń hasło</button>
+          <button type="button" class="ghost" id="passLogout" style="display:none;" onclick="logout()">Wyloguj</button>
+        </div>
+        <div class="hint">Zapomniane hasło usuniesz, pisząc do bota prywatnie /haslo_usun (tylko administrator).</div>
+      </div>
+
+      <div class="card">
         <h2>Osoby i administrator</h2>
         <div class="hint" style="margin:-4px 0 12px;">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu. Administrator dodaje bota do grup i wybiera, kto się rozlicza; nie musi być jedną z rozliczanych osób.</div>
         <div id="adminHint" class="hint" style="margin:0 0 10px;"></div>
@@ -332,6 +345,14 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <div id="loginBox" class="login-box hidden">
+    <form class="card" onsubmit="login(event)">
+      <h2>Hasło panelu</h2>
+      <div class="field"><input type="password" id="loginPass" autocomplete="current-password" /></div>
+      <div id="loginErr" class="hint" style="color:var(--bad);"></div>
+      <button type="submit" class="primary">Zaloguj</button>
+    </form>
+  </div>
 
   <script>
     //@include app.js

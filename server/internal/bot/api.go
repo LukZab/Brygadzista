@@ -39,6 +39,10 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("/", b.serveIndex)
 	mux.HandleFunc("GET /api/state", b.apiState)
 	mux.HandleFunc("GET /api/avatar", b.apiAvatar)
+	mux.HandleFunc("POST /api/login", b.apiLogin)
+	mux.HandleFunc("POST /api/logout", apiLogout)
+	mux.HandleFunc("GET /api/password", b.apiPasswordState)
+	mux.HandleFunc("POST /api/password", b.apiSetPassword)
 	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, r *http.Request) {
 		go b.RefreshAll()
 		writeJSON(w, 200, map[string]any{"ok": true})
@@ -67,7 +71,7 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("POST /api/system/update/check", b.apiUpdateCheck)
 	mux.HandleFunc("POST /api/system/update/apply", b.apiUpdateApply)
 	mux.HandleFunc("POST /api/system/restart", b.apiRestart)
-	return sameOriginOnly(mux)
+	return sameOriginOnly(b.requirePassword(mux))
 }
 
 // sameOriginOnly odrzuca żądania zmieniające dane (inne niż GET/HEAD) z nagłówkiem Origin innym niż adres panelu —

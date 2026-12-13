@@ -39,12 +39,61 @@
         .replace(/"/g, "&quot;");
     }
 
-    function showToast(msg) {
+    function showToast(msg, actionLabel, action) {
       const el = document.getElementById("toast");
       el.textContent = msg;
+      if (action) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = actionLabel;
+        btn.onclick = () => { el.classList.add("hidden"); action(); };
+        el.appendChild(btn);
+      }
       el.classList.remove("hidden");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add("hidden"), 3200);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), action ? 8000 : 3200);
+    }
+
+    // Panel z hasłem: odpowiedź 401 z API (poza samym logowaniem) pokazuje okno logowania.
+    const rawFetch = window.fetch.bind(window);
+    window.fetch = async (url, opts) => {
+      const res = await rawFetch(url, opts);
+      if (res.status === 401 && String(url) !== "/api/login") document.getElementById("loginBox").classList.remove("hidden");
+      return res;
+    };
+
+    async function login(ev) {
+      ev.preventDefault();
+      const res = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: document.getElementById("loginPass").value }) });
+      if (res.ok) { location.reload(); return; }
+      document.getElementById("loginErr").textContent = "Błędne hasło";
+    }
+
+    async function logout() {
+      await fetch("/api/logout", { method: "POST" });
+      location.reload();
+    }
+
+    async function loadPasswordState() {
+      try {
+        const res = await fetch("/api/password");
+        if (!res.ok) return;
+        const set = !!(await res.json()).set;
+        document.getElementById("passState").textContent = set ? "Panel jest chroniony hasłem." : "Panel nie ma hasła — każdy w sieci lokalnej może z niego korzystać.";
+        for (const id of ["passOldBox", "passRemove", "passLogout"]) document.getElementById(id).style.display = set ? "" : "none";
+      } catch {}
+    }
+
+    async function savePassword(remove) {
+      const next = remove ? "" : document.getElementById("passNew").value;
+      if (!remove && !next) { showToast("Wpisz nowe hasło"); return; }
+      if (remove && !(await askConfirm("Usunąć hasło? Panel będzie otwarty dla każdego w sieci lokalnej.", "Usuń", true))) return;
+      const res = await fetch("/api/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ old: document.getElementById("passOld").value, new: next }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.err || "Nie udało się zapisać hasła"); return; }
+      document.getElementById("passOld").value = document.getElementById("passNew").value = "";
+      showToast(remove ? "Hasło usunięte" : "Hasło zapisane");
+      loadPasswordState();
     }
 
     function ensureSixUsers(rawUsers) {
@@ -93,6 +142,7 @@
       if (tab === "config" || tab === "system") {
         renderConfigForm();
       }
+      if (tab === "config") loadPasswordState();
       if (tab === "system") {
         refreshDiagnostics(true);
         loadDiag(true);
@@ -806,6 +856,7 @@
       const inst = getActiveInstance();
       const gid = inst ? Number(inst.group_id || 0) : 0;
       if (!gid || !entryId) return;
+      const removed = (inst.entries || []).find((e) => e.id === entryId);
 
       try {
         const res = await fetch("/api/entry/delete", {
@@ -820,10 +871,27 @@
         if (document.getElementById("editEntryId").value === entryId) resetEntryForm();
         renderAll();
         renderModalDayEntries(ymd);
-        showToast("Usunięto wpis, przeliczono bilans i zaktualizowano kopię");
+        const msg = "Usunięto wpis, przeliczono bilans i zaktualizowano kopię";
+        if (removed && removed.type !== "settlement" && removed.type !== "partial") showToast(msg, "Cofnij", () => restoreEntry(gid, removed));
+        else showToast(msg);
       } catch (err) {
         showToast(err.message || "Nie udało się usunąć wpisu");
       }
+    }
+
+    // „Cofnij” po usunięciu: zapisuje ten sam wpis (to samo id) jeszcze raz.
+    async function restoreEntry(gid, e) {
+      const entry = { id: e.id, date: e.date, type: e.type, status: e.status, actor_id: e.actor_id, target_id: e.target_id,
+        crew: e.crew || 0, crew_host: e.crew_host || 0, site_id: e.site_id || 0, note: e.note || "" };
+      try {
+        const res = await fetch("/api/entry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: gid, entry }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.err || "Nie udało się przywrócić wpisu"); return; }
+        await loadState("data").catch(() => {});
+        renderAll();
+        renderModalDayEntries(e.date);
+        showToast("Przywrócono wpis");
+      } catch { showToast("Brak połączenia z urządzeniem"); }
     }
 
     async function exportSelectedInstanceCsv() {

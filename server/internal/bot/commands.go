@@ -351,6 +351,9 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 	switch cmd {
 	case "/przeglad_grup":
 		b.send(from, b.adminOverview(), nil)
+	case "/haslo_usun": // zapomniane hasło panelu; celowo poza menu
+		b.removePanelPassword()
+		b.send(from, "Hasło panelu WWW usunięte. Panel otwiera się bez logowania; nowe ustawisz w Konfiguracji.", nil)
 	case "/pomoc":
 		b.send(from, b.adminOverview()+"\n\n"+privateHelp(), privateKb())
 	case "/menu":

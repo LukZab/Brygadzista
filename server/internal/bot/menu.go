@@ -139,7 +139,7 @@ func groupMenu(group string) (string, tg.Inline) {
 	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
 	switch group {
 	case grpBilans:
-		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż", "m:bilans"), btn("💸 Rozlicz", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj", "m:rozlicz")}}
+		return "⚖️ Bilans — co zrobić?\n💸 Rozlicz odejmuje podaną liczbę dni, 0️⃣ Wyzeruj sprowadza bilans do zera (jedno i drugie za zgodą obu osób).", tg.Inline{{btn("📊 Pokaż", "m:bilans"), btn("💸 Rozlicz", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj", "m:rozlicz")}}
 	case grpWpisy:
 		return "📝 Wpisy — co zrobić?", tg.Inline{
 			{btn("➕ Dodaj nowy", "m:nowy_wpis"), btn("🕘 Pokaż ostatni", "m:ostatni_wpis")},

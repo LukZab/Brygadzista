@@ -326,6 +326,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.9.0
+Opcjonalne hasło panelu (*Konfiguracja → Hasło panelu*): po ustawieniu API wymaga zalogowania; skrót hasła jest w bazie i nie trafia do kopii ZIP. Zapomniane hasło administrator usuwa komendą `/haslo_usun` w czacie prywatnym z botem. Po usunięciu wpisu w panelu przez 8 s można go przywrócić („Cofnij”). Menu „Bilans” w bocie wyjaśnia różnicę między „Rozlicz” a „Wyzeruj”. `flow.go` podzielony na mniejsze pliki, testy zdjęć, aktualizacji systemu i programu głównego.
+
 ### 2.8.0
 Ochrona przed CSRF: POST z obcym nagłówkiem `Origin` jest odrzucany. Panel: nowe zakładki „🏗 Budowy” i „📈 Statystyki” (wybór instancji i „➕ Nowy wpis” nad wszystkimi zakładkami poza Konfiguracją i System; na telefonie pływający przycisk ＋ do szybkiego wpisu); wykresy w Statystykach (słupki dni roboczych w tygodniach lub miesiącach, udział rodzajów wpisów, trend bilansu) rysowane jako SVG z danych serwera (`GET /api/charts?group_id=&bucket=week|month&from=&to=`). Lżejsze odświeżanie: `GET /api/state?part=data` (z ETag, bez diagnostyki) po zapisach i `?part=diag` do odpytywania diagnostyki. Kod: źródła panelu w `web/src` (HTML, CSS, JS osobno) składane do jednego `index.html` poleceniem `go run ./cmd/buildpanel` (wdrożenie bez zmian); walidacja wpisu z panelu (pracownicy, rozliczenie częściowe, data sprzed rozliczenia) wydzielona do `core/validate.go`, obsługa wpisów w `api_entry.go`; testy klienta Telegrama (`httptest`) i benchmarki zapisu stanu (5000 wpisów: ok. 5 ms zapisu, ok. 5 ms odpowiedzi `/api/state`), więc przebudowa zapisu stanu na tabelę wpisów nie jest potrzebna. Bot: przypomnienia mają przycisk „🚫 Dziś bez pracy” — wyłącza dalsze przypomnienia i wpis automatyczny na dziś.
 
