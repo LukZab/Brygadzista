@@ -145,11 +145,11 @@ func (b *Bot) handlePlanText(st *core.Instance, a *await, text string) bool {
 	case awEventDate:
 		d, err := core.ParsePlanDate(text, b.today())
 		if err != nil {
-			b.send(st.GroupID, "Nie rozumiem daty „"+strings.TrimSpace(text)+"”. Napisz np. 18.12 albo 18.12.2026 (albo /anuluj).", nil)
+			b.sendTemp(st.GroupID, "Nie rozumiem daty „"+strings.TrimSpace(text)+"”. Napisz np. 18.12 albo 18.12.2026 (albo /anuluj).", nil)
 			return true
 		}
 		if msg := core.ValidateEventDate(d, b.today()); msg != "" {
-			b.send(st.GroupID, msg+" Napisz inną datę albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, msg+" Napisz inną datę albo /anuluj.", nil)
 			return true
 		}
 		a.targetDate = d
@@ -158,7 +158,7 @@ func (b *Bot) handlePlanText(st *core.Instance, a *await, text string) bool {
 	case awEventTitle:
 		t := core.TruncateName(strings.TrimSpace(text), core.MaxEventTitle)
 		if core.NormalizeName(t) == "" {
-			b.send(st.GroupID, "Napisz nazwę wydarzenia albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, "Napisz nazwę wydarzenia albo /anuluj.", nil)
 			return true
 		}
 		a.eventTitle = t
