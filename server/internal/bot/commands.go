@@ -604,14 +604,11 @@ func (b *Bot) sortedInstances() []*core.Instance {
 	return out
 }
 
-// lastSettleLine — dopisek pod /bilans: data ostatniego rozliczenia i podpowiedź, jak rozliczyć.
+// lastSettleLine — dopisek pod /bilans: data ostatniego rozliczenia.
 func (b *Bot) lastSettleLine(st *core.Instance) string {
 	line := ""
 	if ls := core.LastSettlementDate(st); ls != "" {
 		line = "\nOstatnie rozliczenie: " + ls
-	}
-	if st.Balance != 0 {
-		line += "\nRozlicz: /rozlicz (na 0) albo /rozlicz X (X dni)."
 	}
 	return line
 }
