@@ -467,6 +467,23 @@ func TestReadmeListsAllCommands(t *testing.T) {
 	}
 }
 
+func TestNoWorkToday(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	e.clickLast(annaI, "🚫 Dziś bez pracy")
+	if !strings.Contains(e.api.lastText(), "dziś bez pracy") {
+		t.Fatalf("potwierdzenie: %q", e.api.lastText())
+	}
+	n := len(e.api.log)
+	e.now = time.Date(2026, 12, 10, 22, 30, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if len(e.api.log) != n || len(st.Entries) != 0 {
+		t.Fatalf("po „bez pracy” brak przypomnień i wpisów automatycznych: %d wpisów", len(st.Entries))
+	}
+}
+
 func TestSchedule(t *testing.T) {
 	e := newEnv(t) // czwartek 2026-12-10
 	st := e.setup()

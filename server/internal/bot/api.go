@@ -1,6 +1,8 @@
 package bot
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -42,6 +44,7 @@ func (b *Bot) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /api/config", b.apiPostConfig)
 	mux.HandleFunc("GET /api/holidays", apiHolidays)
+	mux.HandleFunc("GET /api/charts", b.apiCharts)
 	mux.HandleFunc("POST /api/token/reveal", b.apiRevealToken)
 	mux.HandleFunc("POST /api/admin/change", b.apiChangeAdmin)
 	mux.HandleFunc("GET /api/audit.csv", b.apiAuditExport)
@@ -128,9 +131,12 @@ func maskToken(t string) string {
 	return "••••" + t[len(t)-4:]
 }
 
+// apiState zwraca stan panelu. ?part=data — tylko dane (grupy, osoby, instancje; z ETag, więc niezmieniony stan to 304),
+// ?part=diag — tylko lekka diagnostyka do odpytywania; bez parametru — całość.
 func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	part := r.URL.Query().Get("part")
 	groups := []map[string]any{}
 	gids := make([]int64, 0, len(b.cfg.Groups))
 	for g := range b.cfg.Groups {
@@ -170,11 +176,58 @@ func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	if b.cfg.AdminID == 0 {
 		diag["pair_code"] = b.pairCode
 	}
-	writeJSON(w, 200, map[string]any{
-		"admin_id": b.cfg.AdminID, "tg_token_hint": maskToken(b.cfg.TgToken),
-		"groups": groups, "diag": diag, "users": users,
-		"instances": insts,
-	})
+	out := map[string]any{"admin_id": b.cfg.AdminID, "tg_token_hint": maskToken(b.cfg.TgToken)}
+	switch part {
+	case "diag":
+		out["diag"] = diag
+	case "data":
+		out["groups"], out["users"], out["instances"] = groups, users, insts
+		body, err := json.Marshal(out)
+		if err != nil {
+			fail(w, 500, "błąd serializacji")
+			return
+		}
+		sum := sha256.Sum256(body)
+		etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Cache-Control", "no-cache")
+		if r.Header.Get("If-None-Match") == etag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write(body)
+		return
+	default:
+		out["groups"], out["diag"], out["users"], out["instances"] = groups, diag, users, insts
+	}
+	writeJSON(w, 200, out)
+}
+
+// apiCharts — agregaty do wykresów: ?group_id=&bucket=week|month&from=&to= (daty RRRR-MM-DD, puste = bez granicy).
+func (b *Bot) apiCharts(w http.ResponseWriter, r *http.Request) {
+	gid, err := strconv.ParseInt(r.URL.Query().Get("group_id"), 10, 64)
+	if err != nil {
+		fail(w, 400, "brak group_id")
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	st := b.inst[gid]
+	if st == nil {
+		fail(w, 404, "nieznana instancja")
+		return
+	}
+	from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to")
+	for _, d := range []string{from, to} {
+		if d != "" {
+			if _, err := time.Parse("2006-01-02", d); err != nil {
+				fail(w, 400, "data w formacie RRRR-MM-DD")
+				return
+			}
+		}
+	}
+	writeJSON(w, 200, core.BuildCharts(st, from, to, r.URL.Query().Get("bucket")))
 }
 
 func (b *Bot) apiAvatar(w http.ResponseWriter, r *http.Request) {

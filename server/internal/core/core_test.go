@@ -351,3 +351,35 @@ func TestConvertLegacySettingsDetail(t *testing.T) {
 		t.Fatalf("dni: %s %s %s", DaysMaskText(62), DaysMaskText(0b11111110), DaysMaskText(0b10100))
 	}
 }
+
+func TestBuildCharts(t *testing.T) {
+	st := NewInstance(1)
+	st.U1ID, st.U2ID = 10, 20
+	st.Entries = []Entry{
+		{ID: "a", Date: "2026-12-07", Type: TypeTogether, ActorID: 10, TargetID: 10, SiteID: 1, Crew: 1},
+		{ID: "b", Date: "2026-12-09", Type: TypeSolo, ActorID: 20, SiteID: 1},
+		{ID: "c", Date: "2026-12-14", Type: TypeJoint, ActorID: 10, SiteID: 2},
+		{ID: "d", Date: "2026-12-15", Type: TypeAlone, ActorID: 10, TargetID: 20, SiteID: 1, Status: StatusCancelled},
+	}
+	Recalculate(st, time.Time{})
+	c := BuildCharts(st, "", "", "week")
+	if len(c.Buckets) != 2 || c.Buckets[0].Start != "2026-12-07" || c.Buckets[1].Start != "2026-12-14" {
+		t.Fatalf("tygodnie: %+v", c.Buckets)
+	}
+	// together: gospodarz 10 (1) + gość 20 z 1 pracownikiem (2); solo 20 (1)
+	if b := c.Buckets[0]; b.P1 != 1 || b.P2 != 3 || b.Wpisow != 2 {
+		t.Errorf("tydzień 1: %+v", b)
+	}
+	if b := c.Buckets[1]; b.P1 != 1 || b.P2 != 1 || b.Joint != 2 {
+		t.Errorf("tydzień 2: %+v", b)
+	}
+	if c.Kinds.Together != 1 || c.Kinds.Solo != 1 || c.Kinds.Joint != 1 || c.Kinds.Alone != 0 {
+		t.Errorf("rodzaje: %+v", c.Kinds)
+	}
+	if m := BuildCharts(st, "", "", "month"); len(m.Buckets) != 1 || m.Buckets[0].Start != "2026-12-01" {
+		t.Errorf("miesiąc: %+v", m.Buckets)
+	}
+	if n := len(c.Balance); n != 3 { // cofnięty wpis pominięty
+		t.Errorf("punkty bilansu: %d", n)
+	}
+}

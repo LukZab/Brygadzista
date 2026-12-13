@@ -47,6 +47,15 @@ func (b *Bot) dayPickerKb(st *core.Instance) tg.Inline {
 	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
 }
 
+// reminderKb — menu z przypomnienia: jak zwykłe menu plus „Dziś bez pracy” (wyłącza dalsze przypomnienia i wpis automatyczny na dziś).
+func (b *Bot) reminderKb() tg.Inline {
+	return append(b.menuKb(), []tg.Button{{Text: "🚫 Dziś bez pracy", Data: "e:x"}})
+}
+
+func (b *Bot) sendReminder(st *core.Instance, text string) {
+	b.send(st.GroupID, text, b.reminderKb())
+}
+
 func (b *Bot) sendMenu(st *core.Instance, text string) {
 	b.send(st.GroupID, text, b.menuKb())
 }
@@ -410,6 +419,17 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		*a = await{active: true, step: awDay, actor: from, promptMsg: mid}
 		b.answer(cq.ID, "")
 		b.edit(chat, mid, b.name(from)+", za który dzień dopisać wpis? (do "+strconv.Itoa(maxBackDays)+" dni wstecz)", kb)
+		return
+	}
+	if data == "e:x" { // dziś bez pracy: koniec przypomnień i bez wpisu automatycznego
+		if st.U1ID == 0 || st.U2ID == 0 || !st.IsParticipant(from) {
+			b.answer(cq.ID, "Tylko osoby rozliczane w tej grupie.")
+			return
+		}
+		st.RemindedT, st.RemindedT1, st.AutoT2Done = true, true, true
+		b.save(st)
+		b.answer(cq.ID, "Ok, dziś bez przypomnień.")
+		b.edit(chat, mid, "🚫 "+b.name(from)+": dziś bez pracy — nie przypominam i nie dopisuję wpisu automatycznego. Jeśli jednak pracowaliście, dodaj wpis z menu /menu.", nil)
 		return
 	}
 	if data == "e:r" { // powtórz własny ostatni wpis na dziś

@@ -321,6 +321,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
+### 2.8.0
+Panel: nowe zakładki „🏗 Budowy” i „📈 Statystyki” (wybór instancji i „➕ Nowy wpis” nad wszystkimi zakładkami poza Konfiguracją i System; na telefonie pływający przycisk ＋ do szybkiego wpisu); wykresy w Statystykach (słupki dni roboczych w tygodniach lub miesiącach, udział rodzajów wpisów, trend bilansu) rysowane jako SVG z danych serwera (`GET /api/charts?group_id=&bucket=week|month&from=&to=`). Lżejsze odświeżanie: `GET /api/state?part=data` (z ETag, bez diagnostyki) po zapisach i `?part=diag` do odpytywania diagnostyki. Bot: przypomnienia mają przycisk „🚫 Dziś bez pracy” — wyłącza dalsze przypomnienia i wpis automatyczny na dziś.
+
 ### 2.7.1
 Panel: Dziennik zmian przewija się do dołu jak log (najnowsze wpisy na dole, widok zostaje na końcu, „Wczytaj starsze” nad listą); własne okienko potwierdzenia zamiast `confirm()`. Bot: pod zapisanym wpisem przycisk „↩️ Cofnij” (autor lub administrator).
 
