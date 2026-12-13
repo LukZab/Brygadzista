@@ -494,8 +494,8 @@
       renderSitesCard();
       refreshTypeOptions();
       const ia = document.getElementById("instAvatar"); if (ia) ia.innerHTML = avImg(inst.group_id, 30, false);
-      document.getElementById("kpiSchedule").textContent =
-        `pytam o ${inst.prompt_time || "20:00"}, powiadamiam o ${inst.event_time || "07:00"}`;
+      document.getElementById("kpiSchedule").innerHTML =
+        `pytam o ${escapeHtml(inst.prompt_time || "20:00")}<br>powiadamiam o ${escapeHtml(inst.event_time || "07:00")}`;
       renderCalendar();
     }
 
