@@ -409,7 +409,7 @@ func TestPartialSettlement(t *testing.T) {
 	}
 	// przycisk „Rozlicz” pyta o liczbę dni, odpowiedź tekstem
 	e.say(bartI, "⚖️ Bilans")
-	e.clickLast(bartI, "💸 Rozlicz")
+	e.clickLast(bartI, "💸 Rozlicz dni")
 	e.say(bartI, "1")
 	e.clickLast(annaI, "✅ Zgoda")
 	if st.Balance != 0 {
@@ -438,12 +438,12 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 		t.Fatalf("klawiatura grup: %v", e.api.last().markup)
 	}
 	e.say(annaI, "📝 Wpisy")
-	for _, l := range []string{"➕ Nowy wpis", "🕘 Ostatni wpis", "↩️ Cofnij wpis", "🧹 Usuń historię", kbBack} {
+	for _, l := range []string{"➕ Dodaj wpis", "🕘 Pokaż ostatni wpis", "↩️ Cofnij ostatni wpis", "🧹 Usuń historię grupy", kbBack} {
 		if _, ok := e.api.buttons()[l]; !ok {
 			t.Fatalf("brak %q w menu Wpisy: %v", l, e.api.buttons())
 		}
 	}
-	e.clickLast(annaI, "➕ Nowy wpis")
+	e.clickLast(annaI, "➕ Dodaj wpis")
 	if _, ok := e.api.buttons()["👥 Razem"]; !ok {
 		t.Fatalf("Dodaj nowy otwiera wybór rodzaju wpisu: %q", e.api.lastText())
 	}
@@ -508,7 +508,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 	e.say(bartI, "/id")
 	e.b.SyncCommands()
 	e.say(admin, "/menu")
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) != 2 || len(kb[0]) != 2 || kb[0][0] != "📅 Plan dni" || kb[0][1] != "🗒 Notatnik" || kb[1][0] != "❓ Pomoc" {
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) != 3 || len(kb[0]) != 2 || kb[0][0] != "📅 Zaplanuj dzień" || kb[0][1] != "📋 Pokaż plan dni" || kb[1][0] != "➕ Dodaj notatkę" || kb[1][1] != "🗒 Pokaż notatki" || kb[2][0] != "❓ Pomoc" {
 		t.Fatalf("klawiatura bez pary: %v", e.api.last().markup)
 	}
 	e.api.mu.Lock()
