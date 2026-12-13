@@ -802,14 +802,19 @@ func TestAdminPrivateMenuButtons(t *testing.T) {
 		t.Fatalf("brak klawiatury po sparowaniu: %#v", e.api.last().markup)
 	}
 	e.priv(admin, "/start")
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 || kb[0][0] != kbPrivAdmin {
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 || kb[0][0] != "📋 Przegląd grup" {
 		t.Fatalf("brak klawiatury w czacie prywatnym: %#v", e.api.last().markup)
 	}
-	e.priv(admin, kbPrivAdmin)
-	btns := e.api.buttons()
-	for _, want := range []string{"📋 Przegląd grup", "🔄 Odśwież dane", "⬆️ Aktualizuj", "🆔 Moje ID", kbBack} {
-		if _, ok := btns[want]; !ok {
-			t.Fatalf("podmenu administracji bez %s: %v", want, btns)
+	kb, _ := e.api.last().markup.(tg.ReplyKB)
+	for _, want := range []string{"📋 Przegląd grup", "🔄 Odśwież dane", "⬆️ Aktualizuj", "🆔 Moje ID", kbPrivHelp} {
+		found := false
+		for _, row := range kb {
+			for _, l := range row {
+				found = found || l == want
+			}
+		}
+		if !found {
+			t.Fatalf("klawiatura administracji bez %s: %v", want, kb)
 		}
 	}
 	e.priv(admin, "🆔 Moje ID")
@@ -825,7 +830,7 @@ func TestAdminPrivateMenuButtons(t *testing.T) {
 	}
 	// obcy nie dostaje menu ani nie uruchamia czynności
 	n := len(e.api.log)
-	e.priv(annaI, kbPrivAdmin)
+	e.priv(annaI, "📋 Przegląd grup")
 	e.uid++
 	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "q", From: e.user(annaI), Data: "a:przeglad_grup",
 		Message: &tg.Message{MessageID: 1, Chat: tg.Chat{ID: annaI, Type: "private"}}}})

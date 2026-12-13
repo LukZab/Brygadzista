@@ -33,6 +33,7 @@ func TestKeyboardRefreshAndButtonDelete(t *testing.T) {
 	// druga osoba → układ się zmienia → kolejne odświeżenie kasuje poprzednią wiadomość
 	before := len(e.api.deleted)
 	e.say(admin, "/wybierz_osoby")
+	e.clickLast(admin, "Zmień wybór")
 	e.clickLast(admin, "Anna")
 	e.clickLast(admin, "Bartek")
 	if st.KbHash == h1 {

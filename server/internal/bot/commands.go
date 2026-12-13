@@ -53,16 +53,15 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			b.sendTemp(st.GroupID, "Nie widzę jeszcze nikogo. Niech każda osoba z tej grupy napisze tu cokolwiek (np. /id), żebym ją poznał, i spróbuj ponownie.", nil)
 			return
 		}
-		st.U1ID, st.U2ID = 0, 0
-		b.recalc(st)
-		b.save(st)
-		b.goBg(b.SyncCommands) // bez oznaczonych osób menu „/” jest krótsze
-		b.refreshKeyboards(false)
-		var kb tg.Inline
-		for _, m := range st.Members {
-			kb = append(kb, []tg.Button{{Text: b.name(m), Data: "p:" + strconv.FormatInt(m, 10)}})
+		if st.HasPeople() { // nic nie zmieniamy, dopóki administrator nie wybierze pierwszej osoby
+			cur := b.name(st.U1ID)
+			if st.Settling() {
+				cur += " i " + b.name(st.U2ID)
+			}
+			b.send(st.GroupID, "Oznaczone: "+cur+".", tg.Inline{{{Text: "Zmień wybór", Data: "p:r"}}, closeRow()})
+			return
 		}
-		b.send(st.GroupID, "Kogo oznaczyć? Wybierz jedną osobę (praca bez rozliczania) albo dwie (z rozliczaniem; najpierw pierwszą, potem drugą).", kb)
+		b.send(st.GroupID, pickPeopleText, b.pickPeopleKb(st, "p:"))
 		return
 	}
 
@@ -397,7 +396,7 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 				b.upsertUser(from, label)
 				b.saveCfg()
 				b.goBg(b.SyncCommands)
-				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nWebUI: "+b.PanelURL+"\n\nTutaj, w czacie prywatnym, przyciski pod polem wpisywania otwierają menu administracji.", privateKb())
+				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nWebUI: "+b.PanelURL+"\n\nTutaj, w czacie prywatnym, przyciski pod polem wpisywania wykonują czynności administracji.", privateKb())
 			} else {
 				if arg != "" {
 					b.pairFail++
@@ -423,9 +422,7 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 	case "/pomoc":
 		b.send(from, b.adminOverview()+"\n\n"+privateHelp(), privateKb())
 	case "/menu":
-		text, kb := adminMenu()
-		b.send(from, "📋 Menu administratora", privateKb())
-		b.send(from, text, kb)
+		b.swapMenuMsg(from, b.send(from, "📋 Menu administratora", privateKb()))
 	case "/odswiez_dane":
 		b.sendTemp(from, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
@@ -492,28 +489,11 @@ func (b *Bot) handlePrivateText(from int64, text string) bool {
 	if from != b.cfg.AdminID {
 		return false
 	}
-	switch text {
-	case kbPrivAdmin:
-		t, inline := adminMenu()
-		var kb tg.ReplyKB
-		for _, row := range inline {
-			var r []string
-			for _, bt := range row {
-				r = append(r, bt.Text)
-			}
-			kb = append(kb, r)
-		}
-		b.swapMenuMsg(from, b.send(from, t, append(kb, []string{kbBack})))
-		return true
-	case kbBack:
-		b.swapMenuMsg(from, b.send(from, "📋 Menu administratora", privateKb()))
-		return true
-	case kbPrivHelp:
+	if text == kbPrivHelp {
 		b.handlePrivate(from, "", "/pomoc", "")
 		return true
 	}
-	_, inline := adminMenu()
-	for _, row := range inline {
+	for _, row := range adminButtons() {
 		for _, bt := range row {
 			if bt.Text == text {
 				b.handlePrivate(from, "", "/"+bt.Data[2:], "")
@@ -627,4 +607,15 @@ func (b *Bot) lastSettleLine(st *core.Instance) string {
 		line = "\nOstatnie rozliczenie: " + ls
 	}
 	return line
+}
+
+const pickPeopleText = "Kogo oznaczyć? Wybierz jedną osobę (praca bez rozliczania) albo dwie (z rozliczaniem; najpierw pierwszą, potem drugą)."
+
+// pickPeopleKb — przyciski wyboru osoby (prefix „p:” albo „p:f:” przy zmianie wyboru) z „Anuluj”.
+func (b *Bot) pickPeopleKb(st *core.Instance, prefix string) tg.Inline {
+	var kb tg.Inline
+	for _, m := range st.Members {
+		kb = append(kb, []tg.Button{{Text: b.name(m), Data: prefix + strconv.FormatInt(m, 10)}})
+	}
+	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
 }

@@ -166,3 +166,39 @@ func TestPrivateReplyHasClose(t *testing.T) {
 		t.Fatalf("brak przycisku Zamknij: %#v", last.markup)
 	}
 }
+
+// /wybierz_osoby nie zmienia wyboru, dopóki administrator nie wskaże pierwszej osoby; „Anuluj” zostawia stan bez zmian.
+func TestPickPeopleCancelKeepsChoice(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(admin, "/wybierz_osoby")
+	if st.U1ID != annaI || st.U2ID != bartI {
+		t.Fatal("samo wywołanie komendy nie może zerować wyboru")
+	}
+	e.clickLast(admin, "Zmień wybór")
+	if st.U1ID != annaI || st.U2ID != bartI {
+		t.Fatal("„Zmień wybór” nie może zerować wyboru przed wskazaniem osoby")
+	}
+	qid := e.api.last().id
+	e.clickLast(admin, "Anuluj")
+	if !wasDeleted(e, qid) || st.U1ID != annaI || st.U2ID != bartI {
+		t.Fatal("anulowanie ma skasować pytanie i zostawić wybór")
+	}
+	e.say(admin, "/wybierz_osoby")
+	e.clickLast(admin, "Zmień wybór")
+	e.clickLast(admin, "Bartek")
+	if st.U1ID != bartI || st.U2ID != 0 {
+		t.Fatalf("nowy wybór: %d %d", st.U1ID, st.U2ID)
+	}
+}
+
+// Osoba spoza pary dostaje odmowę po kliknięciu przycisku klawiatury, który jest tylko dla pary.
+func TestOutsiderKeyboardRefusal(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	e.say(celiI, "/id")
+	e.say(celiI, "➕ Dodaj wpis")
+	if !strings.Contains(e.api.lastText(), "Tylko oznaczone osoby") {
+		t.Fatalf("brak odmowy: %q", e.api.lastText())
+	}
+}

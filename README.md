@@ -342,7 +342,7 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ## 13. Historia wersji
 
 ### 2.17.3
-Czat prywatny administratora: odpowiedzi na komendy mają „✖ Zamknij”, menu „🛠 Administracja” znika po wyborze czynności i też ma „Zamknij”. Tekst „panel WWW” → „WebUI”.
+Czat prywatny administratora: odpowiedzi na komendy mają „✖ Zamknij”, menu „🛠 Administracja” znika po wyborze czynności i też ma „Zamknij”. Tekst „panel WWW” → „WebUI”. Klawiatura administratora w czacie prywatnym jest płaska (Przegląd grup, Odśwież dane, Aktualizuj, Moje ID, Pomoc), bez podmenu. `/wybierz_osoby` nie zeruje już wyboru od razu: przy istniejącym wyborze pokazuje go z „Zmień wybór” i „Zamknij”, a pytanie „Kogo oznaczyć?” ma „Anuluj”. Osoba spoza pary dostaje „Tylko oznaczone osoby.” po kliknięciu przycisku tylko dla pary.
 
 ### 2.17.2
 Każda odpowiedź bota na komendę, która nie ma własnych przycisków (lista budów, bilans, wyniki, komunikaty), ma „✖ Zamknij”, który kasuje wiadomość z czatu.

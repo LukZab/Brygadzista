@@ -309,28 +309,34 @@ func sitesPanel() (string, tg.Inline) {
 	}
 }
 
-// Czat prywatny administratora: klawiatura z przyciskiem Administracji (otwiera przyciski czynności) i Pomocy.
-const (
-	kbPrivAdmin = "🛠 Administracja"
-	kbPrivHelp  = "❓ Pomoc"
-)
+// Czat prywatny administratora: płaska klawiatura pod polem wpisywania (bez podmenu), jak w grupie.
+const kbPrivHelp = "❓ Pomoc"
 
-func privateKb() tg.ReplyKB { return tg.ReplyKB{{kbPrivAdmin, kbPrivHelp}} }
-
-// adminMenu — przyciski czynności administracji w czacie prywatnym (callback "a:<komenda>").
-func adminMenu() (string, tg.Inline) {
+// adminButtons — czynności administracji: etykieta przycisku klawiatury i komenda (dane „a:<komenda>”).
+func adminButtons() [][]tg.Button {
 	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
-	return "🛠 Administracja — co zrobić?", tg.Inline{
+	return [][]tg.Button{
 		{btn("📋 Przegląd grup", "a:przeglad_grup"), btn("🔄 Odśwież dane", "a:odswiez_dane")},
 		{btn("⬆️ Aktualizuj", "a:aktualizuj"), btn("🆔 Moje ID", "a:id")},
-		closeRow(),
 	}
+}
+
+func privateKb() tg.ReplyKB {
+	var kb tg.ReplyKB
+	for _, row := range adminButtons() {
+		var r []string
+		for _, bt := range row {
+			r = append(r, bt.Text)
+		}
+		kb = append(kb, r)
+	}
+	return append(kb, []string{kbPrivHelp})
 }
 
 // privateHelp — opis przycisków i komend czatu prywatnego administratora.
 func privateHelp() string {
 	var sb strings.Builder
-	sb.WriteString("Przyciski pod polem wpisywania: „" + kbPrivAdmin + "” otwiera przyciski czynności, „" + kbPrivHelp + "” pokazuje ten opis.\n\nKomendy w czacie prywatnym:\n")
+	sb.WriteString("Przyciski pod polem wpisywania wykonują czynności administracji, „" + kbPrivHelp + "” pokazuje ten opis.\n\nKomendy w czacie prywatnym:\n")
 	var group []string
 	for _, c := range commandTable {
 		if c.Group != grpAdmin {
@@ -352,9 +358,6 @@ func privateHelp() string {
 	sb.WriteString("\nW grupie (tylko administrator): " + strings.Join(group, ", "))
 	return sb.String()
 }
-
-// kbBack — przycisk powrotu z podmenu do głównej klawiatury.
-const kbBack = "⬅️ Wróć"
 
 // menuItemForLabel — czynność przycisku klawiatury grupy o danej etykiecie (nil = to nie przycisk menu).
 func menuItemForLabel(text string) *tg.Button {
