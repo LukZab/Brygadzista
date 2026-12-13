@@ -123,6 +123,8 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.recalc(st)
 		b.save(st)
 		b.send(st.GroupID, fmt.Sprintf("Ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
+	case "/nawiguj":
+		b.cmdNavigate(st)
 	case "/lista_budow":
 		t := "🏗 Budowy"
 		owners := []int64{0} // 0 = budowy wspólne; osoby tylko wybrane (gdy ich nie ma, nie powtarzamy sekcji wspólnych)
@@ -145,9 +147,6 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			for _, s := range st.VisibleSites() {
 				if o == -1 || (o == 0 && s.Shared) || (o > 0 && !s.Shared && s.OwnerID == o) {
 					t += "\n• " + s.Name + noteSiteSuffix(st, s.ID)
-					if s.Addr != "" {
-						t += " — 📍 " + core.AddrLabel(s.Addr) + "\n   " + core.MapsNavURL(s.Addr)
-					}
 					any = true
 				}
 			}

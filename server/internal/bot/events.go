@@ -281,7 +281,7 @@ func (b *Bot) eventsDayNote(st *core.Instance, today string) string {
 func planOnly(kind int, cmd, data string, callback bool) bool {
 	if callback {
 		return data == "c" || strings.HasPrefix(data, "v:") || strings.HasPrefix(data, "t:") ||
-			data == "m:zaplanuj_dzien" || data == "m:plan_dni" || data == "m:notatnik" || data == "m:nowa_notatka" || data == "m:lista_budow"
+			data == "m:zaplanuj_dzien" || data == "m:plan_dni" || data == "m:notatnik" || data == "m:nowa_notatka" || data == "m:lista_budow" || data == "m:nawiguj"
 	}
-	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/nowa_notatka" || cmd == "/notatnik" || cmd == "/lista_budow" || cmd == "/anuluj")
+	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/nowa_notatka" || cmd == "/notatnik" || cmd == "/lista_budow" || cmd == "/nawiguj" || cmd == "/anuluj")
 }

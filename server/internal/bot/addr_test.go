@@ -3,6 +3,8 @@ package bot
 import (
 	"strings"
 	"testing"
+
+	"brygadzista/internal/tg"
 )
 
 func TestSiteAddressFlow(t *testing.T) {
@@ -28,10 +30,10 @@ func TestSiteAddressFlow(t *testing.T) {
 		t.Fatalf("link nawigacji: %q", e.api.lastText())
 	}
 
-	// lista budów pokazuje adres
+	// lista budów to same nazwy
 	e.say(annaI, "/lista_budow")
-	if !strings.Contains(e.api.lastText(), "Hala X — 📍 ul. Długa 5, Kraków") {
-		t.Fatalf("lista: %q", e.api.lastText())
+	if txt := e.api.lastText(); !strings.Contains(txt, "• Hala X") || strings.Contains(txt, "Długa") || strings.Contains(txt, "maps") {
+		t.Fatalf("lista: %q", txt)
 	}
 
 	// lokalizacja z Telegrama
@@ -63,10 +65,14 @@ func TestSiteAddressFlow(t *testing.T) {
 		t.Fatalf("Bart nie jest właścicielem: %q", e.api.lastText())
 	}
 
-	// adresy i nawigację widzi każda osoba w grupie, także spoza pary
+	// nawigację ma każda osoba w grupie, także spoza pary; tylko budowy z adresem
+	e.b.mu.Lock()
 	site.Addr = "ul. Długa 5, Kraków"
-	e.say(celiI, "/lista_budow")
-	if !strings.Contains(e.api.lastText(), "📍 ul. Długa 5, Kraków") || !strings.Contains(e.api.lastText(), "maps/dir/?api=1&destination=") {
-		t.Fatalf("lista dla osoby spoza pary: %q", e.api.lastText())
+	st.GetOrCreateSite(annaI, "Bez adresu")
+	e.b.mu.Unlock()
+	e.say(celiI, "/nawiguj")
+	kb, ok := e.api.last().markup.(tg.Inline)
+	if !ok || len(kb) != 1 || kb[0][0].Text != "🧭 Hala X" || !strings.Contains(kb[0][0].URL, "maps/dir/?api=1&destination=") {
+		t.Fatalf("nawiguj: %q %+v", e.api.lastText(), kb)
 	}
 }

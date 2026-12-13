@@ -54,9 +54,10 @@ var commandTable = []cmdDef{
 	{grpWpisy, "usun_historie", "Usuń wpisy, wydarzenia i notatki grupy (za zgodą)", "", "usuń wpisy, wydarzenia i notatki grupy (zgoda oznaczonych osób)", scopeGroup, 1},
 	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup, 1},
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, 1},
-	{grpBudowy, "lista_budow", "Pokaż listę budów z adresami", "", "lista budów z adresami i linkami do nawigacji (widzi każda osoba w grupie)", scopeGroup | scopeMember, 1},
+	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista nazw budów (widzi każda osoba w grupie)", scopeGroup | scopeMember, 1},
+	{grpBudowy, "nawiguj", "Nawiguj na budowę", "", "przyciski nawigacji w Google Maps do budów z adresem (dla każdej osoby w grupie)", scopeGroup | scopeMember, 1},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup, 1},
-	{grpBudowy, "adres_budowy", "Ustaw adres budowy (nawigacja)", "", "ustaw adres budowy; do adresu bot dołącza link do nawigacji w Google Maps (zmienia tylko właściciel)", scopeGroup, 1},
+	{grpBudowy, "adres_budowy", "Ustaw adres budowy (nawigacja)", "", "ustaw adres budowy; po zapisie bot dołącza link do nawigacji w Google Maps (zmienia tylko właściciel)", scopeGroup, 1},
 	{grpBudowy, "nowa_notatka", "Dodaj notatkę do budowy", "", "dodaj notatkę do budowy (może każda osoba w grupie)", scopeGroup | scopeMember, 0},
 	{grpBudowy, "notatnik", "Pokaż notatki budów", "", "notatki budów: oznaczanie jako wykonane, edycja, usuwanie", scopeGroup | scopeMember, 0},
 	{grpPomoc, "pomoc", "Pokaż opis bota i wszystkich komend", "", "ten opis", scopeGroup, 0},
@@ -289,7 +290,7 @@ func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 	case grpBudowy:
 		return "🏗 Budowy — co zrobić?", tg.Inline{
 			{btn("📋 Lista budów", "m:lista_budow"), btn("➕ Nowa budowa", "m:nowa_budowa")},
-			{btn("📍 Adres budowy", "m:adres_budowy")},
+			{btn("🧭 Nawiguj", "m:nawiguj"), btn("📍 Adres budowy", "m:adres_budowy")},
 			{btn("🗒 Notatnik", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")},
 		}
 	case grpNotes:

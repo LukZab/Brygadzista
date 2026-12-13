@@ -147,7 +147,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | ⚖️ Bilans | 📊 Pokaż bilans · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
 | 📝 Wpisy | ➕ Nowy wpis · 🕘 Ostatni wpis · ↩️ Cofnij wpis · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
 | 📈 Statystyki | 📈 Tydzień · 📈 Miesiąc · 📈 Kwartał · 📈 Rok · 📄 Eksport do pliku |
-| 🏗 Budowy | 📋 Lista budów · ➕ Nowa budowa · 🗒 Notatnik · ➕ Nowa notatka |
+| 🏗 Budowy | 📋 Lista budów · ➕ Nowa budowa · 🧭 Nawiguj · 📍 Adres budowy · 🗒 Notatnik · ➕ Nowa notatka |
 
 **Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera podmenu (klawiatura pod polem, `⬅️ Wróć`): 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
 
@@ -165,7 +165,8 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Wpisy | `/usun_historie` | rozliczani | usunięcie całej historii — zgoda obu |
 | Statystyki | `/statystyki [okres]` | uprawnieni | bieżący tydzień (od poniedziałku), miesiąc, kwartał lub rok, albo `/statystyki X` — ostatnie X dni: podział wpisów (razem / sam / solo), zmiana bilansu i dni robocze na budowach. Bez argumentu — przyciski okresu. Podsumowanie poprzedniego miesiąca bot nadal wysyła sam 1. dnia miesiąca od 9:00 (wyłączane per instancja) |
 | Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie) albo `txt` do czytania |
-| Budowy | `/lista_budow` | uprawnieni (także spoza pary) | lista budów: 🤝 wspólne i prywatne każdej osoby, z adresami i linkami do nawigacji |
+| Budowy | `/lista_budow` | uprawnieni (także spoza pary) | lista nazw budów: 🤝 wspólne i prywatne każdej osoby |
+| Budowy | `/nawiguj` | uprawnieni (także spoza pary) | przycisk nawigacji w Google Maps dla każdej budowy z adresem |
 | Budowy | `/nowa_budowa` | rozliczani | dodanie budowy; po nazwie pytanie „👤 Moja” albo „🤝 Wspólna” |
 | Budowy | `/adres_budowy` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
 | Budowy | `/nowa_notatka` | uprawnieni (także spoza pary) | notatka do budowy: wybór budowy (lub „Bez budowy”) → treść (do 1000 znaków) |
@@ -339,6 +340,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ---
 
 ## 13. Historia wersji
+
+### 2.17.0
+`/lista_budow` pokazuje same nazwy budów. Nowe `/nawiguj` (także przycisk „🧭 Nawiguj” w 🏗 Budowy) wyświetla przyciski nawigacji w Google Maps do budów z przypisanym adresem; dostępne dla każdej osoby w grupie.
 
 ### 2.16.0
 Adresy budów (opcjonalne). Budowa zachowuje krótką nazwę i może mieć adres: tekst, współrzędne albo link Google Maps. Bot: `/adres_budowy` (wybór budowy → adres, współrzędne, link albo wysłana lokalizacja Telegrama; „-” usuwa), tylko właściciel budowy; po zapisie bot dołącza link do nawigacji w Google Maps (`maps/dir`, startuje trasę); `/lista_budow` (dostępna dla każdej osoby w grupie, także spoza pary) pokazuje adres i link do nawigacji, a przypomnienia o wydarzeniach budowy z adresem zawierają „📍 adres” i link. Panel: adres i „Nawiguj” przy budowie, przycisk 📍 do zmiany oraz szukajka po nazwie i adresie (bez znaków diakrytycznych); wyszukiwanie budowy w bocie też uwzględnia adres. Bez geokodowania i zewnętrznych kluczy; migracja niepotrzebna (nowe pole `addr`).

@@ -8,7 +8,37 @@ import (
 	"brygadzista/internal/tg"
 )
 
-const addrSiteButtons = 12
+const (
+	addrSiteButtons = 12
+	navSiteButtons  = 100 // limit przycisków jednej klawiatury Telegrama
+)
+
+// cmdNavigate (/nawiguj) — po jednym przycisku nawigacji na każdą budowę z adresem.
+func (b *Bot) cmdNavigate(st *core.Instance) {
+	var sites []core.Site
+	names := map[string]int{}
+	for _, s := range st.VisibleSites() {
+		if s.Addr != "" && len(sites) < navSiteButtons {
+			sites = append(sites, s)
+			names[s.Name]++
+		}
+	}
+	if len(sites) == 0 {
+		b.sendTemp(st.GroupID, "Żadna budowa nie ma jeszcze adresu. Ustawisz go komendą /adres_budowy.", nil)
+		return
+	}
+	var kb tg.Inline
+	for _, s := range sites {
+		label := s.Name
+		if s.Shared && st.Settling() {
+			label = "🤝 " + label
+		} else if !s.Shared && names[s.Name] > 1 { // ta sama nazwa u dwóch osób
+			label += " (" + b.name(s.OwnerID) + ")"
+		}
+		kb = append(kb, []tg.Button{{Text: "🧭 " + label, URL: core.MapsNavURL(s.Addr)}})
+	}
+	b.send(st.GroupID, "🧭 Dokąd nawigować?", kb)
+}
 
 // siteAddrLines — „📍 adres” i link do nawigacji (puste, gdy budowa nie ma adresu).
 func siteAddrLines(s *core.Site) string {

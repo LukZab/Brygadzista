@@ -78,8 +78,8 @@ type Update struct {
 	MyChatMember  *ChatMemberUpdated `json:"my_chat_member"`
 }
 
-// Button — przycisk inline (Text + callback Data).
-type Button struct{ Text, Data string }
+// Button — przycisk inline: Text + callback Data albo adres URL (przycisk otwiera link).
+type Button struct{ Text, Data, URL string }
 
 // Inline — klawiatura inline (wiersze przycisków).
 type Inline [][]Button
@@ -134,6 +134,10 @@ func markupValue(m any) any {
 		rows := make([][]map[string]string, len(v))
 		for i, r := range v {
 			for _, b := range r {
+				if b.URL != "" {
+					rows[i] = append(rows[i], map[string]string{"text": b.Text, "url": b.URL})
+					continue
+				}
 				rows[i] = append(rows[i], map[string]string{"text": b.Text, "callback_data": b.Data})
 			}
 		}
