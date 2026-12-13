@@ -321,6 +321,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
+### 2.9.0
+Porządki bez zmian w działaniu: `api.go` i `flow.go` podzielone na mniejsze pliki, sprawdzanie wpisu w `core.CheckEntry`, panel w trzech plikach (`index.html`, oraz `app.css` i `app.js` wbudowane w program), testy klienta Telegrama, zdjęć i sprawdzania wpisu, pokrycie testami w CI.
+
 ### 2.8.0
 Panel: nowe zakładki „🏗 Budowy” i „📈 Statystyki” (wybór instancji i „➕ Nowy wpis” nad wszystkimi zakładkami poza Konfiguracją i System; na telefonie pływający przycisk ＋ do szybkiego wpisu); wykresy w Statystykach (słupki dni roboczych w tygodniach lub miesiącach, udział rodzajów wpisów, trend bilansu) rysowane jako SVG z danych serwera (`GET /api/charts?group_id=&bucket=week|month&from=&to=`). Lżejsze odświeżanie: `GET /api/state?part=data` (z ETag, bez diagnostyki) po zapisach i `?part=diag` do odpytywania diagnostyki. Bot: przypomnienia mają przycisk „🚫 Dziś bez pracy” — wyłącza dalsze przypomnienia i wpis automatyczny na dziś.
 

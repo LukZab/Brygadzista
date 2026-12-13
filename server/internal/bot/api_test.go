@@ -564,3 +564,13 @@ func TestStatePartsAndCharts(t *testing.T) {
 		t.Errorf("nieznana instancja: %d", code)
 	}
 }
+
+func TestAPIPanelAssets(t *testing.T) {
+	e := newEnv(t)
+	for path, want := range map[string]string{"/app.js": "function ", "/app.css": "--accent"} {
+		code, _, raw := e.http("GET", path, nil)
+		if code != 200 || !strings.Contains(string(raw), want) {
+			t.Fatalf("%s: %d", path, code)
+		}
+	}
+}
