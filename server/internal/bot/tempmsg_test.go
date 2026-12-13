@@ -7,6 +7,7 @@ import (
 )
 
 func wasDeleted(e *env, mid int64) bool {
+	e.b.bg.Wait()
 	for _, d := range e.api.deleted {
 		if d == [2]int64{gid, mid} {
 			return true
