@@ -271,7 +271,7 @@ func (b *Bot) auditExport(rows []core.AuditRow, format string) string {
 	}
 	var sb strings.Builder
 	if format == "csv" {
-		sb.WriteString("﻿")
+		sb.WriteString("\ufeff")
 		sb.WriteString(`"Czas";"Źródło";"Kto";"Grupa";"Czynność";"Szczegóły"` + "\r\n")
 	}
 	for _, r := range rows {

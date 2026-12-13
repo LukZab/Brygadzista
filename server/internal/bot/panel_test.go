@@ -116,7 +116,7 @@ func TestAuditFiltersAndExport(t *testing.T) {
 
 	_, _, raw := e.http("GET", "/api/audit.csv", nil)
 	csv := string(raw)
-	for _, want := range []string{"﻿\"Czas\";", `"Anna Kowalska"`, `"Dziennik budowy"`, `"'=1+1"`} {
+	for _, want := range []string{"\ufeff\"Czas\";", `"Anna Kowalska"`, `"Dziennik budowy"`, `"'=1+1"`} {
 		if !strings.Contains(csv, want) {
 			t.Errorf("brak %q w CSV:\n%s", want, csv)
 		}
