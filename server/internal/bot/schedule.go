@@ -54,6 +54,7 @@ func (b *Bot) CheckSchedule() {
 		}
 		if st.LastSchedDate != today {
 			st.LastSchedDate = today
+			b.dropReminder(st.GroupID) // wczorajsze przypomnienie wygasa z nowym dniem
 			st.RemindedT, st.RemindedT1, st.AutoT2Done, st.YesterdayPrompted = false, false, false, false
 			b.save(st)
 		}
@@ -73,8 +74,8 @@ func (b *Bot) CheckSchedule() {
 			}
 			st.YesterdayPrompted = true
 			if a1 || a2 {
-				b.send(st.GroupID, "Wczoraj brak wpisu: "+b.missingNames(st, a1, a2)+". Dopisałem dzień wolny. Poprawić?",
-					inlineOf([][2]string{{"✏️ Popraw wczorajszy wpis", "f:y"}, {"➕ Nowy wpis na dziś", "f:n"}}))
+				b.replaceReminder(st.GroupID, b.send(st.GroupID, "Wczoraj brak wpisu: "+b.missingNames(st, a1, a2)+". Dopisałem dzień wolny. Poprawić?",
+					inlineOf([][2]string{{"✏️ Popraw wczorajszy wpis", "f:y"}, {"➕ Nowy wpis na dziś", "f:n"}})))
 			}
 			b.save(st)
 		}
