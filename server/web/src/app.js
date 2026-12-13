@@ -614,8 +614,10 @@
 
     // Rozliczanie (bilans, „Razem”, wspólna budowa) działa dopiero przy dwóch oznaczonych osobach; przy jednej zostaje zwykły wpis.
     const isSettling = (inst) => !!(inst && Number(inst.u1_id) && Number(inst.u2_id));
-    const ENTRY_KINDS_PAIR = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["shared", "🤝 Wspólna budowa"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
-    const ENTRY_KINDS_SOLO = [["solo", "👤 Wpis"]];
+    const ENTRY_KINDS_PAIR = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["shared", "🤝 Wspólna budowa"], ["off", "🚫 Dzień wolny"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
+    const ENTRY_KINDS_SOLO = [["solo", "👤 Wpis"], ["off", "🚫 Dzień wolny"]];
+    // Rodzaje bez budowy i pracowników (rozliczenia i dzień wolny).
+    const noSiteType = (t) => t === "settlement" || t === "partial" || t === "off";
     const entryKinds = () => (isSettling(getActiveInstance()) ? ENTRY_KINDS_PAIR : ENTRY_KINDS_SOLO);
 
     function refreshTypeOptions() {
@@ -675,7 +677,7 @@
       const inst = getActiveInstance() || {};
       const t = parseTypeValue();
       const row = document.getElementById("crewRow");
-      if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
+      if (noSiteType(t.type)) { row.style.display = "none"; return; }
       row.style.display = "";
       document.getElementById("crewOwnerLabel").textContent = userLabelById(crewOwnerOf(t, inst));
       const together = t.type === "together", joint = t.type === "joint";
@@ -692,7 +694,7 @@
       const t = parseTypeValue();
       const row = document.getElementById("siteRow");
       updateCrewRow();
-      if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
+      if (noSiteType(t.type)) { row.style.display = "none"; return; }
       row.style.display = "";
       const owner = (t.type === "together" || t.type === "alone") ? t.target : t.actor;
       const keep = selectedId !== undefined ? String(selectedId) : sel.value;
@@ -1008,11 +1010,7 @@
       } catch (err) { showToast(err.message || "Nie udało się wykonać czynności"); }
     }
 
-    // Jak w bocie: „🚫 Dzień wolny” i „/usun_historie” (w panelu bez zgody drugiej osoby; ogłaszane w grupie).
-    async function skipToday() {
-      if (await askConfirm("Dzień wolny: dodam wpis „dzień wolny” na dziś każdej oznaczonej osobie, która nie ma jeszcze wpisu. Kontynuować?", "Dzień wolny")) postAction("/api/day/skip", "Ok, dzień wolny");
-    }
-
+    // Jak w bocie: „/usun_historie” (w panelu bez zgody drugiej osoby; ogłaszane w grupie).
     // Lista grup przy przycisku „Usuń historię grupy”; domyślnie grupa wybrana wcześniej w pasku.
     function fillClearGroupSelect() {
       const sel = document.getElementById("clearGroup");
@@ -1089,7 +1087,7 @@
       if (!gid) { showToast("Najpierw dodaj grupę w zakładce Konfiguracja"); return; }
 
       const tv = parseTypeValue();
-      const siteSel = (tv.type === "settlement" || tv.type === "partial") ? "0" : document.getElementById("entrySite").value;
+      const siteSel = noSiteType(tv.type) ? "0" : document.getElementById("entrySite").value;
       const payload = {
         group_id: gid,
         entry: {
@@ -1099,7 +1097,7 @@
           status: document.getElementById("entryStatus").value,
           actor_id: tv.actor,
           target_id: tv.target,
-          crew: (tv.type === "settlement" || tv.type === "partial") ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
+          crew: noSiteType(tv.type) ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
           days: tv.type === "partial" ? Math.max(1, Number(document.getElementById("entryDays").value || 1)) : 0,
           crew_host: (tv.type === "together" || tv.type === "joint") ? Math.max(0, Math.min(9, Number(document.getElementById("entryCrewHost").value || 0))) : 0,
           site_id: siteSel === "new" || siteSel === "0" ? 0 : Number(siteSel),
