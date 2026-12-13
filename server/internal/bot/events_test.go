@@ -13,8 +13,7 @@ func TestPlanDayFlowAndReminders(t *testing.T) {
 	e := newEnv(t) // czwartek 2026-12-10, 12:00
 	st := e.setup()
 	st.EventTime = "20:00" // mechanika przypomnień o ustalonej godzinie
-	e.say(annaI, "📝 Wpisy")
-	e.clickLast(annaI, "📅 Zaplanuj dzień")
+	e.say(annaI, "📅 Zaplanuj dzień")
 	if !strings.Contains(e.api.lastText(), "Który dzień?") {
 		t.Fatalf("pytanie o dzień: %q", e.api.lastText())
 	}
@@ -244,7 +243,7 @@ func TestPlanDayForPersonOutsidePair(t *testing.T) {
 func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
-	e.say(annaI, "⚖️ Bilans")
+	e.say(annaI, "📊 Bilans")
 	if _, ok := e.api.buttons()["💸 Rozlicz dni"]; ok {
 		t.Fatalf("przy bilansie 0 nie ma „Rozlicz”: %v", e.api.buttons())
 	}
@@ -252,7 +251,7 @@ func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
 	e.b.mu.Lock()
 	e.b.recalc(st)
 	e.b.mu.Unlock()
-	e.say(annaI, "⚖️ Bilans")
+	e.say(annaI, "📊 Bilans")
 	if _, ok := e.api.buttons()["💸 Rozlicz dni"]; !ok {
 		t.Fatalf("przy niezerowym bilansie jest „Rozlicz”: %v (bilans %d)", e.api.buttons(), st.Balance)
 	}

@@ -408,7 +408,7 @@ func TestPartialSettlement(t *testing.T) {
 		t.Fatalf("wpis rozliczenia częściowego: %+v", last)
 	}
 	// przycisk „Rozlicz” pyta o liczbę dni, odpowiedź tekstem
-	e.say(bartI, "⚖️ Bilans")
+	e.say(bartI, "📊 Bilans")
 	e.clickLast(bartI, "💸 Rozlicz dni")
 	e.say(bartI, "1")
 	e.clickLast(annaI, "✅ Zgoda")
@@ -434,21 +434,24 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 	e.setup()
 	e.say(annaI, "/menu")
 	kb, ok := e.api.last().markup.(tg.ReplyKB)
-	if !ok || len(kb) != 3 || kb[0][0] != "⚖️ Bilans" || kb[0][1] != "📝 Wpisy" || kb[1][0] != "📈 Statystyki" || kb[1][1] != "🏗 Budowy" || kb[2][0] != "📍 Nawiguj do budowy" || kb[2][1] != "❓ Pomoc" {
+	if !ok || len(kb) != 5 || kb[0][0] != "➕ Dodaj wpis" || kb[0][1] != "📊 Bilans" || kb[1][0] != "🏗 Budowy" || kb[1][1] != "📍 Nawiguj do budowy" || kb[2][0] != "📅 Zaplanuj dzień" || kb[2][1] != "📋 Pokaż plan dni" || kb[3][0] != "➕ Dodaj notatkę" || kb[3][1] != "🗒 Pokaż notatki" || kb[4][0] != "⋯ Więcej" {
 		t.Fatalf("klawiatura grup: %v", e.api.last().markup)
 	}
-	e.say(annaI, "📝 Wpisy")
-	for _, l := range []string{"➕ Dodaj wpis", "🕘 Pokaż ostatni wpis", "↩️ Cofnij ostatni wpis", "🧹 Usuń historię grupy", kbBack} {
+	e.say(annaI, "⋯ Więcej")
+	for _, l := range []string{"📈 Statystyki", "🕘 Pokaż ostatni wpis", "↩️ Cofnij ostatni wpis", "🧹 Usuń historię grupy", "❓ Pomoc", "✖ Zamknij"} {
 		if _, ok := e.api.buttons()[l]; !ok {
-			t.Fatalf("brak %q w menu Wpisy: %v", l, e.api.buttons())
+			t.Fatalf("brak %q w panelu Więcej: %v", l, e.api.buttons())
 		}
 	}
-	e.clickLast(annaI, "➕ Dodaj wpis")
-	if _, ok := e.api.buttons()["👥 Razem"]; !ok {
-		t.Fatalf("Dodaj nowy otwiera wybór rodzaju wpisu: %q", e.api.lastText())
+	e.say(annaI, "➕ Dodaj wpis")
+	for _, l := range []string{"👥 Razem", "🚫 Dzień wolny", "📅 Inny dzień", "Anuluj"} {
+		if _, ok := e.api.buttons()[l]; !ok {
+			t.Fatalf("brak %q przy dodawaniu wpisu: %v", l, e.api.buttons())
+		}
 	}
-	e.say(annaI, "📈 Statystyki")
-	e.clickLast(annaI, "📈 Kwartał")
+	e.say(annaI, "⋯ Więcej")
+	e.clickLast(annaI, "📈 Statystyki")
+	e.clickLast(annaI, "Kwartał")
 	if !strings.Contains(e.api.lastText(), "4 kwartał 2026") {
 		t.Fatalf("statystyki kwartału: %q", e.api.lastText())
 	}
@@ -508,7 +511,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 	e.say(bartI, "/id")
 	e.b.SyncCommands()
 	e.say(admin, "/menu")
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) != 3 || len(kb[0]) != 2 || kb[0][0] != "📅 Zaplanuj dzień" || kb[0][1] != "📋 Pokaż plan dni" || kb[1][0] != "➕ Dodaj notatkę" || kb[1][1] != "🗒 Pokaż notatki" || kb[2][0] != "❓ Pomoc" {
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) != 3 || len(kb[0]) != 2 || kb[0][0] != "📅 Zaplanuj dzień" || kb[0][1] != "📋 Pokaż plan dni" || kb[1][0] != "➕ Dodaj notatkę" || kb[1][1] != "🗒 Pokaż notatki" || len(kb[2]) != 1 || kb[2][0] != "⋯ Więcej" {
 		t.Fatalf("klawiatura bez pary: %v", e.api.last().markup)
 	}
 	e.api.mu.Lock()
@@ -526,7 +529,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 	e.say(admin, "/wybierz_osoby")
 	e.clickLast(admin, "Anna")
 	e.clickLast(admin, "Bartek")
-	if kb, ok := e.api.log[len(e.api.log)-2].markup.(tg.ReplyKB); !ok || len(kb) != 3 {
+	if kb, ok := e.api.log[len(e.api.log)-2].markup.(tg.ReplyKB); !ok || len(kb) != 5 {
 		t.Fatalf("klawiatura po wyborze pary: %v", e.api.log[len(e.api.log)-2].markup)
 	}
 }

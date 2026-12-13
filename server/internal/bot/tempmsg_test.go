@@ -1,7 +1,6 @@
 package bot
 
 import (
-	"brygadzista/internal/tg"
 	"testing"
 	"time"
 )
@@ -89,15 +88,14 @@ func TestAutoEntryIsDayOff(t *testing.T) {
 	}
 }
 
-// Wiadomość niosąca klawiaturę podmenu (pozycja w menu) znika od razu.
-func TestSubmenuMessageDeleted(t *testing.T) {
+// Panel „⋯ Więcej” to wiadomość tymczasowa: „Zamknij” ją kasuje.
+func TestMorePanelClosed(t *testing.T) {
 	e, _ := soloEnv(t)
-	e.say(annaI, "📝 Wpisy")
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 {
-		t.Fatalf("podmenu: %#v", e.api.last().markup)
-	}
-	if !wasDeleted(e, e.api.last().id) {
-		t.Fatal("wiadomość z klawiaturą podmenu powinna zostać skasowana")
+	e.say(annaI, "⋯ Więcej")
+	id := e.api.last().id
+	e.clickLast(annaI, "✖ Zamknij")
+	if !wasDeleted(e, id) {
+		t.Fatal("zamknięty panel powinien zostać skasowany")
 	}
 }
 

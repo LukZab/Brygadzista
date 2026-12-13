@@ -64,14 +64,14 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 
 	if !st.HasPeople() {
 		switch cmd {
-		case "/bilans", "/rozlicz", "/nowy_wpis", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki":
+		case "/bilans", "/rozlicz", "/nowy_wpis", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki", "/menu_bilans", "/menu_statystyki", "/menu_budowy":
 			b.sendTemp(st.GroupID, "Nie wiem jeszcze, kogo oznaczyć. Widzę tu: "+b.membersText(st)+".\nAdministrator może oznaczyć jedną lub dwie osoby komendą /wybierz_osoby albo w panelu: "+b.PanelURL, nil)
 			return
 		}
 	}
 	if !st.Settling() {
 		switch cmd {
-		case "/bilans", "/rozlicz", "/bilans_poczatkowy":
+		case "/bilans", "/rozlicz", "/bilans_poczatkowy", "/menu_bilans":
 			b.sendTemp(st.GroupID, "Rozliczanie włączy się, gdy administrator oznaczy drugą osobę (/wybierz_osoby albo panel: "+b.PanelURL+"). Do tego czasu działają wpisy, budowy i statystyki bez bilansu.", nil)
 			return
 		}
@@ -96,6 +96,24 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.cmdNoteStart(st, uid)
 	case "/notatnik":
 		b.cmdNotebook(st, uid)
+	case "/menu_bilans": // przycisk „📊 Bilans”: stan i czynności w jednej wiadomości inline
+		if !participant {
+			b.sendTemp(st.GroupID, "Tylko oznaczone osoby.", nil)
+			return
+		}
+		var kb tg.Inline
+		if st.Balance != 0 { // bilans wyrównany: nie ma czego rozliczać
+			kb = append(kb, []tg.Button{{Text: "💸 Rozlicz dni", Data: "m:rozlicz_dni"}, {Text: "0️⃣ Wyzeruj bilans", Data: "m:rozlicz"}})
+		}
+		b.sendTemp(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate+b.lastSettleLine(st), append(kb, closeRow()))
+	case "/menu_statystyki":
+		b.sendTemp(st.GroupID, "Za jaki okres pokazać statystyki?", statsPeriodKb())
+	case "/menu_budowy":
+		text, kb := sitesPanel()
+		b.sendTemp(st.GroupID, text, kb)
+	case "/wiecej":
+		text, kb := morePanel(st)
+		b.sendTemp(st.GroupID, text, kb)
 	case "/bilans":
 		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate+b.lastSettleLine(st), nil)
 	case "/statystyki":
@@ -105,7 +123,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		} else if code := statsPeriodCode(arg); code != "" {
 			from, label = b.statsPeriod(code)
 		} else {
-			b.send(st.GroupID, "Za jaki okres pokazać statystyki? (albo /statystyki X — ostatnie X dni)", statsPeriodKb())
+			b.sendTemp(st.GroupID, "Za jaki okres pokazać statystyki? (albo /statystyki X — ostatnie X dni)", statsPeriodKb())
 			return
 		}
 		b.send(st.GroupID, b.statsText(st, from, b.today(), label), nil)
@@ -232,7 +250,7 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 
 func (b *Bot) cmdReport(st *core.Instance, arg string) {
 	if arg == "" {
-		b.send(st.GroupID, "Za jaki okres przygotować eksport?", periodKb("r:", true))
+		b.sendTemp(st.GroupID, "Za jaki okres przygotować eksport?", periodKb("r:", true))
 		return
 	}
 	la := strings.ToLower(arg)

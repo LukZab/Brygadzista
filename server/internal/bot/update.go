@@ -225,27 +225,21 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		a := b.aw[awKey{st.GroupID, fromID}]
 		inPlan := a != nil && a.active && (a.step == awEventDate || a.step == awEventTitle || a.step == awNoteText || a.step == awNoteEdit)
 		item := menuItemForLabel(text)
-		memberItem := text == kbBack || (item != nil && planOnly(0, "", item.Data, true))
+		memberItem := item != nil && planOnly(0, "", item.Data, true)
 		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) && !(kind == 0 && memberItem) {
 			return
 		}
 		b.upsertUser(fromID, fname)
 		b.noteMember(st, fromID)
 	}
-	if kind == 1 || groupForLabel(text) != "" || text == kbBack || menuItemForLabel(text) != nil {
+	if kind == 1 || menuItemForLabel(text) != nil {
 		b.sweepTemp(chat.ID, 0) // podpowiedzi i odmowy z poprzedniej interakcji znikają
 	}
 	if kind == 1 {
 		b.deleteMsg(chat.ID, msg.MessageID) // wpisana komenda znika od razu
 		b.handleGroupCommand(st, fromID, cmd, arg)
-	} else if g := groupForLabel(text); g != "" {
-		b.deleteMsg(chat.ID, msg.MessageID) // naciśnięcie przycisku klawiatury nie zaśmieca czatu
-		b.sendGroupMenu(st, g)
-	} else if text == kbBack {
-		b.deleteMsg(chat.ID, msg.MessageID)
-		b.sendMainKb(st)
 	} else if item := menuItemForLabel(text); item != nil {
-		b.deleteMsg(chat.ID, msg.MessageID)
+		b.deleteMsg(chat.ID, msg.MessageID) // naciśnięcie przycisku klawiatury nie zaśmieca czatu
 		b.menuAction(st, fromID, item.Data)
 	} else {
 		b.handleFreeText(st, fromID, text, msg.MessageID)

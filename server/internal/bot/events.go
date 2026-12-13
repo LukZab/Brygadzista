@@ -218,7 +218,7 @@ func (b *Bot) cmdPlanList(st *core.Instance) {
 		label := "🗑 " + e.Date[8:] + "." + e.Date[5:7] + " " + core.TruncateName(e.Title, 30)
 		kb = append(kb, []tg.Button{{Text: label, Data: "v:x:" + strconv.Itoa(int(e.ID))}})
 	}
-	b.send(st.GroupID, t+"\n\nPrzycisk 🗑 usuwa wydarzenie.", kb)
+	b.sendTemp(st.GroupID, t+"\n\nPrzycisk 🗑 usuwa wydarzenie.", append(kb, closeRow()))
 }
 
 // handlePlanDelete — przycisk „🗑” z listy wydarzeń (dostępny dla osób uprawnionych w grupie).

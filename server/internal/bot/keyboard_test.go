@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"brygadzista/internal/core"
 	"strings"
 	"testing"
 
@@ -42,28 +43,23 @@ func TestKeyboardRefreshAndButtonDelete(t *testing.T) {
 	}
 }
 
-// Podmenu grup to klawiatura pod polem: przycisk grupy otwiera podmenu (poprzednie menu i naciśnięcia są kasowane),
-// czynność działa jak dawny przycisk inline, a „Wróć” przywraca główną klawiaturę.
-func TestNestedKeyboard(t *testing.T) {
+// Klawiatura jest płaska (bez podmenu): przycisk otwiera jedno pytanie inline z „Anuluj”, które bot kasuje po anulowaniu.
+func TestFlatKeyboard(t *testing.T) {
 	e, _ := soloEnv(t)
 	before := len(e.api.deleted)
-	e.say(annaI, "📝 Wpisy")
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || kb[len(kb)-1][0] != kbBack {
-		t.Fatalf("podmenu Wpisy: %#v", e.api.last().markup)
-	}
-	if len(e.api.deleted) <= before {
-		t.Fatal("naciśnięcie przycisku grupy powinno zostać skasowane")
-	}
 	e.say(annaI, "➕ Dodaj wpis") // pytanie bota zostaje inline (odpowiedź tuż pod pytaniem)
 	if _, ok := e.api.last().markup.(tg.Inline); !ok {
 		t.Fatalf("pytanie o wpis: %#v", e.api.last().markup)
 	}
-	e.say(annaI, kbBack)
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || kb[0][0] == kbBack {
-		t.Fatalf("po powrocie klawiatura główna: %#v", e.api.last().markup)
+	if len(e.api.deleted) <= before {
+		t.Fatal("naciśnięcie przycisku klawiatury powinno zostać skasowane")
+	}
+	qid := e.api.last().id
+	e.clickLast(annaI, "Anuluj")
+	if !wasDeleted(e, qid) {
+		t.Fatal("anulowane pytanie powinno zostać skasowane")
 	}
 	// osoba spoza oznaczonych korzysta tylko z planu dni i notatnika
-	e.say(bartI, "📅 Plan dni")
 	e.say(bartI, "📅 Zaplanuj dzień")
 	if !strings.Contains(e.api.lastText(), "Zaplanuj") && !strings.Contains(e.api.lastText(), "dzień") {
 		t.Fatalf("plan dla osoby spoza pary: %q", e.api.lastText())
@@ -71,6 +67,37 @@ func TestNestedKeyboard(t *testing.T) {
 	e.say(bartI, "➕ Dodaj wpis")
 	if !strings.Contains(e.api.lastText(), "Tylko oznaczone osoby") {
 		t.Fatalf("osoba spoza pary nie dodaje wpisów: %q", e.api.lastText())
+	}
+}
+
+// „Dzień wolny” z klawiatury: na dziś oraz na wybrany dzień wstecz.
+func TestDayOffFromKeyboard(t *testing.T) {
+	e, st := soloEnv(t)
+	e.say(annaI, "➕ Dodaj wpis")
+	e.clickLast(annaI, "🚫 Dzień wolny")
+	today := e.b.today()
+	found := func(date string) bool {
+		for _, en := range st.Entries {
+			if en.Type == core.TypeOff && en.Date == date && en.ActorID == annaI {
+				return true
+			}
+		}
+		return false
+	}
+	if !found(today) {
+		t.Fatalf("dzień wolny na dziś: %+v", st.Entries)
+	}
+	e.say(annaI, "➕ Dodaj wpis")
+	e.clickLast(annaI, "📅 Inny dzień")
+	y := e.b.Now().AddDate(0, 0, -2).Format("2006-01-02")
+	for label := range e.api.buttons() {
+		if strings.HasPrefix(label, y) {
+			e.clickLast(annaI, label)
+		}
+	}
+	e.clickLast(annaI, "🚫 Dzień wolny")
+	if !found(y) {
+		t.Fatalf("dzień wolny wstecz (%s): %+v", y, st.Entries)
 	}
 }
 

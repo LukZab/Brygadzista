@@ -226,7 +226,7 @@ func (b *Bot) notebookChooser(st *core.Instance, viewer int64) (string, tg.Inlin
 			kb = append(kb, []tg.Button{{Text: s.Name + " (" + strconv.Itoa(n) + ")", Data: "t:l:" + strconv.Itoa(int(s.ID)) + ":0"}})
 		}
 	}
-	return "🗒 Notatnik — której budowy?", kb
+	return "🗒 Notatnik — której budowy?", append(kb, closeRow())
 }
 
 // notebookList składa listę notatek budowy (strona od 0) z przyciskami czynności.
@@ -274,7 +274,7 @@ func (b *Bot) notebookList(st *core.Instance, site, page int, viewer int64) (str
 	if len(nav) > 0 {
 		kb = append(kb, nav)
 	}
-	kb = append(kb, []tg.Button{{Text: "↩️ Budowy", Data: "t:b"}})
+	kb = append(kb, []tg.Button{{Text: "↩️ Budowy", Data: "t:b"}}, closeRow())
 	return t + "\n\n✅ wykonano / cofnij · ✏️ edytuj · 🗑 usuń", kb
 }
 

@@ -32,7 +32,7 @@ func periodKb(prefix string, withShort bool) tg.Inline {
 	} else {
 		first = []tg.Button{{Text: "7 dni", Data: prefix + "7"}, {Text: "30 dni", Data: prefix + "30"}, {Text: "90 dni", Data: prefix + "90"}}
 	}
-	return tg.Inline{first, {{Text: "Ten miesiąc", Data: prefix + "m"}, {Text: "Cały okres", Data: prefix + "a"}}}
+	return tg.Inline{first, {{Text: "Ten miesiąc", Data: prefix + "m"}, {Text: "Cały okres", Data: prefix + "a"}}, {{Text: "Anuluj", Data: "c"}}}
 }
 
 // statsPeriodCode zamienia argument /statystyki na kod okresu: w (tydzień), m (miesiąc), q (kwartał), y (rok); "" = nieznany.
@@ -52,7 +52,11 @@ func statsPeriodCode(arg string) string {
 }
 
 func statsPeriodKb() tg.Inline {
-	return tg.Inline{{{Text: "Tydzień", Data: "s:w"}, {Text: "Miesiąc", Data: "s:m"}, {Text: "Kwartał", Data: "s:q"}, {Text: "Rok", Data: "s:y"}}}
+	return tg.Inline{
+		{{Text: "Tydzień", Data: "s:w"}, {Text: "Miesiąc", Data: "s:m"}, {Text: "Kwartał", Data: "s:q"}, {Text: "Rok", Data: "s:y"}},
+		{{Text: "📄 Eksportuj wpisy do pliku", Data: "m:eksport_wpisow"}},
+		{{Text: "Anuluj", Data: "c"}},
+	}
 }
 
 // statsPeriod zwraca początek bieżącego okresu kalendarzowego (tydzień od poniedziałku) i jego opis.
