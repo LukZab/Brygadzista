@@ -441,3 +441,78 @@ func TestStateHidesToken(t *testing.T) {
 		t.Fatal("krótki token nie ma podpowiedzi")
 	}
 }
+
+func TestRevealTokenAndHint(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	e.b.cfg.TgToken = "123456789:AAEhBP0abcd"
+	_, m, raw := e.http("GET", "/api/state", nil)
+	if strings.Contains(string(raw), "AAEhBP0abcd") && m["tg_token"] != nil {
+		t.Fatal("stan nie może zawierać tokena")
+	}
+	if m["tg_token_hint"] != "••••abcd" {
+		t.Fatalf("podpowiedź: %v", m["tg_token_hint"])
+	}
+	code, m, _ := e.http("POST", "/api/token/reveal", map[string]any{})
+	if code != 200 || m["token"] != "123456789:AAEhBP0abcd" {
+		t.Fatalf("reveal: %d %v", code, m)
+	}
+}
+
+func TestChangeAdmin(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	if code, _, _ := e.http("POST", "/api/admin/change", map[string]any{"user_id": admin}); code != 400 {
+		t.Fatalf("ten sam admin: %d", code)
+	}
+	if code, _, _ := e.http("POST", "/api/admin/change", map[string]any{"user_id": 123}); code != 400 {
+		t.Fatalf("nieznana osoba: %d", code)
+	}
+	code, m, _ := e.http("POST", "/api/admin/change", map[string]any{"user_id": annaI})
+	if code != 200 || m["ok"] != true || e.b.cfg.AdminID != annaI {
+		t.Fatalf("zmiana: %d %v admin=%d", code, m, e.b.cfg.AdminID)
+	}
+	rows, _ := e.b.store.ListAudit(0, 10)
+	if len(rows) == 0 || rows[0].Action != "zmiana administratora" {
+		t.Fatalf("dziennik: %+v", rows)
+	}
+}
+
+func TestAuditSettingsDiffAndExport(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	_ = st
+	code, _, _ := e.http("POST", "/api/config", map[string]any{"instances": []map[string]any{{"group_id": gid, "u1_id": annaI, "u2_id": bartI, "prompt_time": "17:30"}}})
+	if code != 200 {
+		t.Fatalf("config: %d", code)
+	}
+	rows, _ := e.b.store.ListAudit(0, 10)
+	var found bool
+	for _, r := range rows {
+		if r.Action == "ustawienia" {
+			found = true
+			if !strings.Contains(r.Detail, "Godzina pytania: ") || !strings.Contains(r.Detail, "→ 17:30") || strings.Contains(r.Detail, "było:") {
+				t.Fatalf("różnice: %q", r.Detail)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("brak wpisu ustawień")
+	}
+	_, _, csv := e.http("GET", "/api/audit.csv?group_id=0", nil)
+	if !strings.HasPrefix(string(csv), "\ufeffData i godzina;") || !strings.Contains(string(csv), "ustawienia") {
+		t.Fatalf("csv: %q", string(csv))
+	}
+	_, _, txt := e.http("GET", "/api/audit.csv?format=txt", nil)
+	if !strings.Contains(string(txt), "ustawienia") {
+		t.Fatalf("txt: %q", string(txt))
+	}
+}
+
+func TestCSVSafe(t *testing.T) {
+	for in, want := range map[string]string{"=1+1": "'=1+1", "+x": "'+x", "-x": "'-x", "@a": "'@a", "zwykły": "zwykły", "": ""} {
+		if got := csvSafe(in); got != want {
+			t.Errorf("%q → %q", in, got)
+		}
+	}
+}

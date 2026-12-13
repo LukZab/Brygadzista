@@ -405,28 +405,17 @@
     </section>
 
     <section id="viewConfig" class="hidden">
-      <div class="grid-2">
-        <div class="card">
-          <h2>Sieć i Telegram</h2>
-          <div class="field">
-            <label for="tgToken">Token bota Telegram (od @BotFather)</label>
-            <div class="token-wrap">
-              <input type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" spellcheck="false" />
-              <button type="button" class="ghost" id="tgTokenToggle" onclick="toggleToken()">Pokaż</button>
-              <button type="button" class="ghost" onclick="copyToken()">Kopiuj</button>
-            </div>
+      <div class="card">
+        <h2>Bot Telegram</h2>
+        <div class="field">
+          <label for="tgToken">Token bota (od @BotFather)</label>
+          <div class="token-wrap">
+            <input type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" spellcheck="false" oninput="this.dataset.revealed = ''" />
+            <button type="button" class="ghost" id="tgTokenToggle" onclick="toggleToken()">Pokaż</button>
+            <button type="button" class="ghost" onclick="copyToken()">Kopiuj</button>
           </div>
-          <div class="hint">Zmiana tokena zapisuje konfigurację i restartuje usługę (kilka sekund przerwy).</div>
         </div>
-
-        <div class="card">
-          <h2>Administrator</h2>
-          <div class="field">
-            <label for="adminIdInput">ID administratora (Telegram)</label>
-            <input type="text" inputmode="numeric" id="adminIdInput" placeholder="uzupełni się po sparowaniu bota" readonly />
-          </div>
-          <div class="hint" id="adminHint"></div>
-        </div>
+        <div class="hint">Zapisany token jest pobierany z serwera dopiero po kliknięciu „Pokaż” lub „Kopiuj”. Zmiana tokena zapisuje konfigurację i restartuje usługę (kilka sekund przerwy). Pole puste = bez zmiany.</div>
       </div>
 
       <div class="card">
@@ -440,8 +429,17 @@
       </div>
 
       <div class="card">
-        <h2>Rozpoznani użytkownicy</h2>
-        <div class="hint" style="margin:-4px 0 12px;">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu.</div>
+        <h2>Osoby i administrator</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu. Administrator dodaje bota do grup i wybiera, kto się rozlicza; nie musi być jedną z rozliczanych osób.</div>
+        <div id="adminHint" class="hint" style="margin:0 0 10px;"></div>
+        <div class="field" id="adminChangeRow" style="margin-bottom:14px;">
+          <label for="adminSelect">Administrator</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="adminSelect" style="width:auto;min-width:240px;"></select>
+            <button type="button" id="adminChangeBtn" onclick="changeAdmin()">Ustaw jako administratora</button>
+          </div>
+          <div class="hint" style="margin-top:6px;">Nowy administrator musi mieć otwarty prywatny czat z botem (wystarczy wysłać mu /start). Bot wyśle mu wiadomość i dopiero wtedy zmieni administratora; poprzedni dostanie informację.</div>
+        </div>
         <div id="usersPoolList" style="display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(340px,1fr));"></div>
       </div>
 
@@ -451,60 +449,9 @@
     </section>
 
     <section id="viewSystem" class="hidden">
-      <div class="grid-2">
-        <div class="card">
-          <h2>Stan serwera</h2>
-          <div id="diagBox" style="font-size:0.88rem; display:grid; gap:7px;">
-            <div><strong>Wersja oprogramowania:</strong> <span id="diagFw">-</span></div>
-            <div><strong>Adres IP:</strong> <span id="diagIp">-</span></div>
-            <div><strong>Tryb sieci:</strong> <span id="diagMode">-</span></div>
-            <div><strong>Pamięć procesu:</strong> <span id="diagHeap">-</span></div>
-            <div><strong>Czas (NTP):</strong> <span id="diagNtp">-</span></div>
-            <div><strong>Bot Telegram:</strong> <span id="diagTg">-</span></div>
-            <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
-          </div>
-          <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież teraz</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
-        </div>
-
-        <div class="card" id="bkCard">
-          <h2>Kopie dzienne</h2>
-          <div class="hint" style="margin:-4px 0 12px;">Raz dziennie (po 03:15) serwer zapisuje pełną kopię (ZIP: konfiguracja i wszystkie grupy) w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni snapshot/backup w Proxmoxie. Plik ZIP zawiera token bota.</div>
-          <label class="check"><input type="checkbox" id="bkDaily" /> Wykonuj kopię codziennie</label>
-          <div class="field" style="margin-top:10px;max-width:220px;">
-            <label for="bkKeep">Przechowuj (dni)</label>
-            <input type="number" id="bkKeep" min="1" max="3650" step="1" value="60" />
-          </div>
-          <div id="bkLast" class="hint" style="margin:6px 0;"></div>
-          <div id="bkFiles" style="display:grid;gap:4px;font-size:0.84rem;margin-bottom:10px;max-height:180px;overflow:auto;"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="primary" onclick="saveBackupConfig()">Zapisz</button>
-            <button type="button" onclick="runBackupNow()">Wykonaj kopię teraz</button>
-          </div>
-        </div>
-        </div>
-      </div>
-
-      <div class="card" id="diagCard">
-        <h2>Diagnostyka</h2>
-        <div id="dgInfo" style="font-size:0.88rem;display:grid;gap:6px;margin-bottom:10px;"></div>
-        <div class="hint" style="margin:0 0 6px;">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
-        <pre id="dgLog" class="hint" style="white-space:pre-wrap;margin:0 0 10px;max-height:260px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.76rem;"></pre>
-        <button type="button" onclick="loadDiag()">Odśwież diagnostykę</button>
-      </div>
-
-      <div class="card" id="auditCard">
-        <h2>Dziennik zmian</h2>
-        <div class="hint" style="margin:-4px 0 10px;">Kto i kiedy zmienił wpisy, rozliczenia i ustawienia (z panelu i z Telegramu). Przechowywane ostatnie 5000 pozycji.</div>
-        <div class="toolbar-group" style="margin-bottom:10px;">
-          <select id="auditGroup" style="width:auto;min-width:200px;" onchange="loadAudit()"></select>
-          <button type="button" onclick="loadAudit()">Odśwież</button>
-        </div>
-        <div class="table-wrap"><div id="auditRows" style="display:grid;gap:6px;font-size:0.82rem;min-width:0;"></div></div>
-      </div>
-
       <div class="card" id="updCard">
         <h2>Aktualizacje</h2>
-        <div class="hint" style="margin:-4px 0 12px;">Program (bot + panel) pobiera nowe wydania z GitHuba. System Alpine aktualizuje się pakietami <b>apk</b>. Nic nie jest instalowane bez Twojego kliknięcia. Przed większą zmianą zrób backup (ZIP poniżej) lub snapshot kontenera w Proxmoxie.</div>
+        <div class="hint" style="margin:-4px 0 12px;">Program (bot + panel) pobiera nowe wydania z GitHuba. System Alpine aktualizuje się pakietami <b>apk</b>. Nic nie jest instalowane bez Twojego kliknięcia. Przed większą zmianą zrób kopię zapasową (karta poniżej) lub snapshot kontenera w Proxmoxie.</div>
         <div style="display:grid;gap:12px;font-size:0.88rem;">
           <div>
             <div><strong>Brygadzista:</strong> <span id="updAppText">-</span></div>
@@ -524,14 +471,67 @@
         </div>
       </div>
 
-      <div class="card">
-        <h2>Kopie zapasowe (ZIP)</h2>
-        <div class="hint" style="margin:0 0 10px;">Kopia zapasowa to jedno archiwum ZIP z konfiguracją urządzenia i wszystkimi instancjami. Nazwa pliku zawiera bieżącą datę.</div>
-        <div style="margin-bottom:14px;"><button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz backup (ZIP)</button></div>
-        <div class="field" style="margin-bottom:0;">
-          <label for="restoreZipFile">Przywróć wszystko z backupu ZIP (konfiguracja + instancje)</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="restoreZipFile" accept=".zip,application/zip" style="flex:1;min-width:220px;" /><button type="button" class="primary" onclick="restoreFromZip()">Przywróć z ZIP</button></div>
+      <div class="card" id="bkCard">
+        <h2>Kopie zapasowe</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Kopia to jedno archiwum ZIP z konfiguracją i wszystkimi grupami (zawiera token bota). Raz dziennie (po 03:15) serwer zapisuje ją w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni snapshot/backup w Proxmoxie.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz kopię (ZIP)</button>
+          <button type="button" onclick="runBackupNow()">Zapisz kopię na serwerze teraz</button>
         </div>
+        <div id="bkLast" class="hint" style="margin:6px 0;"></div>
+        <div id="bkFiles" style="display:grid;gap:4px;font-size:0.84rem;margin-bottom:12px;max-height:180px;overflow:auto;"></div>
+        <label class="check"><input type="checkbox" id="bkDaily" /> Wykonuj kopię codziennie</label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0 14px;">
+          <div class="field" style="margin:0;max-width:220px;">
+            <label for="bkKeep">Przechowuj (dni)</label>
+            <input type="number" id="bkKeep" min="1" max="3650" step="1" value="60" />
+          </div>
+          <button type="button" class="primary" onclick="saveBackupConfig()">Zapisz ustawienia</button>
+        </div>
+        <details>
+          <summary style="cursor:pointer;">Przywróć z kopii ZIP</summary>
+          <div class="field" style="margin:10px 0 0;">
+            <label for="restoreZipFile">Przywróć wszystko z kopii ZIP (konfiguracja + grupy); obecne dane zostaną nadpisane</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="restoreZipFile" accept=".zip,application/zip" style="flex:1;min-width:220px;" /><button type="button" class="primary" onclick="restoreFromZip()">Przywróć z ZIP</button></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+          <h2>Stan serwera</h2>
+          <div id="diagBox" style="font-size:0.88rem; display:grid; gap:7px;">
+            <div><strong>Wersja oprogramowania:</strong> <span id="diagFw">-</span></div>
+            <div><strong>Adres IP:</strong> <span id="diagIp">-</span></div>
+            <div><strong>Tryb sieci:</strong> <span id="diagMode">-</span></div>
+            <div><strong>Pamięć procesu:</strong> <span id="diagHeap">-</span></div>
+            <div><strong>Czas (NTP):</strong> <span id="diagNtp">-</span></div>
+            <div><strong>Bot Telegram:</strong> <span id="diagTg">-</span></div>
+            <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
+          </div>
+          <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież teraz</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
+        </div>
+
+      <div class="card" id="diagCard">
+        <h2>Diagnostyka</h2>
+        <div id="dgInfo" style="font-size:0.88rem;display:grid;gap:6px;margin-bottom:10px;"></div>
+        <div class="hint" style="margin:0 0 6px;">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
+        <pre id="dgLog" class="hint" style="white-space:pre-wrap;margin:0 0 10px;max-height:300px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.76rem;"></pre>
+        <button type="button" onclick="loadDiag(true)">Odśwież i przewiń na koniec</button> <span class="hint">auto-odświeżanie co 10 s</span>
+      </div>
+
+      <div class="card" id="auditCard">
+        <h2>Dziennik zmian</h2>
+        <div class="hint" style="margin:-4px 0 10px;">Kto i kiedy zmienił wpisy, rozliczenia i ustawienia (z panelu i z Telegramu). Przechowywane ostatnie 5000 pozycji.</div>
+        <div class="toolbar-group" style="margin-bottom:10px;flex-wrap:wrap;">
+          <select id="auditGroup" style="width:auto;min-width:200px;" onchange="loadAudit(true)"></select>
+          <select id="auditSrc" style="width:auto;" onchange="renderAudit()"><option value="">Panel i Telegram</option><option value="panel">Tylko panel</option><option value="telegram">Tylko Telegram</option></select>
+          <input type="search" id="auditQ" placeholder="Szukaj w dzienniku…" style="width:auto;min-width:180px;" oninput="renderAudit()" />
+          <button type="button" onclick="loadAudit(true)">Odśwież</button>
+          <button type="button" onclick="exportAudit('csv')">⬇ CSV</button>
+          <button type="button" onclick="exportAudit('txt')">⬇ TXT</button>
+        </div>
+        <div id="auditRows" style="display:grid;gap:6px;font-size:0.82rem;min-width:0;max-height:420px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:8px;"></div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:8px;"><span id="auditCount" class="hint" style="margin:0;"></span><button type="button" id="auditMore" class="ghost" onclick="loadAuditMore()" style="display:none;">Wczytaj starsze</button></div>
       </div>
 
     </section>
@@ -704,6 +704,7 @@
       }
       if (tab === "system") {
         refreshDiagnostics(true);
+        loadDiag(true);
         startDiagnosticsAutoRefresh();
       } else {
         stopDiagnosticsAutoRefresh();
@@ -716,20 +717,54 @@
       return sec && !sec.classList.contains("hidden");
     }
 
-    function toggleToken() {
+    let tokenHideTimer = null;
+
+    async function fetchToken() {
+      const { res, data } = await postJson("/api/token/reveal");
+      return res.ok ? (data.token || "") : "";
+    }
+
+    function hideToken() {
       const inp = document.getElementById("tgToken");
-      const show = inp.type === "password";
-      inp.type = show ? "text" : "password";
-      document.getElementById("tgTokenToggle").textContent = show ? "Ukryj" : "Pokaż";
+      if (!inp) return;
+      inp.type = "password";
+      document.getElementById("tgTokenToggle").textContent = "Pokaż";
+      if (inp.dataset.revealed === "1") { inp.value = ""; inp.dataset.revealed = ""; }
+    }
+
+    async function toggleToken() {
+      const inp = document.getElementById("tgToken");
+      if (inp.type === "text") { hideToken(); return; }
+      if (!inp.value.trim()) {
+        const t = await fetchToken();
+        if (!t) { showToast("Brak zapisanego tokena"); return; }
+        inp.value = t; inp.dataset.revealed = "1";
+      }
+      inp.type = "text";
+      document.getElementById("tgTokenToggle").textContent = "Ukryj";
+      clearTimeout(tokenHideTimer);
+      tokenHideTimer = setTimeout(hideToken, 30000); // po 30 s znów ukryty
+    }
+
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); return true; } catch {}
+      try { // zapasowo: schowek bywa zablokowany na zwykłym HTTP
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;left:-9999px;top:0;";
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch { return false; }
     }
 
     async function copyToken() {
-      const v = document.getElementById("tgToken").value;
-      if (!v) { showToast("Brak tokena do skopiowania"); return; }
-      try { await navigator.clipboard.writeText(v); showToast("Token skopiowany do schowka"); }
-      catch { const i = document.getElementById("tgToken"); i.type = "text"; i.select(); showToast("Zaznaczono token — skopiuj ręcznie (Ctrl+C)"); }
+      const inp = document.getElementById("tgToken");
+      const v = inp.value.trim() || await fetchToken();
+      if (!v) { showToast("Brak zapisanego tokena"); return; }
+      if (await copyText(v)) showToast("Token skopiowany do schowka");
+      else { inp.value = v; inp.dataset.revealed = "1"; inp.type = "text"; inp.select(); document.getElementById("tgTokenToggle").textContent = "Ukryj"; showToast("Zaznaczono token — skopiuj ręcznie (Ctrl+C)"); clearTimeout(tokenHideTimer); tokenHideTimer = setTimeout(hideToken, 30000); }
     }
-
 
     function startDiagnosticsAutoRefresh() {
       stopDiagnosticsAutoRefresh();
@@ -739,6 +774,7 @@
           return;
         }
         refreshDiagnostics(true);
+        loadDiag();
       }, 10000);
     }
 
@@ -1321,7 +1357,7 @@
       appState.users = ensureSixUsers(appState.users);
       document.getElementById("tgToken").value = "";
       document.getElementById("tgToken").placeholder = appState.tg_token_hint ? `${appState.tg_token_hint} (zapisany — wpisz nowy, aby zmienić)` : "123456789:AA...";
-      document.getElementById("adminIdInput").value = appState.admin_id ? String(appState.admin_id) : "";
+      renderAdminCard();
       {
         const code = (appState.diag || {}).pair_code;
         const hint = document.getElementById("adminHint");
@@ -1358,8 +1394,31 @@
       box.innerHTML = list.length ? list.map((u) => `
         <div class="person" style="display:flex;align-items:center;gap:10px;">
           ${avImg(u.user_id, 40)}
-          <div><div style="font-weight:600;">${escapeHtml(u.label || u.tg_name || "(bez nazwy)")}</div><div class="uid">ID ${escapeHtml(u.user_id)}</div></div>
+          <div><div style="font-weight:600;">${escapeHtml(u.label || u.tg_name || "(bez nazwy)")}${Number(u.user_id) === Number(appState.admin_id) ? ' <span class="hint" style="margin:0;font-weight:600;color:var(--accent);">· administrator</span>' : ""}</div><div class="uid">ID ${escapeHtml(u.user_id)}</div></div>
         </div>`).join("") : `<div class="hint">Bot nie poznał jeszcze nikogo. Dodaj go do grupy i napisz tam /start.</div>`;
+    }
+
+    function renderAdminCard() {
+      const sel = document.getElementById("adminSelect");
+      const people = (appState.users || []).filter((u) => Number(u.user_id) > 0 && Number(u.user_id) < 9000000000);
+      sel.innerHTML = people.map((u) => `<option value="${u.user_id}" ${Number(u.user_id) === Number(appState.admin_id) ? "selected" : ""}>${escapeHtml(u.label || u.tg_name || "ID " + u.user_id)}${Number(u.user_id) === Number(appState.admin_id) ? " (obecny)" : ""}</option>`).join("");
+      // zmiana ma sens dopiero, gdy jest już jakiś administrator (inaczej paruje się kodem /start KOD)
+      document.getElementById("adminChangeRow").style.display = appState.admin_id && people.length > 1 ? "" : "none";
+    }
+
+    async function changeAdmin() {
+      const uid = Number(document.getElementById("adminSelect").value || 0);
+      if (!uid || uid === Number(appState.admin_id)) { showToast("Wybierz inną osobę niż obecny administrator"); return; }
+      const who = userLabelById(uid);
+      if (!confirm(`Ustawić ${who} jako administratora? Poprzedni administrator straci dostęp do menu administracji w Telegramie.`)) return;
+      const { res, data } = await postJson("/api/admin/change", { user_id: uid });
+      if (res.ok && data.ok) {
+        showToast("Zmieniono administratora");
+        await refreshDiagnostics(true);
+        renderConfigForm();
+      } else {
+        showToast(data.err || data.error || "Nie udało się zmienić administratora");
+      }
     }
 
     function collectUsersPoolFromForm() {
@@ -1552,8 +1611,7 @@
 
     async function saveConfig() {
       const users = collectUsersPoolFromForm();
-      const rawAdmin = document.getElementById("adminIdInput").value.trim();
-      const adminId = /^-?\d+$/.test(rawAdmin) ? Number(rawAdmin) : 0;
+      const adminId = Number(appState.admin_id) || 0;
 
       const instances = Array.from({ length: instSlots() }, (_, idx) => {
         const gid = Number(document.getElementById(`inst_${idx}_gsel`)?.value || 0);
@@ -1626,7 +1684,7 @@
       return Math.round(n / 1024) + " KB";
     }
 
-    async function loadDiag() {
+    async function loadDiag(force = false) {
       try {
         const res = await fetch("/api/diag");
         if (!res.ok) return;
@@ -1637,30 +1695,58 @@
         if (d.disk_total) rows.push(["Dysk (wolne / całość)", `${fmtBytes(d.disk_free)} / ${fmtBytes(d.disk_total)}`]);
         document.getElementById("dgInfo").innerHTML = rows.map(([k, v]) => `<div><strong>${escapeHtml(k)}:</strong> ${escapeHtml(String(v))}</div>`).join("");
         const log = document.getElementById("dgLog");
+        const atEnd = force || log.dataset.init !== "1" || (log.scrollHeight - log.scrollTop - log.clientHeight < 40);
         log.textContent = d.log || d.log_error || "(brak logu)";
-        log.scrollTop = log.scrollHeight;
+        log.dataset.init = "1";
+        if (atEnd) log.scrollTop = log.scrollHeight; // zostaje na dole, dopóki nie przewiniesz w górę
       } catch {}
     }
 
     // ---- dziennik zmian ----
-    async function loadAudit() {
+    let auditLimit = 200;
+    let auditRowsData = [];
+
+    function auditGroupId() { return Number(document.getElementById("auditGroup").value || 0); }
+
+    async function loadAudit(reset = false) {
       const sel = document.getElementById("auditGroup");
+      if (reset === true) auditLimit = 200;
       const gi = (appState.instances || []).filter((i) => i.group_id);
       if (sel.options.length !== gi.length + 1) {
         const keep = sel.value;
-        sel.innerHTML = `<option value="0">Wszystkie grupy</option>` + (appState.instances || []).filter((i) => i.group_id).map((i) =>
+        sel.innerHTML = `<option value="0">Wszystkie grupy</option>` + gi.map((i) =>
           `<option value="${i.group_id}">${escapeHtml(i.name || String(i.group_id))}</option>`).join("");
         sel.value = keep || "0";
       }
       try {
-        const res = await fetch(`/api/audit?limit=200&group_id=${encodeURIComponent(sel.value || 0)}`);
+        const res = await fetch(`/api/audit?limit=${auditLimit}&group_id=${encodeURIComponent(sel.value || 0)}`);
         if (!res.ok) return;
-        const d = await res.json();
-        document.getElementById("auditRows").innerHTML = (d.rows || []).map((r) =>
-          `<div style="background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;">` +
-          `<div class="hint" style="margin:0 0 2px;">${escapeHtml(r.ts)} · ${r.source === "panel" ? "🖥 panel" : "💬 Telegram"}${r.actor ? " · " + escapeHtml(r.actor) : ""} · <b style="color:var(--text);">${escapeHtml(r.action)}</b></div>` +
-          `<div style="overflow-wrap:anywhere;">${escapeHtml(r.detail)}</div></div>`).join("") || '<span class="hint">Brak zapisanych zmian.</span>';
+        auditRowsData = (await res.json()).rows || [];
+        renderAudit();
       } catch {}
+    }
+
+    function loadAuditMore() { auditLimit = Math.min(5000, auditLimit + 400); loadAudit(); }
+
+    function renderAudit() {
+      const src = document.getElementById("auditSrc").value;
+      const q = document.getElementById("auditQ").value.trim().toLowerCase();
+      const rows = auditRowsData.filter((r) => (!src || r.source === src) &&
+        (!q || `${r.ts} ${r.actor} ${r.action} ${r.detail}`.toLowerCase().includes(q)));
+      document.getElementById("auditRows").innerHTML = rows.map((r) =>
+        `<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 10px;">` +
+        `<div class="hint" style="margin:0 0 2px;">${escapeHtml(r.ts)} · ${r.source === "panel" ? "🖥 panel" : "💬 Telegram"}${r.actor ? " · " + escapeHtml(r.actor) : ""} · <b style="color:var(--text);">${escapeHtml(r.action)}</b></div>` +
+        `<div style="overflow-wrap:anywhere;">${escapeHtml(r.detail)}</div></div>`).join("") || '<span class="hint">Brak pasujących zmian.</span>';
+      document.getElementById("auditCount").textContent = `Pokazano ${rows.length} z ${auditRowsData.length} wczytanych`;
+      document.getElementById("auditMore").style.display = auditRowsData.length >= auditLimit && auditLimit < 5000 ? "" : "none";
+    }
+
+    function exportAudit(fmt) {
+      const a = document.createElement("a");
+      a.href = `/api/audit.csv?group_id=${encodeURIComponent(auditGroupId())}&format=${fmt}`;
+      a.download = "";
+      document.body.appendChild(a); a.click(); a.remove();
+      showToast("Pobieranie dziennika (" + fmt.toUpperCase() + ")...");
     }
 
     // ---- kopie dzienne ----

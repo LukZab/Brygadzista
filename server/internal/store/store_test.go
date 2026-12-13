@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -98,5 +99,39 @@ func TestAuditStore(t *testing.T) {
 	one, _ := s.ListAudit(0+1, 10)
 	if len(all) != 3 || all[0].ID < all[1].ID || len(one) != 1 {
 		t.Fatalf("audit: %+v / %+v", all, one)
+	}
+}
+
+func TestMigrationConvertsLegacyAudit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := "było: osoby A/B, godz. 18:30, dni 62, bilans pocz. 0, pracownicy false/false (dom. 0/0), święta false, wolne [], próg 0, miesięczne true → jest: osoby A/B, godz. 17:30, dni 62, bilans pocz. 0, pracownicy false/false (dom. 0/0), święta false, wolne [], próg 0, miesięczne true"
+	_ = s.AddAudit(core.AuditRow{TS: "t1", Source: "panel", Action: "ustawienia", Detail: legacy})
+	_ = s.AddAudit(core.AuditRow{TS: "t2", Source: "panel", Action: "ustawienia", Detail: "było: coś nieznanego"})
+	s.Close()
+	d, _ := sql.Open("sqlite", "file:"+path)
+	d.Exec(`PRAGMA user_version = 2`) // jak baza z wydania 2.4.x
+	d.Close()
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	rows, _ := s.ListAudit(0, 10)
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.TS] = r.Detail
+	}
+	if got["t1"] != "Godzina pytania: 18:30 → 17:30" {
+		t.Errorf("przekształcony: %q", got["t1"])
+	}
+	if got["t2"] != "było: coś nieznanego" {
+		t.Errorf("nierozpoznany zostaje: %q", got["t2"])
+	}
+	if _, err := os.Stat(path + ".przed-v3"); err != nil {
+		t.Errorf("kopia przed migracją: %v", err)
 	}
 }

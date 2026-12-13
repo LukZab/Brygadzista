@@ -773,3 +773,17 @@ func TestRepeatLastEntryRespectsRules(t *testing.T) {
 		}
 	}
 }
+
+func TestSiteListWithoutPair(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	st.U1ID, st.U2ID = 0, 0
+	e.say(admin, "/lista_budow")
+	txt := e.api.lastText()
+	if n := strings.Count(txt, "Wspólne:"); n != 1 {
+		t.Fatalf("sekcja wspólnych %d razy: %q", n, txt)
+	}
+	if !strings.Contains(txt, "/wybierz_osoby") {
+		t.Fatalf("brak podpowiedzi: %q", txt)
+	}
+}
