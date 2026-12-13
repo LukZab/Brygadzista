@@ -541,6 +541,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.recalc(st)
 		b.save(st)
 		b.goBg(b.SyncCommands) // menu „/” zależy od liczby oznaczonych osób
+		b.refreshKeyboards(false)
 		var txt string
 		var kb tg.Inline
 		switch {

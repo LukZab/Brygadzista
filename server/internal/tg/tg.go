@@ -100,6 +100,7 @@ type API interface {
 	Send(chat int64, text string, markup any) (int64, error)
 	Edit(chat, msg int64, text string, markup any) error
 	AnswerCallback(id, text string) error
+	DeleteMessage(chat, msg int64) error
 	SendDocument(chat int64, name, mime string, data []byte, caption string) error
 	GetUpdates(offset int64, timeoutSec int) ([]Update, error)
 	GetMe() (User, error)
@@ -194,6 +195,11 @@ func (c *Client) Edit(chat, msg int64, text string, markup any) error {
 		p["reply_markup"] = mv
 	}
 	return c.call(context.Background(), "editMessageText", p, nil)
+}
+
+// DeleteMessage kasuje wiadomość (w grupie bot musi mieć prawo usuwania; w czacie prywatnym — do 48 godzin).
+func (c *Client) DeleteMessage(chat, msg int64) error {
+	return c.call(context.Background(), "deleteMessage", map[string]any{"chat_id": chat, "message_id": msg}, nil)
 }
 
 func (c *Client) AnswerCallback(id, text string) error {

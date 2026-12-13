@@ -97,6 +97,7 @@ type Instance struct {
 	NextNoteID uint32 `json:"next_note_id"`
 
 	// Stan harmonogramu dnia.
+	KbHash            string `json:"kb_hash,omitempty"` // skrót układu klawiatury pod polem ostatnio wysłanej do grupy
 	RemindedT         bool   `json:"reminded_t"`
 	RemindedT1        bool   `json:"reminded_t1"`
 	AutoT2Done        bool   `json:"auto_t2_done"`

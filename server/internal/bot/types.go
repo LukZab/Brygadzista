@@ -104,7 +104,8 @@ type Bot struct {
 	aw      map[awKey]*await
 	pending map[int64]*pendingAction
 	kbSent  map[int64]bool
-	debt    map[int64]bool // czy bilans grupy jest niezerowy (ostatnio zsynchronizowane menu „/”)
+	kbMsg   map[int64]int64 // ostatnia wiadomość odświeżająca klawiaturę w grupie (kasowana przy kolejnym odświeżeniu)
+	debt    map[int64]bool  // czy bilans grupy jest niezerowy (ostatnio zsynchronizowane menu „/”)
 
 	Now      func() time.Time
 	PanelURL string
@@ -145,7 +146,7 @@ func New(api tg.API, store Storage, cfg *Config, instances []*core.Instance) *Bo
 		cfg.Groups = map[int64]string{}
 	}
 	b := &Bot{api: api, store: store, cfg: cfg, inst: map[int64]*core.Instance{}, aw: map[awKey]*await{},
-		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, debt: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local", started: time.Now(), upd: &updState{}}
+		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, kbMsg: map[int64]int64{}, debt: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local", started: time.Now(), upd: &updState{}}
 	for _, in := range instances {
 		b.inst[in.GroupID] = in
 	}

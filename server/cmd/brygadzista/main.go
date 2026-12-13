@@ -96,7 +96,8 @@ func main() {
 		log.Fatalf("getMe (sprawdź token i dostęp do internetu): %v", err)
 	}
 	b.SetBotInfo(me.Username, me.ID, me.CanReadAllGroupMessages)
-	b.SyncCommands() // menu „/”: zwykłe komendy w grupach, komplet dla administratora
+	b.SyncCommands()     // menu „/”: zwykłe komendy w grupach, komplet dla administratora
+	b.RefreshKeyboards() // klawiatury grup po aktualizacji bota: tylko tam, gdzie układ się zmienił
 	if cfg.AdminID == 0 {
 		code := fmt.Sprintf("%06d", rand.Intn(1000000))
 		b.SetPairCode(code)
