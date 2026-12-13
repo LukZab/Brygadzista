@@ -873,9 +873,11 @@
     function ensureHolidays(year) {
       if (holidaysByYear[year] !== undefined) return holidaysByYear[year];
       holidaysByYear[year] = {}; // na czas pobierania (bez ponownych zapytań)
+      const retryLater = () => { delete holidaysByYear[year]; }; // błąd: następne rysowanie kalendarza spróbuje ponownie
       fetch(`/api/holidays?year=${year}`).then((r) => r.ok ? r.json() : null).then((d) => {
         if (d && d.holidays) { holidaysByYear[year] = d.holidays; if (currentYear === year) renderCalendar(); }
-      }).catch(() => {});
+        else retryLater();
+      }).catch(retryLater);
       return holidaysByYear[year];
     }
 
