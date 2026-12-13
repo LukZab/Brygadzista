@@ -579,6 +579,7 @@ func TestAdminUpdateCommand(t *testing.T) {
 	e.uid++
 	m := e.api.last()
 	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "x", From: e.user(annaI), Data: "u:go", Message: &tg.Message{MessageID: m.id, Chat: tg.Chat{ID: annaI, Type: "private"}}}})
+	time.Sleep(100 * time.Millisecond)
 	if fu.upgraded.Load() {
 		t.Fatal("przycisk tylko dla admina")
 	}
@@ -749,5 +750,26 @@ func TestRepeatLastEntry(t *testing.T) {
 	e.clickLast(bartI, "🔁 Jak ostatnio")
 	if !strings.Contains(e.api.lastText(), "Na ten dzień jest już wpis") {
 		t.Fatalf("duplikat: %q", e.api.lastText())
+	}
+}
+
+func TestRepeatLastEntryRespectsRules(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	today := e.b.today()
+	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	st.Entries = append(st.Entries,
+		core.Entry{ID: "j1", Date: yday, Time: "10:00", Type: core.TypeJoint, ActorID: bartI, Note: "Wspólna", Status: core.StatusActive},
+		core.Entry{ID: "a1", Date: today, Time: "09:00", Type: core.TypeSolo, ActorID: annaI, Note: "Inna", Status: core.StatusActive})
+	e.b.recalc(st)
+	e.say(bartI, "/nowy_wpis")
+	e.clickLast(bartI, "🔁 Jak ostatnio")
+	if !strings.Contains(e.api.lastText(), "Nie można dodać wpisu wspólnego") {
+		t.Fatalf("wspólny wpis nie może przejść przez cudzy wpis: %q", e.api.lastText())
+	}
+	for _, en := range st.Entries {
+		if en.Date == today && en.ActorID == bartI {
+			t.Fatalf("nie powinno być wpisu: %+v", en)
+		}
 	}
 }

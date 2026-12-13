@@ -336,6 +336,10 @@ func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid in
 		b.answer(cbID, "Wpisy dodają tylko osoby rozliczane w tej grupie.")
 		return
 	}
+	if a.active && (a.fixingYesterday || a.customDate) { // trwa poprawka wpisu z innego dnia — nie nadpisuj jej
+		b.answer(cbID, "Najpierw dokończ albo anuluj bieżący wpis za inny dzień.")
+		return
+	}
 	var last *core.Entry
 	for i := len(st.Entries) - 1; i >= 0; i-- {
 		e := &st.Entries[i]
@@ -350,10 +354,9 @@ func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid in
 		return
 	}
 	today := b.today()
-	kind := map[string]byte{core.TypeTogether: 's', core.TypeAlone: 'o', core.TypeSolo: 'x', core.TypeJoint: 'j'}[last.Type]
-	if dup := b.duplicateReason(st, today, from, kind); kind != 'j' && dup != "" {
+	if r := core.EntryConflict(st, today, last.Type, from, "", b.name); r != "" {
 		b.answer(cbID, "")
-		b.send(st.GroupID, dup, nil)
+		b.send(st.GroupID, r+"\nJeśli to pomyłka, użyj /cofnij_wpis.", nil)
 		return
 	}
 	*a = await{}
