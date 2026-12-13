@@ -342,7 +342,7 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ## 13. Historia wersji
 
 ### 2.16.2
-Panel: ołówek przy budowie otwiera jedno okno z nazwą i adresem (zamiast dwóch kroków); pod nazwą budowy zostaje sam adres, bez napisu „link do mapy · Nawiguj” (nawiguje pinezka).
+Bot: wiadomość ustawiająca klawiaturę podmenu jest kasowana z opóźnieniem 1,5 s (kasowana natychmiast mogła zniknąć, zanim aplikacja zmieniła klawiaturę, i pierwsze kliknięcie przycisku grupy „nic nie robiło”). Panel: ołówek przy budowie otwiera jedno okno z nazwą i adresem (zamiast dwóch kroków); pod nazwą budowy zostaje sam adres, bez napisu „link do mapy · Nawiguj” (nawiguje pinezka).
 
 ### 2.16.1
 Nawigacja: `/nawiguj` i przycisk „📍 Nawiguj” na klawiaturze Budowy (także w Notatniku dla osób spoza pary) wysyłają przyciski otwierające Google Maps z trasą do budowy z adresem. Panel: ołówek przy budowie zmienia nazwę i adres, pinezka otwiera nawigację do adresu (nieaktywna bez adresu).

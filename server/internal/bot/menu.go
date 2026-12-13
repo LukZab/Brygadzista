@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"log"
 	"strings"
+	"time"
 
 	"brygadzista/internal/core"
 	"brygadzista/internal/tg"
@@ -156,6 +157,15 @@ func kbLayoutHash(kb tg.ReplyKB) string {
 // deleteMsg kasuje wiadomość, jeśli się da (błąd — np. brak prawa usuwania w grupie — jest bez znaczenia).
 // Kasowanie idzie w tle, żeby nie opóźniać obsługi kolejnych zdarzeń.
 func (b *Bot) deleteMsg(chat, msg int64) {
+	b.deleteMsgAfter(chat, msg, 0)
+}
+
+// kbDeleteDelay — po jakim czasie kasujemy wiadomość, która tylko ustawiła klawiaturę pod polem. Skasowana od razu,
+// bywa, że znika, zanim aplikacja ją odbierze, i wtedy klawiatura się nie zmienia (pierwsze kliknięcie „nic nie robi”).
+var kbDeleteDelay = 1500 * time.Millisecond
+
+// deleteMsgAfter kasuje wiadomość po opóźnieniu d (w tle).
+func (b *Bot) deleteMsgAfter(chat, msg int64, d time.Duration) {
 	if msg <= 0 {
 		return
 	}
@@ -163,6 +173,9 @@ func (b *Bot) deleteMsg(chat, msg int64) {
 	b.bg.Add(1)
 	go func() {
 		defer b.bg.Done()
+		if d > 0 {
+			time.Sleep(d)
+		}
 		if err := b.api.DeleteMessage(chat, msg); err != nil {
 			if group {
 				b.canDel.Store(chat, false) // brak prawa (albo wiadomość za stara): panel ostrzeże
@@ -392,9 +405,9 @@ func (b *Bot) swapMenuMsg(chat, mid int64) {
 	}
 	b.deleteMsg(chat, b.kbMsg[chat])
 	delete(b.kbMsg, chat)
-	// Klawiatura pod polem zostaje po skasowaniu wiadomości, która ją ustawiła, więc wiadomość znika od razu
-	// (Telegram nie pozwala zmienić klawiatury bez wiadomości).
-	b.deleteMsg(chat, mid)
+	// Klawiatura pod polem zostaje po skasowaniu wiadomości, która ją ustawiła, więc wiadomość znika
+	// (Telegram nie pozwala zmienić klawiatury bez wiadomości) — z krótkim opóźnieniem, żeby klawiatura zdążyła dotrzeć.
+	b.deleteMsgAfter(chat, mid, kbDeleteDelay)
 }
 
 // menuAction wykonuje czynność z menu grupy: dane jak w przyciskach „m:<komenda>” i „s:<okres>”.
