@@ -215,7 +215,9 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		// i kolejne kroki wpisywane tekstem)
 		a := b.aw[awKey{st.GroupID, fromID}]
 		inPlan := a != nil && a.active && (a.step == awEventDate || a.step == awEventTitle || a.step == awNoteText || a.step == awNoteEdit)
-		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) && !(kind == 0 && (text == kbPlan || text == kbNotes)) {
+		item := menuItemForLabel(text)
+		memberItem := text == kbBack || (item != nil && planOnly(0, "", item.Data, true))
+		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) && !(kind == 0 && (text == kbPlan || text == kbNotes || memberItem)) {
 			return
 		}
 		b.upsertUser(fromID, fname)
@@ -226,6 +228,12 @@ func (b *Bot) processMessage(msg *tg.Message) {
 	} else if g := groupForLabel(text); g != "" {
 		b.deleteMsg(chat.ID, msg.MessageID) // naciśnięcie przycisku klawiatury nie zaśmieca czatu
 		b.sendGroupMenu(st, g)
+	} else if text == kbBack {
+		b.deleteMsg(chat.ID, msg.MessageID)
+		b.sendMainKb(st)
+	} else if item := menuItemForLabel(text); item != nil {
+		b.deleteMsg(chat.ID, msg.MessageID)
+		b.menuAction(st, fromID, item.Data)
 	} else {
 		b.handleFreeText(st, fromID, text)
 	}

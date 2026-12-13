@@ -140,16 +140,16 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 
 ## 5. Bot Telegrama
 
-**Klawiatura pod polem wpisywania** ma przyciski grup: `⚖️ Bilans` · `📝 Wpisy` / `📈 Statystyki` · `🏗 Budowy` / `❓ Pomoc`. Każdy (poza Pomocą) otwiera pod wiadomością przyciski czynności:
+**Klawiatura pod polem wpisywania** ma przyciski grup: `⚖️ Bilans` · `📝 Wpisy` / `📈 Statystyki` · `🏗 Budowy` / `❓ Pomoc`. Każdy (poza Pomocą) zamienia klawiaturę na podmenu z przyciskami czynności (`⬅️ Wróć` wraca do głównej); naciśnięcia przycisków są kasowane, więc w czacie zostaje tylko efekt. Przyciski pod wiadomością (inline) zostają tylko tam, gdzie bot zadaje pytanie i odpowiedź jest tuż pod nim:
 
 | Przycisk | Czynności |
 |---|---|
-| ⚖️ Bilans | 📊 Pokaż · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
-| 📝 Wpisy | ➕ Dodaj nowy · 🕘 Pokaż ostatni · ↩️ Cofnij ostatni · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
-| 📈 Statystyki | Tydzień · Miesiąc · Kwartał · Rok · 📄 Eksport do pliku |
-| 🏗 Budowy | 📋 Lista · ➕ Nowa · 🗒 Notatnik · ➕ Notatka |
+| ⚖️ Bilans | 📊 Pokaż bilans · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
+| 📝 Wpisy | ➕ Nowy wpis · 🕘 Ostatni wpis · ↩️ Cofnij wpis · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
+| 📈 Statystyki | 📈 Tydzień · 📈 Miesiąc · 📈 Kwartał · 📈 Rok · 📄 Eksport do pliku |
+| 🏗 Budowy | 📋 Lista budów · ➕ Nowa budowa · 🗒 Notatnik · ➕ Nowa notatka |
 
-**Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera przyciski czynności: 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
+**Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera podmenu (klawiatura pod polem, `⬅️ Wróć`): 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
 
 **Komendy** (kolejność jak w menu „/” Telegrama i w `/pomoc`; jedna tabela `commandTable` w `server/internal/bot/menu.go` jest źródłem menu, pomocy i tej listy — test pilnuje, żeby README wymieniało każdą komendę):
 
@@ -339,7 +339,7 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ## 13. Historia wersji
 
 ### 2.12.1
-Przypomnienia o wydarzeniach z planu dni mają własną godzinę (panel, Konfiguracja → Harmonogram → „Przypominam o wydarzeniach o”; domyślnie 07:00), niezależną od godziny wieczornego pytania. Zmiana dotyczy obu przypomnień (3 dni robocze i 1 dzień przed), podglądu „Przypomnę …” i oceny, które przypomnienia już nie zdążą wyjść.
+Klawiatura pod polem jest teraz zagnieżdżona: przycisk grupy (Bilans, Wpisy, Statystyki, Budowy, Plan dni, Notatnik; w czacie prywatnym Administracja) zamienia klawiaturę na podmenu z czynnościami i `⬅️ Wróć`, zamiast wysyłać wiadomość z przyciskami; poprzednie menu i naciśnięcia są kasowane. Przyciski inline zostają przy pytaniach bota. Przypomnienia o wydarzeniach z planu dni mają własną godzinę (panel, Konfiguracja → Harmonogram → „Przypominam o wydarzeniach o”; domyślnie 07:00), niezależną od godziny wieczornego pytania. Zmiana dotyczy obu przypomnień (3 dni robocze i 1 dzień przed), podglądu „Przypomnę …” i oceny, które przypomnienia już nie zdążą wyjść.
 
 ### 2.12.0
 Klawiatura pod polem bez śmiecenia czatu: naciśnięcie przycisku klawiatury jest kasowane (w grupie bot potrzebuje prawa usuwania wiadomości), a klawiatura grupy odświeża się sama, gdy zmienia się jej układ (jedna wiadomość „🔄 Menu zaktualizowane”, poprzednia kasowana). Czat prywatny osoby innej niż administrator ma menu „/” z `/id` i `/pomoc`. „Dziś bez pracy” zastąpiono wpisem „Dzień wolny” (typ `off`): przycisk pod pytaniem wieczornym i w panelu dopisuje zwykły wpis osoby, która kliknęła (każda odpowiada osobno), bez budowy i bez wpływu na bilans i statystyki; zwykły wpis z tego dnia go zastępuje.
