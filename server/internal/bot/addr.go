@@ -126,3 +126,26 @@ func (b *Bot) saveAddr(st *core.Instance, a *await, raw, src string) {
 	b.audit(src, actor, st.GroupID, "adres budowy", s.Name+": "+core.AddrLabel(s.Addr))
 	b.edit(st.GroupID, pid, "✅ "+s.Name+siteAddrLines(s), nil)
 }
+
+// cmdNavigate (/nawiguj) — przyciski z linkami Google Maps do budów z adresem.
+func (b *Bot) cmdNavigate(st *core.Instance) {
+	var sites []core.Site
+	for _, s := range recentSites(st, 0) {
+		if s.Addr != "" {
+			sites = append(sites, s)
+		}
+	}
+	switch len(sites) {
+	case 0:
+		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu. Ustaw go: /adres_budowy.", nil)
+		return
+	}
+	var kb tg.Inline
+	for i, s := range sites {
+		if i >= addrSiteButtons*2 {
+			break
+		}
+		kb = append(kb, []tg.Button{{Text: "📍 " + s.Name, URL: core.MapsNavURL(s.Addr)}})
+	}
+	b.sendTemp(st.GroupID, "📍 Dokąd nawigować?", kb)
+}

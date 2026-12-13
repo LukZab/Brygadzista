@@ -390,6 +390,7 @@
     .note-meta { font-size: 0.74rem; color: var(--muted); margin-top: 3px; }
     .note-row.done .note-text { text-decoration: line-through; color: var(--muted); }
     .note-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn-link { text-decoration: none; }
     .note-badge { padding: 2px 8px; font-size: 0.78rem; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 640px) { .note-row { flex-wrap: wrap; } .note-actions { width: 100%; justify-content: flex-end; } }
