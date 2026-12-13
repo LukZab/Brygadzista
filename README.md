@@ -342,7 +342,7 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ## 13. Historia wersji
 
 ### 2.17.1
-Menu: przyciski w „⋯ Więcej” i „🏗 Budowy” są w osobnych wierszach (tekst się nie obcina); wiadomość z klawiaturą (`/menu`) nie jest już kasowana (skasowana mogła zabrać klawiaturę — kasowana jest dopiero poprzednia); „📍 Nawiguj do budowy” zadaje pytanie „Dokąd nawigować?” z „Anuluj”, a po wyborze edytuje je w odpowiedź z adresem i linkiem, która zostaje w czacie (przy jednej budowie z adresem od razu odpowiedź); pod zapisanym wpisem nie ma już przycisku „↩️ Cofnij” (cofanie: „⋯ Więcej” albo `/cofnij_wpis`).
+Menu: przyciski w „⋯ Więcej” i „🏗 Budowy” są w osobnych wierszach (tekst się nie obcina); wiadomość z klawiaturą (`/menu`) nie jest już kasowana (skasowana mogła zabrać klawiaturę — kasowana jest dopiero poprzednia); „📍 Nawiguj do budowy” zadaje pytanie „Dokąd nawigować?” z „Anuluj”, a po wyborze edytuje je w odpowiedź z adresem i linkiem, która zostaje w czacie (przy jednej budowie z adresem od razu odpowiedź); pod zapisanym wpisem nie ma już przycisku „↩️ Cofnij” (cofanie: „⋯ Więcej” albo `/cofnij_wpis`). Teksty bota nie podpowiadają już komend tam, gdzie są przyciski (puste listy, błędy kroków, zduplikowany wpis, dzień wolny, próg bilansu).
 
 ### 2.17.0
 Menu bota: płaska klawiatura zamiast podmenu (koniec z przełączaniem klawiatury, które gubiło pierwsze kliknięcie i kasowało pytania). Rzadkie czynności są w „⋯ Więcej”, reszta w jednej wiadomości inline pod przyciskiem. Każde pytanie ma „Anuluj”, który kasuje wiadomość bota i kończy krok; wyniki i listy mają „✖ Zamknij”. „Dzień wolny” jest w pytaniu o rodzaj wpisu: na dziś i, po „Inny dzień”, na wybrany dzień wstecz. Czat prywatny administratora bez zmian.

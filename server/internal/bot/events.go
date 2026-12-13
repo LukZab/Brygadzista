@@ -203,7 +203,7 @@ func (b *Bot) handlePlanCallback(st *core.Instance, a *await, cq *tg.CallbackQue
 func (b *Bot) cmdPlanList(st *core.Instance) {
 	ev := st.UpcomingEvents(b.today())
 	if len(ev) == 0 {
-		b.send(st.GroupID, "📅 Plan dni jest pusty. Dodasz wydarzenie komendą /zaplanuj_dzien (przycisk 📝 Wpisy → 📅 Zaplanuj dzień).", nil)
+		b.send(st.GroupID, "📅 Plan dni jest pusty.", nil)
 		return
 	}
 	t := "📅 Plan dni — nadchodzące wydarzenia:"

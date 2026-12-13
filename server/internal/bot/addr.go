@@ -39,7 +39,7 @@ func (b *Bot) cmdAddrStart(st *core.Instance, uid int64) {
 	}
 	sites := recentSites(st, uid) // adres zmienia tylko właściciel budowy
 	if len(sites) == 0 {
-		b.sendTemp(st.GroupID, "Nie masz budów. Dodaj ją: /nowa_budowa.", nil)
+		b.sendTemp(st.GroupID, "Nie masz budów.", nil)
 		return
 	}
 	*a = await{active: true, step: awAddrSite, actor: uid}
@@ -147,7 +147,7 @@ func (b *Bot) cmdNavigate(st *core.Instance) {
 	}
 	switch len(sites) {
 	case 0:
-		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu. Ustaw go: /edytuj_adres.", nil)
+		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu.", nil)
 		return
 	case 1:
 		b.send(st.GroupID, navAnswer(&sites[0]), nil)

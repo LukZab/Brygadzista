@@ -174,7 +174,7 @@ func (b *Bot) handleNoteText(st *core.Instance, a *await, text string) bool {
 			return true
 		}
 		if msg := st.UpdateNote(id, old.SiteID, text, b.Now()); msg != "" {
-			b.sendTemp(st.GroupID, msg+" Napisz jeszcze raz albo /anuluj.", nil)
+			b.sendTemp(st.GroupID, msg+" Napisz jeszcze raz.", nil)
 			return true
 		}
 		*a = await{}
@@ -215,7 +215,7 @@ func (b *Bot) cmdNotebook(st *core.Instance, viewer int64) {
 func (b *Bot) notebookChooser(st *core.Instance, viewer int64) (string, tg.Inline) {
 	total := st.NoteCount(core.NoteFilterAll, viewer)
 	if total == 0 {
-		return "🗒 Notatnik jest pusty. Dodasz notatkę komendą /nowa_notatka.", nil
+		return "🗒 Notatnik jest pusty.", nil
 	}
 	kb := tg.Inline{{{Text: "Wszystkie (" + strconv.Itoa(total) + ")", Data: "t:l:a:0"}}}
 	if n := st.NoteCount(0, viewer); n > 0 {
