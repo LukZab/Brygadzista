@@ -27,7 +27,7 @@ func TestNotebookFlow(t *testing.T) {
 	if len(st.Notes) != 1 || st.Notes[0].Text != "Zamówić beton" || st.Notes[0].By != annaI || st.Notes[0].SiteID == 0 {
 		t.Fatalf("notatka: %+v", st.Notes)
 	}
-	if !strings.Contains(e.api.lastText(), "Zapisano notatkę (budowa: Hala X)") {
+	if !strings.Contains(e.api.lastText(), "Zapisano notatkę (budowa: Hala X)") || !strings.Contains(e.api.lastText(), "Zamówić beton") {
 		t.Fatalf("potwierdzenie: %q", e.api.lastText())
 	}
 
