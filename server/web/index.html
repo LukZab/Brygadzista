@@ -422,16 +422,6 @@
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <h2>Grupy i rozliczenia</h2>
-          <button type="button" onclick="refreshFromTelegram()">🔄 Odśwież z Telegramu</button>
-        </div>
-        <div class="hint" style="margin:-4px 0 12px;">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
-        <div id="instancesEditor"></div>
-        <div id="instancesHint" class="hint" style="margin:12px 0 0;"></div>
-      </div>
-
-      <div class="card">
         <h2>Osoby i administrator</h2>
         <div class="hint" style="margin:-4px 0 12px;">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu. Administrator dodaje bota do grup i wybiera, kto się rozlicza; nie musi być jedną z rozliczanych osób.</div>
         <div id="adminHint" class="hint" style="margin:0 0 10px;"></div>
@@ -446,12 +436,37 @@
         <div id="usersPoolList" style="display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(340px,1fr));"></div>
       </div>
 
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2>Grupy i rozliczenia</h2>
+          <button type="button" onclick="refreshFromTelegram()">🔄 Odśwież z Telegramu</button>
+        </div>
+        <div class="hint" style="margin:-4px 0 12px;">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
+        <div id="instancesEditor"></div>
+        <div id="instancesHint" class="hint" style="margin:12px 0 0;"></div>
+      </div>
+
       <div style="display:flex; justify-content:flex-end; gap:10px;">
         <button type="button" class="primary" onclick="saveConfig()">💾 Zapisz konfigurację</button>
       </div>
     </section>
 
     <section id="viewSystem" class="hidden">
+      <div class="card">
+        <h2>Stan serwera</h2>
+        <div id="diagBox" style="font-size:0.88rem; display:grid; gap:7px;">
+          <div><strong>Wersja oprogramowania:</strong> <span id="diagFw">-</span></div>
+          <div><strong>Adres IP:</strong> <span id="diagIp">-</span></div>
+          <div><strong>Tryb sieci:</strong> <span id="diagMode">-</span></div>
+          <div><strong>Pamięć procesu:</strong> <span id="diagHeap">-</span></div>
+          <div><strong>Czas (NTP):</strong> <span id="diagNtp">-</span></div>
+          <div><strong>Bot Telegram:</strong> <span id="diagTg">-</span></div>
+          <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
+          <div id="dgInfo" style="display:grid;gap:7px;"></div>
+        </div>
+        <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież teraz</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
+      </div>
+
       <div class="card" id="updCard">
         <h2>Aktualizacje</h2>
         <div class="hint" style="margin:-4px 0 12px;">Program (bot + panel) pobiera nowe wydania z GitHuba. System Alpine aktualizuje się pakietami <b>apk</b>. Nic nie jest instalowane bez Twojego kliknięcia. Przed większą zmianą zrób kopię zapasową (karta poniżej) lub snapshot kontenera w Proxmoxie.</div>
@@ -469,7 +484,7 @@
           <pre id="updLog" class="hint" style="white-space:pre-wrap;margin:0;display:none;max-height:220px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;"></pre>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-          <button type="button" id="updCheckBtn" onclick="checkUpdates()">Sprawdź aktualizacje</button>
+          <button type="button" class="primary" id="updCheckBtn" onclick="checkUpdates()">Sprawdź aktualizacje</button>
           <button type="button" onclick="restartService()">Zrestartuj usługę</button>
         </div>
       </div>
@@ -477,12 +492,17 @@
       <div class="card" id="bkCard">
         <h2>Kopie zapasowe</h2>
         <div class="hint" style="margin:-4px 0 12px;">Kopia to jedno archiwum ZIP z konfiguracją i wszystkimi grupami (zawiera token bota). Raz dziennie (po 03:15) serwer zapisuje ją w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni snapshot/backup w Proxmoxie.</div>
+        <div class="field" style="margin-bottom:8px;max-width:520px;">
+          <label for="bkSelect">Kopia do pobrania</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="bkSelect" style="flex:1;min-width:220px;width:auto;"><option value="">Bieżący stan (nowy ZIP)</option></select>
+            <button type="button" class="primary" onclick="downloadSelectedBackup()">⬇ Pobierz</button>
+          </div>
+        </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz kopię (ZIP)</button>
           <button type="button" onclick="runBackupNow()">Zapisz kopię na serwerze teraz</button>
         </div>
         <div id="bkLast" class="hint" style="margin:6px 0;"></div>
-        <div id="bkFiles" style="display:grid;gap:4px;font-size:0.84rem;margin-bottom:12px;max-height:180px;overflow:auto;"></div>
         <label class="check"><input type="checkbox" id="bkDaily" /> Wykonuj kopię codziennie</label>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0 14px;">
           <div class="field" style="margin:0;max-width:220px;">
@@ -500,23 +520,8 @@
         </details>
       </div>
 
-      <div class="card">
-          <h2>Stan serwera</h2>
-          <div id="diagBox" style="font-size:0.88rem; display:grid; gap:7px;">
-            <div><strong>Wersja oprogramowania:</strong> <span id="diagFw">-</span></div>
-            <div><strong>Adres IP:</strong> <span id="diagIp">-</span></div>
-            <div><strong>Tryb sieci:</strong> <span id="diagMode">-</span></div>
-            <div><strong>Pamięć procesu:</strong> <span id="diagHeap">-</span></div>
-            <div><strong>Czas (NTP):</strong> <span id="diagNtp">-</span></div>
-            <div><strong>Bot Telegram:</strong> <span id="diagTg">-</span></div>
-            <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
-          </div>
-          <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież teraz</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
-        </div>
-
       <div class="card" id="diagCard">
         <h2>Diagnostyka</h2>
-        <div id="dgInfo" style="font-size:0.88rem;display:grid;gap:6px;margin-bottom:10px;"></div>
         <div class="hint" style="margin:0 0 6px;">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
         <pre id="dgLog" class="hint" style="white-space:pre-wrap;margin:0 0 10px;max-height:300px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.76rem;"></pre>
         <button type="button" onclick="loadDiag(true)">Odśwież i przewiń na koniec</button> <span class="hint">auto-odświeżanie co 10 s</span>
@@ -865,23 +870,17 @@
       renderSitesCard();
     }
 
-    // Polskie dni ustawowo wolne — ta sama lista co w server/internal/core/holidays.go.
+    // Święta liczy tylko serwer; panel pobiera je raz na rok i zapamiętuje.
+    const holidayCache = {};
+    const holidayPending = {};
     function holidays(year) {
-      const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
-      const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-      const l = (32 + 2 * e + 2 * Math.floor(c / 4) - h - (c % 4)) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-      const month = Math.floor((h + l - 7 * m + 114) / 31) - 1, day = ((h + l - 7 * m + 114) % 31) + 1;
-      const out = {
-        [`${year}-01-01`]: "Nowy Rok", [`${year}-01-06`]: "Święto Trzech Króli", [`${year}-05-01`]: "Święto Pracy",
-        [`${year}-05-03`]: "Święto Konstytucji 3 Maja", [`${year}-08-15`]: "Wniebowzięcie NMP",
-        [`${year}-11-01`]: "Wszystkich Świętych", [`${year}-11-11`]: "Święto Niepodległości",
-        [`${year}-12-25`]: "Boże Narodzenie", [`${year}-12-26`]: "Drugi dzień Bożego Narodzenia"
-      };
-      if (year >= 2025) out[`${year}-12-24`] = "Wigilia";
-      for (const [offset, name] of [[0, "Wielkanoc"], [1, "Poniedziałek Wielkanocny"], [49, "Zielone Świątki"], [60, "Boże Ciało"]]) {
-        out[formatDateYMD(new Date(year, month, day + offset))] = name;
+      if (!holidayCache[year] && !holidayPending[year]) {
+        holidayPending[year] = fetch(`/api/holidays?year=${year}`)
+          .then((r) => (r.ok ? r.json() : Promise.reject()))
+          .then((d) => { holidayCache[year] = d.holidays || {}; delete holidayPending[year]; renderCalendar(); })
+          .catch(() => { setTimeout(() => delete holidayPending[year], 10000); });
       }
-      return out;
+      return holidayCache[year] || {};
     }
 
     function renderCalendar() {
@@ -904,6 +903,7 @@
       const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
       const todayStr = formatDateYMD(new Date());
       const holidayNames = holidays(currentYear);
+      const daysOff = new Set(inst.days_off || []);
 
       const grid = document.getElementById("calendarGrid");
       let html = "";
@@ -913,7 +913,7 @@
         const ymd = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
         const dayItems = byDate[ymd] || [];
         const isToday = ymd === todayStr ? "today" : "";
-        const holiday = holidayNames[ymd] || "";
+        const holiday = holidayNames[ymd] || (daysOff.has(ymd) ? "Dzień wolny" : "");
         const isFree = holiday || new Date(currentYear, currentMonth, d).getDay() === 0 ? "free" : "";
 
         const chips = dayItems.map((item) => {
@@ -1132,7 +1132,7 @@
       const statsHtml = rows
         ? `<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Dni robocze</th><th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th><th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<div class="hint">Brak wpisów w wybranym okresie.</div>`;
-      // Trzy kolumny: budowy osoby 1, osoby 2 i 🤝 wspólne (uid 0); budowę przenosi się listą „Przenieś do”.
+      // Na górze 🤝 wspólne (uid 0), pod nimi dwie kolumny osób; budowę przenosi się listą „Przenieś do”.
       const people = [inst.u1_id, inst.u2_id].filter(Boolean);
       const moveSelect = (s, col) => `<select title="Przenieś do" style="width:auto;" onchange="moveSite(${s.id}, this.value)">
           ${[...people, 0].map((u) => `<option value="${u}" ${Number(u) === Number(col) ? "selected" : ""}>${u ? escapeHtml(userLabelById(u)) : "🤝 Wspólne"}</option>`).join("")}</select>`;
@@ -1147,7 +1147,8 @@
         </div>`;
       };
       box.innerHTML = `
-        <div class="grid-3">${[...people, 0].map(ownerBlock).join("")}</div>
+        ${ownerBlock(0)}
+        <div class="grid-2">${people.map(ownerBlock).join("")}</div>
         <hr style="border:0;border-top:1px solid var(--border);margin:6px 0 14px;" />
         <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>📈 Statystyki: dni robocze na budowach</b>
             <span style="display:flex;gap:6px;align-items:center;">
@@ -1788,8 +1789,12 @@
         document.getElementById("bkLast").textContent = last
           ? `Ostatnia kopia: ${last.at} (${last.reason}) — ${last.ok ? "OK" : "BŁĄD: " + last.local}`
           : "Jeszcze nie wykonano kopii.";
-        document.getElementById("bkFiles").innerHTML = (d.files || []).map((f) =>
-          `<div style="display:flex;justify-content:space-between;gap:10px;"><a href="/api/backup/file?name=${encodeURIComponent(f.name)}" style="color:var(--accent);">${escapeHtml(f.name)}</a><span class="hint" style="margin:0;">${Math.round(f.size / 1024)} KB · ${escapeHtml(f.modified)}</span></div>`).join("") || '<span class="hint">Brak plików.</span>';
+        const sel = document.getElementById("bkSelect");
+        const keep = sel.value;
+        sel.innerHTML = `<option value="">Bieżący stan (nowy ZIP)</option>` + (d.files || []).map((f) =>
+          `<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)} · ${Math.round(f.size / 1024)} KB · ${escapeHtml(f.modified)}</option>`).join("");
+        sel.value = keep;
+        if (sel.selectedIndex < 0) sel.value = "";
       } catch {}
     }
 
@@ -1945,6 +1950,15 @@
         renderDiagnostics();
         if (!silent) showToast("Brak połączenia z urządzeniem");
       }
+    }
+
+    function downloadSelectedBackup() {
+      const name = document.getElementById("bkSelect").value;
+      if (!name) { downloadBackupZip(); return; }
+      const a = document.createElement("a");
+      a.href = `/api/backup/file?name=${encodeURIComponent(name)}`;
+      a.download = "";
+      document.body.appendChild(a); a.click(); a.remove();
     }
 
     function downloadBackupZip() {

@@ -215,7 +215,7 @@ Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba
 
 Panel nie wyświetla zapisanego tokena (pokazuje tylko końcówkę, np. `••••ab12`); pole zostaw puste, aby go nie zmieniać. Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund przerwy).
 
-**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`, `/api/audit?group_id=&limit=`, `/api/diag`, `/api/backup/*`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, new_site_shared, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409, wpis `joint` bez budowy wspólnej też 409. Budowa: `POST /api/site {group_id, id?, name, owner_id, shared?}` — nowa (prywatna osoby `owner_id` albo wspólna), zmiana nazwy albo przeniesienie (`shared` + `owner_id`); wspólna budowa z wpisami `joint` nie wraca do prywatnych (409). Szczegółowe pola — w rozdz. 8 (Format danych).
+**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/holidays?year=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`, `/api/audit?group_id=&limit=`, `/api/diag`, `/api/backup/*`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, new_site_shared, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409, wpis `joint` bez budowy wspólnej też 409. Budowa: `POST /api/site {group_id, id?, name, owner_id, shared?}` — nowa (prywatna osoby `owner_id` albo wspólna), zmiana nazwy albo przeniesienie (`shared` + `owner_id`); wspólna budowa z wpisami `joint` nie wraca do prywatnych (409). Szczegółowe pola — w rozdz. 8 (Format danych).
 
 ---
 
@@ -320,6 +320,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 ---
 
 ## 13. Historia wersji
+
+### 2.7.0
+Panel: „Osoby i administrator” zaraz pod tokenem bota; zakładka System w kolejności Stan serwera (z Alpine, bazą i dyskiem), Aktualizacje, Kopie zapasowe (pobieranie z listy rozwijanej), Diagnostyka, Dziennik zmian; kalendarz bierze święta z serwera i pokazuje też dni wolne z konfiguracji; wspólne budowy nad kolumnami osób.
 
 ### 2.6.0
 Kalendarz w panelu: niedziele i święta mają osobny kolor, a święta także nazwę.

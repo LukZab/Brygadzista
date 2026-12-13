@@ -35,6 +35,7 @@ func (b *Bot) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", b.serveIndex)
 	mux.HandleFunc("GET /api/state", b.apiState)
+	mux.HandleFunc("GET /api/holidays", b.apiHolidays)
 	mux.HandleFunc("GET /api/avatar", b.apiAvatar)
 	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, r *http.Request) {
 		go b.RefreshAll()
@@ -125,6 +126,16 @@ func maskToken(t string) string {
 		return ""
 	}
 	return "••••" + t[len(t)-4:]
+}
+
+// GET /api/holidays?year= — święta ustawowe w roku (data → nazwa), ta sama lista, której używa harmonogram bota.
+func (b *Bot) apiHolidays(w http.ResponseWriter, r *http.Request) {
+	year, err := strconv.Atoi(r.URL.Query().Get("year"))
+	if err != nil || year < 1900 || year > 2200 {
+		fail(w, 400, "niepoprawny rok")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"holidays": core.Holidays(year)})
 }
 
 func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
