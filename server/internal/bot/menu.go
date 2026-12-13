@@ -65,6 +65,7 @@ var commandTable = []cmdDef{
 	{grpPomoc, "id", "Pokaż ID czatu i znanych osób", "", "pokaż ID czatu i wszystkich znanych osób", scopeGroup | scopeMember, 0},
 	{grpAdmin, "wybierz_osoby", "Wybierz jedną lub dwie osoby", "", "wybór jednej osoby (bez rozliczania) lub dwóch (z rozliczaniem)", scopeAdminGroup, 0},
 	{grpAdmin, "bilans_poczatkowy", "Ustaw bilans początkowy", "[liczba]", "pokaż / ustaw bilans początkowy", scopeAdminGroup, 0},
+	{grpAdmin, "wyczysc_czat", "Skasuj stare wiadomości bota z czatu", "", "kasuje z czatu grupy wiadomości wysłane przez bota (ostatnie 3000, po potwierdzeniu)", scopeAdminGroup, 0},
 	{grpAdmin, "odswiez_dane", "Odśwież grupy, osoby i zdjęcia z Telegrama", "", "odśwież grupy, osoby i zdjęcia z Telegrama", scopeAdminGroup | scopeAdminPrivate, 0},
 	{grpAdmin, "przeglad_grup", "Pokaż przegląd wszystkich grup", "", "przegląd wszystkich grup (czat prywatny)", scopeAdminPrivate, 0},
 	{grpAdmin, "aktualizuj", "Zaktualizuj Brygadzistę i Alpine", "", "aktualizacja Brygadzisty i Alpine (czat prywatny)", scopeAdminPrivate, 0},
@@ -309,27 +310,34 @@ func sitesPanel() (string, tg.Inline) {
 	}
 }
 
-// Czat prywatny administratora: klawiatura z przyciskiem Administracji (otwiera przyciski czynności) i Pomocy.
-const (
-	kbPrivAdmin = "🛠 Administracja"
-	kbPrivHelp  = "❓ Pomoc"
-)
+// Czat prywatny administratora: płaska klawiatura pod polem wpisywania (bez podmenu), jak w grupie.
+const kbPrivHelp = "❓ Pomoc"
 
-func privateKb() tg.ReplyKB { return tg.ReplyKB{{kbPrivAdmin, kbPrivHelp}} }
-
-// adminMenu — przyciski czynności administracji w czacie prywatnym (callback "a:<komenda>").
-func adminMenu() (string, tg.Inline) {
+// adminButtons — czynności administracji: etykieta przycisku klawiatury i komenda (dane „a:<komenda>”).
+func adminButtons() [][]tg.Button {
 	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
-	return "🛠 Administracja — co zrobić?", tg.Inline{
+	return [][]tg.Button{
 		{btn("📋 Przegląd grup", "a:przeglad_grup"), btn("🔄 Odśwież dane", "a:odswiez_dane")},
 		{btn("⬆️ Aktualizuj", "a:aktualizuj"), btn("🆔 Moje ID", "a:id")},
 	}
 }
 
+func privateKb() tg.ReplyKB {
+	var kb tg.ReplyKB
+	for _, row := range adminButtons() {
+		var r []string
+		for _, bt := range row {
+			r = append(r, bt.Text)
+		}
+		kb = append(kb, r)
+	}
+	return append(kb, []string{kbPrivHelp})
+}
+
 // privateHelp — opis przycisków i komend czatu prywatnego administratora.
 func privateHelp() string {
 	var sb strings.Builder
-	sb.WriteString("Przyciski pod polem wpisywania: „" + kbPrivAdmin + "” otwiera przyciski czynności, „" + kbPrivHelp + "” pokazuje ten opis.\n\nKomendy w czacie prywatnym:\n")
+	sb.WriteString("Przyciski pod polem wpisywania wykonują czynności administracji, „" + kbPrivHelp + "” pokazuje ten opis.\n\nKomendy w czacie prywatnym:\n")
 	var group []string
 	for _, c := range commandTable {
 		if c.Group != grpAdmin {
@@ -351,9 +359,6 @@ func privateHelp() string {
 	sb.WriteString("\nW grupie (tylko administrator): " + strings.Join(group, ", "))
 	return sb.String()
 }
-
-// kbBack — przycisk powrotu z podmenu do głównej klawiatury.
-const kbBack = "⬅️ Wróć"
 
 // menuItemForLabel — czynność przycisku klawiatury grupy o danej etykiecie (nil = to nie przycisk menu).
 func menuItemForLabel(text string) *tg.Button {
@@ -450,7 +455,7 @@ func (b *Bot) sendHelp(st *core.Instance) {
 			"Codziennie o " + st.PromptTime + " zapytam, jak minął dzień. Wpis możesz też dodać w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"
 	default:
 		intro = "Brygadzista 👷 — dziennik, gdzie pracujecie, i liczenie dni roboczych na budowach.\n" +
-			"Zacznę działać, gdy administrator oznaczy osoby: /wybierz_osoby albo panel WWW.\n\n"
+			"Zacznę działać, gdy administrator oznaczy osoby: /wybierz_osoby albo WebUI.\n\n"
 	}
 	b.sendTemp(st.GroupID, intro+helpCommands(len(st.Participants())), nil)
 }

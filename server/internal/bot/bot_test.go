@@ -495,7 +495,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 		t.Fatalf("menu osoby spoza pary: %s", cel)
 	}
 	adm := names(fmt.Sprintf("chat_member:%d:%d", gid, admin))
-	if !strings.HasPrefix(adm, group+",") || !strings.HasSuffix(adm, "wybierz_osoby,bilans_poczatkowy,odswiez_dane") {
+	if !strings.HasPrefix(adm, group+",") || !strings.HasSuffix(adm, "wybierz_osoby,bilans_poczatkowy,wyczysc_czat,odswiez_dane") {
 		t.Fatalf("menu administratora w grupie: %s", adm)
 	}
 	if p := names(fmt.Sprintf("chat:%d:0", admin)); p != "odswiez_dane,przeglad_grup,aktualizuj,pomoc,menu,id" {
@@ -520,7 +520,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 		adm = append(adm, c.Command)
 	}
 	e.api.mu.Unlock()
-	if got := strings.Join(adm, ","); got != "zaplanuj_dzien,plan_dni,nowa_notatka,notatnik,pomoc,menu,anuluj,id,wybierz_osoby,bilans_poczatkowy,odswiez_dane" {
+	if got := strings.Join(adm, ","); got != "zaplanuj_dzien,plan_dni,nowa_notatka,notatnik,pomoc,menu,anuluj,id,wybierz_osoby,bilans_poczatkowy,wyczysc_czat,odswiez_dane" {
 		t.Fatalf("menu admina bez pary: %s", got)
 	}
 	if strings.Contains(strings.Join(adm, ","), "nowy_wpis") {
@@ -802,14 +802,19 @@ func TestAdminPrivateMenuButtons(t *testing.T) {
 		t.Fatalf("brak klawiatury po sparowaniu: %#v", e.api.last().markup)
 	}
 	e.priv(admin, "/start")
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 || kb[0][0] != kbPrivAdmin {
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 || kb[0][0] != "📋 Przegląd grup" {
 		t.Fatalf("brak klawiatury w czacie prywatnym: %#v", e.api.last().markup)
 	}
-	e.priv(admin, kbPrivAdmin)
-	btns := e.api.buttons()
-	for _, want := range []string{"📋 Przegląd grup", "🔄 Odśwież dane", "⬆️ Aktualizuj", "🆔 Moje ID", kbBack} {
-		if _, ok := btns[want]; !ok {
-			t.Fatalf("podmenu administracji bez %s: %v", want, btns)
+	kb, _ := e.api.last().markup.(tg.ReplyKB)
+	for _, want := range []string{"📋 Przegląd grup", "🔄 Odśwież dane", "⬆️ Aktualizuj", "🆔 Moje ID", kbPrivHelp} {
+		found := false
+		for _, row := range kb {
+			for _, l := range row {
+				found = found || l == want
+			}
+		}
+		if !found {
+			t.Fatalf("klawiatura administracji bez %s: %v", want, kb)
 		}
 	}
 	e.priv(admin, "🆔 Moje ID")
@@ -825,7 +830,7 @@ func TestAdminPrivateMenuButtons(t *testing.T) {
 	}
 	// obcy nie dostaje menu ani nie uruchamia czynności
 	n := len(e.api.log)
-	e.priv(annaI, kbPrivAdmin)
+	e.priv(annaI, "📋 Przegląd grup")
 	e.uid++
 	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "q", From: e.user(annaI), Data: "a:przeglad_grup",
 		Message: &tg.Message{MessageID: 1, Chat: tg.Chat{ID: annaI, Type: "private"}}}})

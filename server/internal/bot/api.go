@@ -52,6 +52,7 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("POST /api/entry", b.apiPostEntry)
 	mux.HandleFunc("POST /api/entry/delete", b.apiDeleteEntry)
 	mux.HandleFunc("POST /api/history/clear", b.apiClearHistory)
+	mux.HandleFunc("POST /api/chat/clear", b.apiClearChat)
 	mux.HandleFunc("POST /api/event", b.apiPostEvent)
 	mux.HandleFunc("POST /api/event/delete", b.apiDeleteEvent)
 	mux.HandleFunc("GET /api/event/preview", b.apiEventPreview)

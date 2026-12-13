@@ -13,6 +13,7 @@ func soloEnv(t *testing.T) (*env, *core.Instance) {
 	e := newEnv(t)
 	st := e.setup()
 	e.say(admin, "/wybierz_osoby")
+	e.clickLast(admin, "Zmień wybór")
 	e.clickLast(admin, "Anna")
 	e.clickLast(admin, "✅ Gotowe (tylko Anna)")
 	if st.U1ID != annaI || st.U2ID != 0 || st.Settling() || !st.HasPeople() {

@@ -574,9 +574,16 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			return
 		}
 		arg := data[2:]
-		if arg == "r" {
+		if arg == "r" { // zmiana wyboru: dotychczasowy zostaje, dopóki nie wybrano pierwszej osoby
+			b.answer(cq.ID, "")
+			b.edit(chat, mid, pickPeopleText, b.pickPeopleKb(st, "p:f:"))
+			return
+		}
+		if strings.HasPrefix(arg, "f:") { // pierwsza osoba nowego wyboru
 			st.U1ID, st.U2ID = 0, 0
-		} else if pick, err := strconv.ParseInt(arg, 10, 64); err == nil && pick != 0 && pick != st.U1ID && pick != st.U2ID {
+			arg = arg[2:]
+		}
+		if pick, err := strconv.ParseInt(arg, 10, 64); err == nil && pick != 0 && pick != st.U1ID && pick != st.U2ID {
 			if st.U1ID == 0 {
 				st.U1ID = pick
 			} else if st.U2ID == 0 {
@@ -612,7 +619,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			}
 		}
 		b.answer(cq.ID, "")
-		if arg == "r" || done { // klawiatura pod polem wpisywania zależy od liczby oznaczonych osób
+		if strings.HasPrefix(data, "p:f:") || done { // klawiatura pod polem wpisywania zależy od liczby oznaczonych osób
 			b.sendWithReplyKb(st, "📋 Menu Brygadzisty zaktualizowane.")
 		}
 		b.edit(chat, mid, txt, kb)
@@ -650,6 +657,17 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 
+	if data == "x:y" { // „Wyczyść czat” po potwierdzeniu (tylko administrator)
+		if from != b.cfg.AdminID {
+			b.answer(cq.ID, "Czat czyści administrator.")
+			return
+		}
+		b.answer(cq.ID, "")
+		n := b.clearChat(st)
+		b.audit("telegram", from, st.GroupID, "wyczyszczenie czatu", "wiadomości: "+strconv.Itoa(n))
+		b.sendTemp(st.GroupID, "🗑 Skasowano wiadomości bota: "+strconv.Itoa(n)+".", tg.Inline{closeRow()})
+		return
+	}
 	if data == "c" { // „Anuluj” / „Zamknij”: wiadomość bota znika, a krok w toku (jeśli to jego pytanie) się kończy
 		if a := b.aw[awKey{st.GroupID, from}]; a != nil && a.promptMsg == mid {
 			*a = await{}

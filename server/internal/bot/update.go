@@ -226,6 +226,12 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		inPlan := a != nil && a.active && (a.step == awEventDate || a.step == awEventTitle || a.step == awNoteText || a.step == awNoteEdit)
 		item := menuItemForLabel(text)
 		memberItem := item != nil && planOnly(0, "", item.Data, true)
+		if item != nil && !memberItem && kind == 0 { // przycisk klawiatury dla pary: krótka odmowa zamiast milczenia
+			b.sweepTemp(chat.ID, 0)
+			b.deleteMsg(chat.ID, msg.MessageID)
+			b.sendTemp(chat.ID, "Tylko oznaczone osoby.", nil)
+			return
+		}
 		if !planOnly(kind, cmd, "", false) && !(kind == 0 && inPlan) && !(kind == 0 && memberItem) {
 			return
 		}
@@ -285,7 +291,7 @@ func (b *Bot) ProcessUpdate(u tg.Update) {
 		b.processMessage(u.Message)
 	case u.CallbackQuery != nil:
 		cq := u.CallbackQuery
-		if cq.Message != nil && cq.Message.Chat.Type == "private" && (strings.HasPrefix(cq.Data, "u:") || strings.HasPrefix(cq.Data, "a:")) {
+		if cq.Message != nil && cq.Message.Chat.Type == "private" && (strings.HasPrefix(cq.Data, "u:") || strings.HasPrefix(cq.Data, "a:") || cq.Data == "c") {
 			b.handleAdminCallback(cq)
 		} else {
 			b.handleCallback(cq)

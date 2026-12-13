@@ -100,7 +100,8 @@ type awKey struct{ group, user int64 }
 
 // Bot — stan i obsługa.
 type Bot struct {
-	closeChat int64 // grupa, w której trwa obsługa komendy (odpowiedzi bez przycisków dostają „Zamknij”)
+	promptAge map[awKey]promptSeen // od kiedy trwa dane pytanie (do wygaszania starych pytań)
+	closeChat int64                // grupa, w której trwa obsługa komendy (odpowiedzi bez przycisków dostają „Zamknij”)
 	mu        sync.Mutex
 	bg        sync.WaitGroup // krótkie zadania w tle (synchronizacja menu „/”); testy czekają na nie, by uniknąć wyścigów
 	api       tg.API
@@ -262,6 +263,9 @@ func (b *Bot) send(chat int64, text string, markup any) int64 {
 	id, err := b.api.Send(chat, text, markup)
 	if err != nil {
 		fmt.Println("send:", err)
+	}
+	if st := b.inst[chat]; st != nil {
+		st.NoteBotMsg(id)
 	}
 	return id
 }

@@ -1066,6 +1066,14 @@
       if (await askConfirm(`Usunąć WSZYSTKO z grupy „${name}”: wpisy pracy i wydarzenia, bilans wróci do 0, a nowy cykl zacznie się od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).`, "Usuń historię", true)) postAction("/api/history/clear", "Historia grupy usunięta", gid);
     }
 
+    async function clearChat() {
+      const sel = document.getElementById("clearGroup");
+      const gid = Number(sel.value || 0);
+      if (!gid) { showToast("Wybierz grupę"); return; }
+      const name = sel.options[sel.selectedIndex].text;
+      if (await askConfirm(`Skasować z czatu grupy „${name}” zapamiętane wiadomości bota (do 3000 ostatnich; starszych niż 48 h Telegram może nie pozwolić usunąć)? Dane w bocie zostają.`, "Wyczyść czat", true)) postAction("/api/chat/clear", "Czat wyczyszczony", gid);
+    }
+
     // „🔁 Jak ostatnio”: wypełnia formularz nowego wpisu parametrami ostatniego aktywnego wpisu wybranej osoby (data bez zmian).
     function repeatLastEntry() {
       const inst = getActiveInstance() || {};

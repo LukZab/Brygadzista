@@ -44,6 +44,19 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.sendTemp(st.GroupID, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
 		return
+	case "/wyczysc_czat":
+		if !admin {
+			b.sendTemp(st.GroupID, "Czat czyści administrator.", nil)
+			return
+		}
+		n := len(b.chatClearIDs(st))
+		if n == 0 {
+			b.sendTemp(st.GroupID, "Nie pamiętam żadnych wiadomości bota do skasowania.", nil)
+			return
+		}
+		b.send(st.GroupID, "🗑 Skasować "+strconv.Itoa(n)+" wiadomości?",
+			tg.Inline{{{Text: "🗑 Skasuj (" + strconv.Itoa(n) + ")", Data: "x:y"}}, {{Text: "Anuluj", Data: "c"}}})
+		return
 	case "/wybierz_osoby":
 		if !admin {
 			b.sendTemp(st.GroupID, "Uczestników rozliczenia wybiera administrator.", nil)
@@ -53,16 +66,15 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			b.sendTemp(st.GroupID, "Nie widzę jeszcze nikogo. Niech każda osoba z tej grupy napisze tu cokolwiek (np. /id), żebym ją poznał, i spróbuj ponownie.", nil)
 			return
 		}
-		st.U1ID, st.U2ID = 0, 0
-		b.recalc(st)
-		b.save(st)
-		b.goBg(b.SyncCommands) // bez oznaczonych osób menu „/” jest krótsze
-		b.refreshKeyboards(false)
-		var kb tg.Inline
-		for _, m := range st.Members {
-			kb = append(kb, []tg.Button{{Text: b.name(m), Data: "p:" + strconv.FormatInt(m, 10)}})
+		if st.HasPeople() { // nic nie zmieniamy, dopóki administrator nie wybierze pierwszej osoby
+			cur := b.name(st.U1ID)
+			if st.Settling() {
+				cur += " i " + b.name(st.U2ID)
+			}
+			b.send(st.GroupID, "Oznaczone: "+cur+".", tg.Inline{{{Text: "Zmień wybór", Data: "p:r"}}, closeRow()})
+			return
 		}
-		b.send(st.GroupID, "Kogo oznaczyć? Wybierz jedną osobę (praca bez rozliczania) albo dwie (z rozliczaniem; najpierw pierwszą, potem drugą).", kb)
+		b.send(st.GroupID, pickPeopleText, b.pickPeopleKb(st, "p:"))
 		return
 	}
 
@@ -380,6 +392,10 @@ func (b *Bot) adminOverview() string {
 }
 
 func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
+	// Odpowiedzi bez własnych przycisków mają „✖ Zamknij” (jak w grupach).
+	prev := b.closeChat
+	b.closeChat = from
+	defer func() { b.closeChat = prev }()
 	switch cmd {
 	case "/id":
 		b.send(from, fmt.Sprintf("Twoje ID: %d", from), nil)
@@ -393,7 +409,7 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 				b.upsertUser(from, label)
 				b.saveCfg()
 				b.goBg(b.SyncCommands)
-				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nWebUI: "+b.PanelURL+"\n\nTutaj, w czacie prywatnym, przyciski pod polem wpisywania otwierają menu administracji.", privateKb())
+				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nWebUI: "+b.PanelURL+"\n\nTutaj, w czacie prywatnym, przyciski pod polem wpisywania wykonują czynności administracji.", privateKb())
 			} else {
 				if arg != "" {
 					b.pairFail++
@@ -419,9 +435,7 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 	case "/pomoc":
 		b.send(from, b.adminOverview()+"\n\n"+privateHelp(), privateKb())
 	case "/menu":
-		text, kb := adminMenu()
-		b.send(from, "📋 Menu administratora", privateKb())
-		b.send(from, text, kb)
+		b.swapMenuMsg(from, b.send(from, "📋 Menu administratora", privateKb()))
 	case "/odswiez_dane":
 		b.sendTemp(from, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
@@ -488,28 +502,11 @@ func (b *Bot) handlePrivateText(from int64, text string) bool {
 	if from != b.cfg.AdminID {
 		return false
 	}
-	switch text {
-	case kbPrivAdmin:
-		t, inline := adminMenu()
-		var kb tg.ReplyKB
-		for _, row := range inline {
-			var r []string
-			for _, bt := range row {
-				r = append(r, bt.Text)
-			}
-			kb = append(kb, r)
-		}
-		b.swapMenuMsg(from, b.send(from, t, append(kb, []string{kbBack})))
-		return true
-	case kbBack:
-		b.swapMenuMsg(from, b.send(from, "📋 Menu administratora", privateKb()))
-		return true
-	case kbPrivHelp:
+	if text == kbPrivHelp {
 		b.handlePrivate(from, "", "/pomoc", "")
 		return true
 	}
-	_, inline := adminMenu()
-	for _, row := range inline {
+	for _, row := range adminButtons() {
 		for _, bt := range row {
 			if bt.Text == text {
 				b.handlePrivate(from, "", "/"+bt.Data[2:], "")
@@ -526,8 +523,14 @@ func (b *Bot) handleAdminCallback(cq *tg.CallbackQuery) {
 		b.answer(cq.ID, "")
 		return
 	}
+	if cq.Data == "c" { // „Zamknij” pod odpowiedzią w czacie prywatnym
+		b.answer(cq.ID, "")
+		b.deleteMsg(cq.Message.Chat.ID, cq.Message.MessageID)
+		return
+	}
 	if strings.HasPrefix(cq.Data, "a:") {
 		b.answer(cq.ID, "")
+		b.deleteMsg(cq.Message.Chat.ID, cq.Message.MessageID) // menu znika po wyborze, zostaje odpowiedź
 		b.handlePrivate(cq.From.ID, "", "/"+cq.Data[2:], "")
 		return
 	}
@@ -617,4 +620,41 @@ func (b *Bot) lastSettleLine(st *core.Instance) string {
 		line = "\nOstatnie rozliczenie: " + ls
 	}
 	return line
+}
+
+const pickPeopleText = "Kogo oznaczyć? Wybierz jedną osobę (praca bez rozliczania) albo dwie (z rozliczaniem; najpierw pierwszą, potem drugą)."
+
+// pickPeopleKb — przyciski wyboru osoby (prefix „p:” albo „p:f:” przy zmianie wyboru) z „Anuluj”.
+func (b *Bot) pickPeopleKb(st *core.Instance, prefix string) tg.Inline {
+	var kb tg.Inline
+	for _, m := range st.Members {
+		kb = append(kb, []tg.Button{{Text: b.name(m), Data: prefix + strconv.FormatInt(m, 10)}})
+	}
+	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
+}
+
+// chatClearIDs — wiadomości bota do skasowania w grupie (bez tej, która niesie klawiaturę pod polem).
+func (b *Bot) chatClearIDs(st *core.Instance) []int64 {
+	keep := b.kbMsg[st.GroupID]
+	var out []int64
+	for _, id := range st.BotMsgs {
+		if id != keep {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// clearChat kasuje zapamiętane wiadomości bota w grupie i zwraca ich liczbę.
+func (b *Bot) clearChat(st *core.Instance) int {
+	ids := b.chatClearIDs(st)
+	for _, id := range ids {
+		b.deleteMsg(st.GroupID, id)
+	}
+	st.BotMsgs = nil
+	if k := b.kbMsg[st.GroupID]; k != 0 {
+		st.BotMsgs = []int64{k}
+	}
+	b.save(st)
+	return len(ids)
 }

@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"brygadzista/internal/tg"
 	"strings"
 	"testing"
 	"time"
@@ -150,5 +151,99 @@ func TestNewSiteReplacesPrompt(t *testing.T) {
 	e.clickLast(annaI, "✖ Zamknij")
 	if !wasDeleted(e, last.id) {
 		t.Fatal("potwierdzenie powinno mieć działające „Zamknij”")
+	}
+}
+
+// Czat prywatny administratora: odpowiedź na komendę ma „Zamknij”, który ją kasuje.
+func TestPrivateReplyHasClose(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.b.mu.Lock()
+	e.b.handlePrivate(e.b.cfg.AdminID, "", "/id", "")
+	e.b.mu.Unlock()
+	last := e.api.last()
+	kb, ok := last.markup.(tg.Inline)
+	if !ok || len(kb) != 1 || kb[0][0].Data != "c" {
+		t.Fatalf("brak przycisku Zamknij: %#v", last.markup)
+	}
+}
+
+// /wybierz_osoby nie zmienia wyboru, dopóki administrator nie wskaże pierwszej osoby; „Anuluj” zostawia stan bez zmian.
+func TestPickPeopleCancelKeepsChoice(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(admin, "/wybierz_osoby")
+	if st.U1ID != annaI || st.U2ID != bartI {
+		t.Fatal("samo wywołanie komendy nie może zerować wyboru")
+	}
+	e.clickLast(admin, "Zmień wybór")
+	if st.U1ID != annaI || st.U2ID != bartI {
+		t.Fatal("„Zmień wybór” nie może zerować wyboru przed wskazaniem osoby")
+	}
+	qid := e.api.last().id
+	e.clickLast(admin, "Anuluj")
+	if !wasDeleted(e, qid) || st.U1ID != annaI || st.U2ID != bartI {
+		t.Fatal("anulowanie ma skasować pytanie i zostawić wybór")
+	}
+	e.say(admin, "/wybierz_osoby")
+	e.clickLast(admin, "Zmień wybór")
+	e.clickLast(admin, "Bartek")
+	if st.U1ID != bartI || st.U2ID != 0 {
+		t.Fatalf("nowy wybór: %d %d", st.U1ID, st.U2ID)
+	}
+}
+
+// Osoba spoza pary dostaje odmowę po kliknięciu przycisku klawiatury, który jest tylko dla pary.
+func TestOutsiderKeyboardRefusal(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	e.say(celiI, "/id")
+	e.say(celiI, "➕ Dodaj wpis")
+	if !strings.Contains(e.api.lastText(), "Tylko oznaczone osoby") {
+		t.Fatalf("brak odmowy: %q", e.api.lastText())
+	}
+}
+
+// /wyczysc_czat: administrator potwierdza, bot kasuje zapamiętane wiadomości; inni nie mogą.
+func TestClearChat(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(annaI, "/bilans")
+	old := e.api.last().id
+	e.say(annaI, "/wyczysc_czat")
+	if strings.Contains(e.api.lastText(), "Skasować") {
+		t.Fatal("zwykła osoba nie czyści czatu")
+	}
+	e.say(admin, "/wyczysc_czat")
+	if !strings.Contains(e.api.lastText(), "Skasować") {
+		t.Fatalf("brak pytania: %q", e.api.lastText())
+	}
+	e.click(admin, "x:y", e.api.last().id)
+	_ = st
+	if !wasDeleted(e, old) {
+		t.Fatal("zapamiętana wiadomość bota powinna zostać skasowana")
+	}
+	if !strings.Contains(e.api.lastText(), "Skasowano") {
+		t.Fatalf("brak potwierdzenia: %q", e.api.lastText())
+	}
+}
+
+// Stare pytanie bez ruchu znika po czasie, a krok się kończy: kolejna wiadomość nie jest odpowiedzią.
+func TestStalePromptExpires(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.say(annaI, "/nowa_budowa")
+	pid := e.api.last().id
+	e.b.mu.Lock()
+	e.b.sweepPrompts()
+	now := e.b.Now()
+	e.b.Now = func() time.Time { return now.Add(promptTTL + time.Minute) }
+	e.b.sweepPrompts()
+	e.b.mu.Unlock()
+	if !wasDeleted(e, pid) {
+		t.Fatal("stare pytanie powinno zniknąć")
+	}
+	n := len(e.api.log)
+	e.say(annaI, "idę na obiad")
+	if len(e.api.log) != n {
+		t.Fatalf("zwykła wiadomość nie może być odpowiedzią na wygasłe pytanie: %q", e.api.lastText())
 	}
 }
