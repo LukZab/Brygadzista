@@ -13,7 +13,7 @@ type eventIn struct {
 	Date    string `json:"date"`
 	Title   string `json:"title"`
 	SiteID  uint16 `json:"site_id"`
-	Person  int64  `json:"person_id"` // czyj dzień (0 = cała grupa)
+	Person  int64  `json:"person_id"` // kogo dotyczy (0 = cała grupa)
 }
 
 // apiPostEvent dodaje albo zmienia wydarzenie z panelu („Zaplanuj dzień”) i ogłasza to w grupie jak w przypadku wpisów.

@@ -213,7 +213,7 @@
 
     function eventsOfDay(inst, ymd) { return (inst.events || []).filter((e) => e.date === ymd); }
 
-    // Listy „Czyj dzień” i „Budowa” w formularzu wydarzenia (dla aktywnej grupy).
+    // Listy „Kogo dotyczy?” i „Budowa” w formularzu wydarzenia (dla aktywnej grupy).
     function fillEventSelects() {
       const inst = getActiveInstance() || {};
       const psel = document.getElementById("planPerson"), ssel = document.getElementById("planSite");
@@ -239,6 +239,17 @@
         if (seq !== planPreviewSeq) return;
         out.textContent = d.ok ? d.text : (d.err || "");
       } catch { if (seq === planPreviewSeq) out.textContent = ""; }
+    }
+
+    // Wydarzenia planuje się najwcześniej na jutro: dla dzisiaj i dni wcześniejszych opcja „Wydarzenie” jest wyłączona (serwer też to sprawdza).
+    function refreshEventOption() {
+      const sel = document.getElementById("entryMode");
+      const opt = sel.querySelector('option[value="event"]');
+      const date = document.getElementById("entryDate").value;
+      const blocked = !!date && date <= formatDateYMD(new Date());
+      opt.disabled = blocked;
+      opt.title = blocked ? "Wydarzenia można planować najwcześniej na jutro" : "";
+      if (blocked && sel.value === "event" && !document.getElementById("editEventId").value) setEntryMode("work");
     }
 
     // Przełącznik „Wpis pracy” / „Wydarzenie”: pola wpisu pracy są ukryte dla wydarzenia i odwrotnie.
@@ -946,6 +957,7 @@
       document.getElementById("modalTitle").textContent = `Wpisy dnia ${ymd}`;
       document.getElementById("entryDate").value = ymd;
       resetEntryForm();
+      refreshEventOption();
       populateActorSelect();
       renderModalDayEntries(ymd);
       document.getElementById("entryModalBackdrop").classList.remove("hidden");
