@@ -238,7 +238,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		b.deleteMsg(chat.ID, msg.MessageID)
 		b.menuAction(st, fromID, item.Data)
 	} else {
-		b.handleFreeText(st, fromID, text)
+		b.handleFreeText(st, fromID, text, msg.MessageID)
 	}
 }
 

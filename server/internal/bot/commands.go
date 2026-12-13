@@ -266,12 +266,16 @@ func (b *Bot) cmdReport(st *core.Instance, arg string) {
 }
 
 // handleFreeText — zwykły tekst w grupie: nazwa budowy / wyszukiwanie, jeśli osoba właśnie wpisuje.
-func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
+func (b *Bot) handleFreeText(st *core.Instance, from int64, text string, msgID int64) {
 	a := b.awAny(st, from)
 	if a == nil || !a.active {
 		return
 	}
 	b.sweepTemp(st.GroupID, 0)
+	switch a.step {
+	case awNote, awSettleDays, awNewSite, awEventDate, awEventTitle, awNoteText, awNoteEdit:
+		b.deleteMsg(st.GroupID, msgID) // odpowiedź na pytanie bota nie zostaje w czacie
+	}
 	if b.handlePlanText(st, a, text) || b.handleNoteText(st, a, text) {
 		return
 	}

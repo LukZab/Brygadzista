@@ -46,3 +46,17 @@ func TestReminderReplaced(t *testing.T) {
 		t.Fatal("poprzednie przypomnienie powinno zniknąć")
 	}
 }
+
+// Tekstowa odpowiedź na pytanie bota (np. nazwa budowy) jest kasowana; zwykła rozmowa nie.
+func TestAnswerTextDeleted(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.say(annaI, "zwykła rozmowa")
+	if len(e.api.deleted) > 0 && wasDeleted(e, e.uid+1000) {
+		t.Fatal("zwykła rozmowa nie może być kasowana")
+	}
+	e.say(annaI, "/nowa_budowa")
+	e.say(annaI, "Dom Anny")
+	if !wasDeleted(e, e.uid+1000) {
+		t.Fatal("odpowiedź na pytanie powinna zniknąć")
+	}
+}
