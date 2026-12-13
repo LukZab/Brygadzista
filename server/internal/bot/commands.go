@@ -13,6 +13,10 @@ import (
 )
 
 func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) {
+	// Każda odpowiedź na komendę bez własnych przycisków dostaje „✖ Zamknij” (kasuje wiadomość z czatu).
+	prev := b.closeChat
+	b.closeChat = st.GroupID
+	defer func() { b.closeChat = prev }()
 	participant := st.IsParticipant(uid)
 	admin := uid == b.cfg.AdminID
 
@@ -333,13 +337,15 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string, msgID i
 		}
 		if !st.Settling() { // jedna osoba: budowa zawsze jej, bez pytania „czyja”
 			s := st.GetOrCreateSite(a.actor, name)
+			pid := a.promptMsg
 			*a = await{}
+			b.deleteMsg(st.GroupID, pid)
 			if s == nil {
 				b.sendTemp(st.GroupID, "Nie udało się dodać budowy (pusta nazwa albo osiągnięto limit).", nil)
 				return
 			}
 			b.save(st)
-			b.send(st.GroupID, "✅ Dodano budowę: "+s.Name+". Będzie dostępna przy kolejnych wpisach.", nil)
+			b.send(st.GroupID, "✅ Dodano budowę: "+s.Name+".", tg.Inline{closeRow()})
 			return
 		}
 		a.pendingNewSite, a.step = name, awNewSiteKind

@@ -100,6 +100,7 @@ type awKey struct{ group, user int64 }
 
 // Bot — stan i obsługa.
 type Bot struct {
+	closeChat int64 // grupa, w której trwa obsługa komendy (odpowiedzi bez przycisków dostają „Zamknij”)
 	mu        sync.Mutex
 	bg        sync.WaitGroup // krótkie zadania w tle (synchronizacja menu „/”); testy czekają na nie, by uniknąć wyścigów
 	api       tg.API
@@ -255,6 +256,9 @@ func (b *Bot) checkBalanceAlert(st *core.Instance) {
 }
 
 func (b *Bot) send(chat int64, text string, markup any) int64 {
+	if markup == nil && chat == b.closeChat && chat != 0 {
+		markup = tg.Inline{closeRow()}
+	}
 	id, err := b.api.Send(chat, text, markup)
 	if err != nil {
 		fmt.Println("send:", err)
