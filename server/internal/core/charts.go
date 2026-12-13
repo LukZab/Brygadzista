@@ -57,9 +57,6 @@ func BuildCharts(st *Instance, from, to, bucket string) Charts {
 	bal := st.InitialBalance
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.Status == StatusCancelled {
-			continue
-		}
 		if e.Type == TypeSettlement {
 			bal = 0
 		} else {

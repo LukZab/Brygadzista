@@ -9,9 +9,9 @@ import (
 
 type entryIn struct {
 	ID       string `json:"id"`
+	Status   string `json:"-"` // źródło wpisu ustala serwer
 	Date     string `json:"date"`
 	Type     string `json:"type"`
-	Status   string `json:"status"`
 	ActorID  *int64 `json:"actor_id"`
 	TargetID int64  `json:"target_id"`
 	Note     string `json:"note"`
@@ -25,8 +25,8 @@ type entryIn struct {
 }
 
 // announcePanelEntry ogłasza w grupie wpis dodany, zmieniony lub cofnięty z panelu i zapisuje to w dzienniku zmian.
-func (b *Bot) announcePanelEntry(st *core.Instance, in entryIn, curID string, isNew, wasSettlement bool, beforeDesc, beforeStatus string) {
-	if in.Type == core.TypeSettlement && in.Status != core.StatusCancelled && !wasSettlement {
+func (b *Bot) announcePanelEntry(st *core.Instance, in entryIn, curID string, isNew, wasSettlement bool, beforeDesc string) {
+	if in.Type == core.TypeSettlement && !wasSettlement {
 		b.send(st.GroupID, "⚖️ W panelu WWW zapisano rozliczenie bilansu ("+in.Date+").\nBilans: "+b.balanceText(st)+"\nNowy cykl liczymy od "+st.CycleStartDate+".", nil)
 		b.audit("panel", 0, st.GroupID, "rozliczenie", in.Date+", bilans po: "+b.balanceText(st))
 	} else {
@@ -35,8 +35,6 @@ func (b *Bot) announcePanelEntry(st *core.Instance, in entryIn, curID string, is
 		switch {
 		case isNew:
 			msg = "🖥 Panel WWW — dodano wpis (" + in.Date + "): " + b.entryDesc(cur, st)
-		case in.Status == core.StatusCancelled && beforeStatus != core.StatusCancelled:
-			msg = "🖥 Panel WWW — cofnięto wpis (" + in.Date + "): " + beforeDesc
 		default:
 			msg = "🖥 Panel WWW — zmieniono wpis (" + in.Date + "): " + b.entryDesc(cur, st) + "\nByło: " + beforeDesc
 		}
@@ -59,7 +57,7 @@ func (b *Bot) resolveEntrySite(st *core.Instance, in entryIn, actor int64, note 
 	case note != "":
 		site = st.GetOrCreateSiteIn(v, note)
 	}
-	if in.Type == core.TypeJoint && in.Status != core.StatusCancelled && (site == nil || !site.Shared) {
+	if in.Type == core.TypeJoint && (site == nil || !site.Shared) {
 		return note, 0, 409, "wpis „wspólna budowa” wymaga budowy wspólnej"
 	}
 	if site == nil {
@@ -117,25 +115,23 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	special := in.Type == core.TypeSettlement || in.Type == core.TypePartial || in.Type == core.TypeOff // bez budowy
-	if in.Status == "" {
-		in.Status = core.StatusActive
-	}
-	if in.Status != core.StatusActive && in.Status != core.StatusAuto && in.Status != core.StatusCancelled {
-		fail(w, 400, "nieznany status")
-		return
+	// Status to źródło wpisu: nowy z panelu = webui, edycja wpisu automatycznego też daje webui, inny wpis zachowuje swoje źródło.
+	in.Status = core.StatusWeb
+	if old := st.FindEntry(in.ID); old != nil && old.Status != core.StatusAuto {
+		in.Status = old.Status
 	}
 	actor := st.U1ID
 	if in.ActorID != nil {
 		actor = *in.ActorID
 	}
-	if in.Status == core.StatusActive && (!special || in.Type == core.TypeOff) {
+	if !special || in.Type == core.TypeOff {
 		if c := core.EntryConflict(st, in.Date, in.Type, actor, in.ID, b.name); c != "" {
 			fail(w, 409, c)
 			return
 		}
 	}
 	crew, crewHost := core.NormalizeCrew(in.Type, in.Crew, in.CrewHost)
-	if !special && in.Status != core.StatusCancelled {
+	if !special {
 		if msg := core.CheckBeforeSettlement(st, st.FindEntry(in.ID), in.Date); msg != "" {
 			fail(w, 400, msg)
 			return
@@ -153,7 +149,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if in.Status == core.StatusActive && in.Type != core.TypeOff { // zwykły wpis zastępuje dzień wolny tej osoby
+	if in.Type != core.TypeOff { // zwykły wpis zastępuje dzień wolny tej osoby
 		if core.IsJointDay(in.Type) {
 			core.DropOff(st, in.Date, st.U1ID, st.U2ID)
 		} else {
@@ -163,8 +159,8 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	target := st.FindEntry(in.ID)
 	isNew := target == nil
 	var curID string
-	wasSettlement := target != nil && target.Type == core.TypeSettlement && target.Status != core.StatusCancelled
-	var beforeDesc, beforeStatus string
+	wasSettlement := target != nil && target.Type == core.TypeSettlement
+	var beforeDesc string
 	if in.Type == core.TypePartial {
 		if target != nil && target.Type == core.TypePartial { // strony i opis zostają jak przy utworzeniu
 			actor, in.TargetID, note = target.ActorID, target.TargetID, target.Note
@@ -183,25 +179,23 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		days = in.Days
 	}
 	if target != nil {
-		beforeDesc, beforeStatus = b.entryDesc(target, st), target.Status
+		beforeDesc = b.entryDesc(target, st)
 		curID = target.ID
 		target.Date, target.Type, target.Status = in.Date, in.Type, in.Status
 		target.ActorID, target.TargetID, target.Note, target.SiteID = actor, in.TargetID, note, siteID
 		target.Crew, target.CrewHost, target.Days = crew, crewHost, days
-		if in.Status != core.StatusAuto {
-			target.AutoPending = false
-		}
+		target.AutoPending = false
 	} else {
 		id := in.ID
 		if id == "" {
 			id = core.NewEntryID(b.Now(), actor)
 		}
 		st.Entries = append(st.Entries, core.Entry{ID: id, Date: in.Date, Time: b.Now().Format("15:04"), Type: in.Type, Status: in.Status,
-			ActorID: actor, TargetID: in.TargetID, Note: note, SiteID: siteID, Crew: crew, CrewHost: crewHost, Days: days, AutoPending: in.Status == core.StatusAuto})
+			ActorID: actor, TargetID: in.TargetID, Note: note, SiteID: siteID, Crew: crew, CrewHost: crewHost, Days: days})
 		curID = st.Entries[len(st.Entries)-1].ID
 	}
 	b.recalc(st)
-	b.announcePanelEntry(st, in, curID, isNew, wasSettlement, beforeDesc, beforeStatus)
+	b.announcePanelEntry(st, in, curID, isNew, wasSettlement, beforeDesc)
 	b.save(st)
 	writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance})
 }

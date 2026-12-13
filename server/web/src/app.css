@@ -197,7 +197,8 @@
     .entry-chip.plan { background: rgba(77, 140, 255, 0.12); border-left-color: #4d8cff; }
     .entry-chip.solo { background: rgba(139, 150, 166, 0.14); border-left-color: #8b96a6; }
     .entry-chip.auto { background: rgba(255, 159, 26, 0.1); border-left-style: dashed; border-left-color: var(--warn); }
-    .entry-chip.cancelled { opacity: 0.45; text-decoration: line-through; border-left-color: var(--bad); }
+    .cal-nav { justify-content: center; }
+    .cal-nav .toolbar-group { justify-content: center; }
 
     /* ---------- układ i formularze ---------- */
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }

@@ -462,9 +462,7 @@ func (b *Bot) apiDeleteEntry(w http.ResponseWriter, r *http.Request) {
 		desc := b.entryDesc(&e, st)
 		st.Entries = append(st.Entries[:i], st.Entries[i+1:]...)
 		b.recalc(st)
-		if e.Status != core.StatusCancelled {
-			b.send(st.GroupID, "🖥 Panel WWW — usunięto wpis ("+e.Date+"): "+desc+b.balanceLine(st), nil)
-		}
+		b.send(st.GroupID, "🖥 Panel WWW — usunięto wpis ("+e.Date+"): "+desc+b.balanceLine(st), nil)
 		b.audit("panel", 0, st.GroupID, "usunięcie wpisu", e.Date+": "+desc)
 		b.save(st)
 		writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance, "cycle_start_date": st.CycleStartDate})
@@ -565,7 +563,7 @@ func (b *Bot) apiDeleteSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, e := range st.Entries {
-		if e.SiteID == body.ID && e.Status != core.StatusCancelled {
+		if e.SiteID == body.ID {
 			fail(w, 409, "budowa ma wpisy")
 			return
 		}

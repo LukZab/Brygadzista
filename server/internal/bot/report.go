@@ -98,9 +98,6 @@ func (b *Bot) exportRows(st *core.Instance, cutoff string) []exportRow {
 	bal := st.InitialBalance
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.Status == core.StatusCancelled {
-			continue
-		}
 		if e.Type == core.TypeSettlement {
 			bal = 0
 		} else {

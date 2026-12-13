@@ -269,26 +269,34 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 		note = site.Name
 		st.TouchSite(site)
 	}
-	if core.IsJointDay(a.typ) { // zwykły wpis zastępuje dzień wolny
+	eid := ""
+	if e != nil {
+		eid = e.ID
+	}
+	if core.IsJointDay(a.typ) { // zwykły wpis zastępuje dzień wolny (usuwanie przesuwa wpisy, więc wpis szukamy po id)
 		core.DropOff(st, date, st.U1ID, st.U2ID)
 	} else {
 		core.DropOff(st, date, actor)
+	}
+	if eid != "" {
+		e = st.FindEntry(eid)
 	}
 	if e == nil {
 		st.Entries = append(st.Entries, core.Entry{ID: core.NewEntryID(b.Now(), actor), Date: date, Time: b.Now().Format("15:04")})
 		e = &st.Entries[len(st.Entries)-1]
 	}
+	eid = e.ID
 	e.Type, e.ActorID, e.TargetID, e.Note = a.typ, actor, a.target, note
 	e.SiteID = 0
 	if site != nil {
 		e.SiteID = site.ID
 	}
 	e.Crew, e.CrewHost = a.crew, a.crewHost
-	e.Status, e.AutoPending = core.StatusActive, false
+	e.Status, e.AutoPending = core.StatusTelegram, false
 
 	if core.IsJointDay(a.typ) { // wspólny dzień pokrywa obie osoby
 		if other := core.FindAutoEntry(st, date, st.OtherUser(actor)); other != nil {
-			other.Status, other.AutoPending = core.StatusCancelled, false
+			st.RemoveEntry(other.ID)
 		}
 	}
 	b.recalc(st)
@@ -298,7 +306,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	*a = await{}
 	b.save(st)
 	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+b.auditBalance(st))
-	b.edit(st.GroupID, pid, done, tg.Inline{{{Text: "↩️ Cofnij", Data: "k:u:" + e.ID}}})
+	b.edit(st.GroupID, pid, done, tg.Inline{{{Text: "↩️ Cofnij", Data: "k:u:" + eid}}})
 }
 
 func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID string) {
@@ -367,7 +375,7 @@ func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid in
 	var last *core.Entry
 	for i := len(st.Entries) - 1; i >= 0; i-- {
 		e := &st.Entries[i]
-		if e.ActorID == from && e.Status == core.StatusActive && !e.AutoPending &&
+		if e.ActorID == from && e.Status != core.StatusAuto && !e.AutoPending &&
 			(e.Type == core.TypeSolo || (st.Settling() && (e.Type == core.TypeTogether || e.Type == core.TypeAlone || e.Type == core.TypeJoint))) {
 			last = e
 			break
@@ -443,7 +451,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		today := b.today()
 		if auto := core.FindAutoEntry(st, today, from); auto != nil { // dzień wolny zastępuje własny automat
-			auto.Status, auto.AutoPending = core.StatusCancelled, false
+			st.RemoveEntry(auto.ID)
 		}
 		if !core.AddOff(st, today, b.Now().Format("15:04"), from, core.NewEntryID(b.Now(), from)) {
 			b.answer(cq.ID, "Masz już wpis z dzisiaj.")
@@ -505,9 +513,9 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		yes := data[2] == 'y' || self
 		eid := data[4:]
 		te := st.FindEntry(eid)
-		if te == nil || te.Status == core.StatusCancelled {
-			b.answer(cq.ID, "Ten wpis jest już cofnięty.")
-			b.edit(chat, mid, "Ten wpis jest już cofnięty.", nil)
+		if te == nil {
+			b.answer(cq.ID, "Tego wpisu już nie ma.")
+			b.edit(chat, mid, "Tego wpisu już nie ma.", nil)
 			return
 		}
 		if from != te.ActorID && from != b.cfg.AdminID {
@@ -524,7 +532,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			return
 		}
 		what := b.entryDesc(te, st)
-		te.Status, te.AutoPending = core.StatusCancelled, false
+		st.RemoveEntry(te.ID)
 		b.recalc(st)
 		b.save(st)
 		if self {

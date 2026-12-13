@@ -16,12 +16,42 @@ const (
 // IsJointDay — wpis obejmujący obie osoby naraz (razem u gospodarza albo razem na budowie wspólnej).
 func IsJointDay(typ string) bool { return typ == TypeTogether || typ == TypeJoint }
 
-// Statusy wpisów.
+// Status wpisu to jego źródło: dodany z panelu WWW, z Telegrama albo automatycznie (brak zgłoszenia).
 const (
-	StatusActive    = "active"
-	StatusAuto      = "auto" // wpis automatyczny (brak zgłoszenia)
-	StatusCancelled = "cancelled"
+	StatusWeb      = "webui"
+	StatusTelegram = "telegram"
+	StatusAuto     = "auto"
 )
+
+// MigrateStatuses porządkuje stare statusy: „active” (i pusty) → „telegram”, a wpisy „cancelled” są usuwane.
+// Zwraca liczbę usuniętych wpisów.
+func (st *Instance) MigrateStatuses() int {
+	out := st.Entries[:0]
+	removed := 0
+	for _, e := range st.Entries {
+		switch e.Status {
+		case "cancelled":
+			removed++
+			continue
+		case "", "active":
+			e.Status = StatusTelegram
+		}
+		out = append(out, e)
+	}
+	st.Entries = out
+	return removed
+}
+
+// RemoveEntry usuwa wpis o danym id; false, gdy go nie ma.
+func (st *Instance) RemoveEntry(id string) bool {
+	for i := range st.Entries {
+		if st.Entries[i].ID == id {
+			st.Entries = append(st.Entries[:i], st.Entries[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
 
 // Entry — wpis w dzienniku. Nazwy pól JSON są zgodne z formatem firmware ESP32 (WebUI używa tych samych nazw).
 type Entry struct {

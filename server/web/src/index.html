@@ -42,7 +42,7 @@
 
     <section id="viewCalendar">
       <div class="card">
-        <div class="toolbar">
+        <div class="toolbar cal-nav">
 
           <div class="toolbar-group">
             <button type="button" onclick="changeMonth(-1)">&lt; Poprzedni</button>
@@ -320,8 +320,12 @@
           <label for="entryDate">Data</label>
           <input type="date" id="entryDate" onchange="previewPlan()" />
         </div>
+        <div class="field" id="workWriterField">
+          <label for="entryWriter">Kto wpisuje</label>
+          <input type="text" id="entryWriter" value="Administrator" readonly disabled />
+        </div>
         <div class="field" id="workActorField">
-          <label for="entryActor">Osoba (kto wpisuje)</label>
+          <label for="entryActor" id="entryActorLabel">Kogo dotyczy?</label>
           <select id="entryActor" onchange="refreshForOptions()"></select>
         </div>
       </div>
@@ -348,17 +352,6 @@
         <div class="field" id="entryDaysField" style="display:none;">
           <label for="entryDays">Ile dni rozliczyć</label>
           <input type="number" id="entryDays" min="1" max="999" step="1" value="1" />
-        </div>
-      </div>
-
-      <div class="row-2">
-        <div class="field">
-          <label for="entryStatus">Status wpisu</label>
-          <select id="entryStatus">
-            <option value="active">aktywny</option>
-            <option value="auto">automatyczny</option>
-            <option value="cancelled">cofnięty</option>
-          </select>
         </div>
       </div>
 

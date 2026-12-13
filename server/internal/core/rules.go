@@ -9,7 +9,7 @@ func EntryConflict(st *Instance, date, typ string, actor int64, excludeID string
 		if e.ID == excludeID || e.Date != date {
 			continue
 		}
-		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial {
+		if e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial {
 			continue
 		}
 		if e.Type == TypeOff { // dzień wolny blokuje tylko drugi dzień wolny tej osoby; zwykły wpis go zastępuje (DropOff)
@@ -49,7 +49,7 @@ func ApprovePendingAutos(st *Instance, today string) {
 		if e.AutoPending && e.Date != today {
 			e.AutoPending = false
 			if e.Status == StatusAuto {
-				e.Status = StatusActive
+				e.Status = StatusTelegram
 			}
 		}
 	}
@@ -59,7 +59,7 @@ func ApprovePendingAutos(st *Instance, today string) {
 func UserCovered(st *Instance, date string, uid int64) bool {
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.Date != date || e.Status == StatusCancelled {
+		if e.Date != date {
 			continue
 		}
 		if e.ActorID == uid || IsJointDay(e.Type) {
@@ -76,7 +76,7 @@ func LastSettlementDate(st *Instance) string {
 	d := ""
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.Type == TypeSettlement && e.Status != StatusCancelled {
+		if e.Type == TypeSettlement {
 			d = e.Date
 		}
 	}
@@ -97,19 +97,21 @@ func (st *Instance) CrewAsks(uid int64) bool {
 	return true
 }
 
-// DropOff anuluje „dzień wolny” podanych osób z danego dnia — zwykły wpis go zastępuje.
+// DropOff usuwa „dzień wolny” podanych osób z danego dnia — zwykły wpis go zastępuje.
 func DropOff(st *Instance, date string, actors ...int64) {
-	for i := range st.Entries {
-		e := &st.Entries[i]
-		if e.Type != TypeOff || e.Date != date || e.Status == StatusCancelled {
-			continue
-		}
-		for _, a := range actors {
-			if e.ActorID == a {
-				e.Status = StatusCancelled
+	out := st.Entries[:0]
+	for _, e := range st.Entries {
+		drop := false
+		if e.Type == TypeOff && e.Date == date {
+			for _, a := range actors {
+				drop = drop || e.ActorID == a
 			}
 		}
+		if !drop {
+			out = append(out, e)
+		}
 	}
+	st.Entries = out
 }
 
 // AddOff dopisuje „dzień wolny” osoby uid na dany dzień; false, gdy osoba ma już wpis z tego dnia.
@@ -117,6 +119,6 @@ func AddOff(st *Instance, date, hhmm string, uid int64, id string) bool {
 	if uid == 0 || UserCovered(st, date, uid) {
 		return false
 	}
-	st.Entries = append(st.Entries, Entry{ID: id, Date: date, Time: hhmm, Type: TypeOff, ActorID: uid, Status: StatusActive})
+	st.Entries = append(st.Entries, Entry{ID: id, Date: date, Time: hhmm, Type: TypeOff, ActorID: uid, Status: StatusTelegram})
 	return true
 }

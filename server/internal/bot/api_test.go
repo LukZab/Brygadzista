@@ -327,8 +327,8 @@ func TestMonthlySummary(t *testing.T) {
 	st := e.setup()
 	e.now = time.Date(2026, 12, 1, 10, 0, 0, 0, e.now.Location())
 	st.Entries = append(st.Entries,
-		core.Entry{ID: "m1", Date: "2026-11-10", Type: core.TypeSolo, ActorID: annaI, Status: core.StatusActive},
-		core.Entry{ID: "m2", Date: "2026-11-11", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
+		core.Entry{ID: "m1", Date: "2026-11-10", Type: core.TypeSolo, ActorID: annaI, Status: core.StatusTelegram},
+		core.Entry{ID: "m2", Date: "2026-11-11", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	txt, ok := e.b.monthlyText(st, "2026-11")
 	if !ok || !strings.Contains(txt, "listopad 2026") || !strings.Contains(txt, "Wpisów: 2") {
@@ -379,8 +379,7 @@ func TestExportReadable(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
 	st.Entries = append(st.Entries,
-		core.Entry{ID: "x1", Date: "2026-12-08", Time: "20:10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Crew: 1, Status: core.StatusActive, Note: "Domek"},
-		core.Entry{ID: "x2", Date: "2026-12-09", Time: "20:11", Type: core.TypeSolo, ActorID: bartI, Status: core.StatusCancelled})
+		core.Entry{ID: "x1", Date: "2026-12-08", Time: "20:10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Crew: 1, Status: core.StatusTelegram, Note: "Domek"})
 	e.b.recalc(st)
 	csv := e.b.csvReport(st, "", "cały okres")
 	for _, want := range []string{"zestawienie dni roboczych", "Dzień tygodnia", "wtorek", "Sam, dla drugiego", "Dla kogo", "Domek"} {
@@ -405,19 +404,16 @@ func TestAPIPartialSettlement(t *testing.T) {
 		t.Fatalf("przy bilansie 0 nie ma czego rozliczać: %d", code)
 	}
 	st.Entries = append(st.Entries,
-		core.Entry{ID: "a1", Date: "2026-12-08", Type: core.TypeAlone, ActorID: bartI, TargetID: annaI, Crew: 2, Status: core.StatusActive},
-		core.Entry{ID: "p1", Date: "2026-12-09", Type: core.TypePartial, ActorID: annaI, TargetID: bartI, Days: 2, Status: core.StatusActive})
+		core.Entry{ID: "a1", Date: "2026-12-08", Type: core.TypeAlone, ActorID: bartI, TargetID: annaI, Crew: 2, Status: core.StatusTelegram},
+		core.Entry{ID: "p1", Date: "2026-12-09", Type: core.TypePartial, ActorID: annaI, TargetID: bartI, Days: 2, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	if st.Balance != 1 {
 		t.Fatalf("bilans %d", st.Balance)
 	}
-	// cofnięcie z panelu (formularz wysyła swojego wykonawcę — strony rozliczenia zostają)
-	code, _, _ = e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"id": "p1", "date": "2026-12-09", "type": "partial", "status": "cancelled", "actor_id": bartI}})
-	if code != 200 || st.Balance != 3 {
-		t.Fatalf("cofnięcie rozliczenia częściowego: %d, bilans %d", code, st.Balance)
-	}
-	if p := st.FindEntry("p1"); p.ActorID != annaI || p.Days != 2 {
-		t.Fatalf("strony rozliczenia zmienione: %+v", p)
+	// usunięcie rozliczenia częściowego z panelu cofa jego wpływ na bilans
+	code, _, _ = e.http("POST", "/api/entry/delete", map[string]any{"group_id": gid, "id": "p1"})
+	if code != 200 || st.Balance != 3 || st.FindEntry("p1") != nil {
+		t.Fatalf("usunięcie rozliczenia częściowego: %d, bilans %d", code, st.Balance)
 	}
 	// „Rozlicz X dni” z panelu: limit to |bilans|, strony ustawia serwer (dłużnik dla wierzyciela)
 	code, _, _ = e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-10", "type": "partial", "days": 4, "actor_id": bartI}})
@@ -573,7 +569,7 @@ func BenchmarkAPIState(b *testing.B) {
 			e := newEnv(b)
 			st := e.setup()
 			for i := 0; i < n; i++ {
-				st.Entries = append(st.Entries, core.Entry{ID: "e" + strconv.Itoa(i), Date: "2026-12-10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive, Note: "notatka"})
+				st.Entries = append(st.Entries, core.Entry{ID: "e" + strconv.Itoa(i), Date: "2026-12-10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusTelegram, Note: "notatka"})
 			}
 			h := e.b.Handler()
 			b.ResetTimer()
@@ -611,5 +607,32 @@ func TestRejectsForeignOrigin(t *testing.T) {
 	}
 	if c := do("GET", "http://zlosliwa.example"); c == 403 {
 		t.Errorf("GET nie jest blokowany: %d", c)
+	}
+}
+
+func TestPanelEntryStatusIsSource(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	st.Entries = append(st.Entries,
+		core.Entry{ID: "t1", Date: "2026-12-08", Type: core.TypeSolo, ActorID: annaI, Status: core.StatusTelegram},
+		core.Entry{ID: "au", Date: "2026-12-09", Type: core.TypeSolo, ActorID: annaI, Status: core.StatusAuto, AutoPending: true})
+	e.b.recalc(st)
+	post := func(id, date string) {
+		code, _, raw := e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"id": id, "date": date, "type": "solo", "status": "cancelled", "actor_id": annaI}})
+		if code != 200 {
+			t.Fatalf("zapis %s: %d %s", id, code, raw)
+		}
+	}
+	post("t1", "2026-12-08") // edycja wpisu z Telegrama zachowuje źródło; status z żądania jest ignorowany
+	post("au", "2026-12-09") // edycja wpisu automatycznego daje wpis ręczny z panelu
+	post("", "2026-12-10")
+	if s := st.FindEntry("t1").Status; s != core.StatusTelegram {
+		t.Errorf("t1: %q", s)
+	}
+	if a := st.FindEntry("au"); a.Status != core.StatusWeb || a.AutoPending {
+		t.Errorf("au: %+v", a)
+	}
+	if last := st.Entries[len(st.Entries)-1]; last.Status != core.StatusWeb {
+		t.Errorf("nowy wpis: %+v", last)
 	}
 }

@@ -19,7 +19,7 @@ func TestRoundTrip(t *testing.T) {
 	in := core.NewInstance(-42)
 	in.Name = "Dziennik budowy"
 	in.U1ID, in.U2ID = 1, 2
-	in.Entries = append(in.Entries, core.Entry{ID: "e1", Date: "2026-12-10", Type: core.TypeAlone, ActorID: 1, TargetID: 2, Crew: 1, Status: "active"})
+	in.Entries = append(in.Entries, core.Entry{ID: "e1", Date: "2026-12-10", Type: core.TypeAlone, ActorID: 1, TargetID: 2, Crew: 1, Status: "telegram"})
 	in.GetOrCreateSite(2, "Młynów 10")
 	if err := s.SaveInstance(in); err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func BenchmarkSaveInstance(b *testing.B) {
 			in := core.NewInstance(-1)
 			in.U1ID, in.U2ID = 1, 2
 			for i := 0; i < n; i++ {
-				in.Entries = append(in.Entries, core.Entry{ID: fmt.Sprintf("e%06d", i), Date: "2026-12-10", Time: "20:00", Type: core.TypeAlone, ActorID: 1, TargetID: 2, SiteID: 1, Status: "active", Note: "notatka"})
+				in.Entries = append(in.Entries, core.Entry{ID: fmt.Sprintf("e%06d", i), Date: "2026-12-10", Time: "20:00", Type: core.TypeAlone, ActorID: 1, TargetID: 2, SiteID: 1, Status: "telegram", Note: "notatka"})
 			}
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {

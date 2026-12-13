@@ -161,9 +161,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		}
 		e := &st.Entries[len(st.Entries)-1]
 		stat := ""
-		if e.Status == core.StatusCancelled {
-			stat = " [cofnięty]"
-		} else if e.Status == core.StatusAuto {
+		if e.Status == core.StatusAuto {
 			stat = " [automatyczny]"
 		}
 		b.send(st.GroupID, "Ostatni wpis: "+e.Date+" "+e.Time+"\n"+b.entryDesc(e, st)+stat+"\nDodał(a): "+b.name(e.ActorID), nil)
@@ -202,9 +200,6 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 	for i := len(st.Entries) - 1; i >= 0; i-- {
 		le := &st.Entries[i]
-		if le.Status == core.StatusCancelled {
-			continue
-		}
 		what := b.entryDesc(le, st)
 		var allowed bool
 		if core.IsJointDay(le.Type) {
@@ -222,14 +217,14 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 				tg.Inline{{{Text: "Zgoda", Data: "k:y:" + le.ID}, {Text: "Odmowa", Data: "k:n:" + le.ID}}})
 			return
 		}
-		le.Status, le.AutoPending = core.StatusCancelled, false
+		st.RemoveEntry(le.ID)
 		b.recalc(st)
 		b.save(st)
 		b.audit("telegram", uid, st.GroupID, "cofnięcie wpisu", what)
 		b.send(st.GroupID, "↩️ Cofnięte: "+what+b.balanceLine(st), nil)
 		return
 	}
-	b.send(st.GroupID, "Nie mam czego cofać — wszystkie wpisy są już cofnięte albo lista jest pusta.", nil)
+	b.send(st.GroupID, "Nie mam czego cofać — lista wpisów jest pusta.", nil)
 }
 
 func (b *Bot) cmdReport(st *core.Instance, arg string) {

@@ -22,7 +22,7 @@ func (b *Bot) periodSummary(st *core.Instance, from, to string) (text string, ok
 	var total, together, joint, alone, solo, delta int
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.Date < from || e.Date > to || e.Status == core.StatusCancelled {
+		if e.Date < from || e.Date > to {
 			continue
 		}
 		delta += e.Delta

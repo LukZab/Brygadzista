@@ -197,6 +197,7 @@ func (s *Store) LoadInstances() ([]*core.Instance, error) {
 		if err := json.Unmarshal([]byte(raw), in); err != nil {
 			return nil, err
 		}
+		in.MigrateStatuses()
 		out = append(out, in)
 	}
 	return out, rows.Err()
