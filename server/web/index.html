@@ -347,6 +347,20 @@
       .cal-weekdays { font-size: 0.64rem; }
     }
     .table-wrap { overflow-x: auto; }
+    .quick-add { display: none; }
+    @media (max-width: 720px) {
+      .quick-add { display: block; position: sticky; bottom: 10px; z-index: 20; width: 100%; margin-top: 12px; padding: 14px; font-size: 1.05rem; box-shadow: var(--shadow); }
+      #viewCalendar { padding-bottom: 4px; }
+    }
+    .viz { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; margin-top: 16px; }
+    .viz-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.8rem; color: var(--muted); margin: 6px 0; }
+    .viz-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+    .viz-plot { display: flex; align-items: flex-end; gap: 6px; height: 150px; border-bottom: 1px solid var(--border); }
+    .viz-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+    .viz-col span { font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
+    .viz-stack { display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; overflow: hidden; }
+    .viz-x { display: flex; gap: 6px; font-size: 0.68rem; color: var(--muted); text-align: center; margin-top: 4px; }
+    .viz-x div { flex: 1; min-width: 0; overflow: hidden; }
   </style>
 </head>
 <body>
@@ -410,6 +424,7 @@
         </div>
         <div id="calendarGrid" class="cal-grid"></div>
       </div>
+      <button type="button" class="primary quick-add" onclick="openDayModal(formatDateYMD(new Date()))">➕ Wpis na dziś</button>
       <div class="card" style="margin-top:18px;">
         <h2>Budowy i dni robocze</h2>
         <div id="sitesBox"></div>
@@ -1126,6 +1141,57 @@
       }
     }
 
+    const TREND_TYPES = [["together", "Razem", "--s1"], ["alone", "Sam za drugiego", "--s2"], ["joint", "Wspólna budowa", "--s3"], ["solo", "Solo", "--s4"]];
+
+    // Wykres: dni robocze wg rodzaju wpisu w 8 tygodniach / 12 miesiącach i bilans na koniec każdego okresu.
+    function trendHtml(inst, step) {
+      const now = new Date();
+      const buckets = [];
+      for (let i = (step === "week" ? 7 : 11); i >= 0; i--) {
+        let from, to, label;
+        if (step === "week") {
+          from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - 7 * i);
+          to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
+          label = `${String(from.getDate()).padStart(2, "0")}.${String(from.getMonth() + 1).padStart(2, "0")}`;
+        } else {
+          from = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          to = new Date(from.getFullYear(), from.getMonth() + 1, 0);
+          label = `${String(from.getMonth() + 1).padStart(2, "0")}.${String(from.getFullYear()).slice(2)}`;
+        }
+        buckets.push({ from: isoDate(from), to: isoDate(to), label, n: {}, total: 0, balance: Number(inst.initial_balance || 0) });
+      }
+      let balance = Number(inst.initial_balance || 0);
+      for (const e of (inst.entries || [])) {   // bilans liczony w kolejności dopisywania, jak na serwerze
+        if (e.status === "cancelled") continue;
+        balance = e.type === "settlement" ? 0 : balance + Number(e.delta || 0);
+        for (const b of buckets) if (String(e.date) <= b.to) b.balance = balance;
+        if (e.status === "auto" || e.type === "settlement" || e.type === "partial" || !Number(e.site_id || 0)) continue;
+        const b = buckets.find((x) => String(e.date) >= x.from && String(e.date) <= x.to);
+        if (!b) continue;
+        const n = 1 + Number(e.crew || 0) + (e.type === "together" || e.type === "joint" ? 1 + Number(e.crew_host || 0) : 0);
+        b.n[e.type] = (b.n[e.type] || 0) + n;
+        b.total += n;
+      }
+      const max = Math.max(1, ...buckets.map((b) => b.total));
+      const cols = buckets.map((b) => {
+        const tip = `${b.label}: ` + (TREND_TYPES.filter(([t]) => b.n[t]).map(([t, l]) => `${l} ${b.n[t]}`).join(", ") || "brak wpisów");
+        const segs = TREND_TYPES.filter(([t]) => b.n[t]).map(([t, , c]) => `<div style="height:${Math.max(2, Math.round(b.n[t] / max * 120))}px;background:var(${c});"></div>`).join("");
+        return `<div class="viz-col" title="${escapeHtml(tip)}"><span>${b.total || ""}</span><div class="viz-stack">${segs}</div></div>`;
+      }).join("");
+      const u1 = userLabelById(inst.u1_id), u2 = userLabelById(inst.u2_id);
+      const owes = (v) => v === 0 ? "0" : `${escapeHtml(v > 0 ? u1 : u2)}: ${Math.abs(v)}`;
+      const table = buckets.map((b) => `<tr><td>${b.label}</td>${TREND_TYPES.map(([t]) => `<td>${b.n[t] || 0}</td>`).join("")}<td><b>${b.total}</b></td><td>${owes(b.balance)}</td></tr>`).join("");
+      return `<div class="viz">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b>📊 Dni robocze w czasie</b>
+          <select id="trendStep" style="width:auto;" onchange="renderSitesCard()"><option value="week" ${step === "week" ? "selected" : ""}>Tygodnie</option><option value="month" ${step === "month" ? "selected" : ""}>Miesiące</option></select></div>
+        <div class="viz-legend">${TREND_TYPES.map(([, l, c]) => `<span><i style="background:var(${c});"></i>${l}</span>`).join("")}</div>
+        <div class="viz-plot">${cols}</div>
+        <div class="viz-x">${buckets.map((b) => `<div>${b.label}</div>`).join("")}</div>
+        <details style="margin-top:8px;"><summary>Tabela i bilans na koniec okresu</summary>
+          <div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:0.82rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Od</th>${TREND_TYPES.map(([, l]) => `<th>${l}</th>`).join("")}<th>Razem dni</th><th>Do odpracowania</th></tr></thead><tbody>${table}</tbody></table></div></details>
+      </div>`;
+    }
+
     function renderSitesCard() {
       const box = document.getElementById("sitesBox");
       if (!box) return;
@@ -1179,7 +1245,17 @@
               <select id="statsRange" style="width:auto;" onchange="renderSitesCard()">${STATS_PERIODS.map(([v, l]) => `<option value="${v}" ${range === v ? "selected" : ""}>${l}</option>`).join("")}</select>
               <input type="number" id="statsDays" min="1" max="3660" value="${lastDays}" style="width:80px;${range === "days" ? "" : "display:none;"}" onchange="renderSitesCard()" />
             </span></div>
-          <div class="hint" style="margin-bottom:6px;">${escapeHtml(statsPeriodLabel(range, lastDays, from, to))}</div>${statsHtml}</div>`;
+          <div class="hint" style="margin-bottom:6px;">${escapeHtml(statsPeriodLabel(range, lastDays, from, to))}</div>${statsHtml}</div>
+        ${trendHtml(inst, document.getElementById("trendStep")?.value || "week")}`;
+    }
+
+    // Po zapisie serwer odsyła zmienioną instancję; bez niej (starsza wersja) pobieramy cały stan.
+    async function applyInstance(data) {
+      const inst = data && data.instance;
+      const i = inst ? (appState.instances || []).findIndex((x) => Number(x.group_id) === Number(inst.group_id)) : -1;
+      if (i >= 0) { appState.instances[i] = inst; return; }
+      const res = await fetch("/api/state");
+      if (res.ok) appState = { ...appState, ...(await res.json()) };
     }
 
     async function sitePost(path, body, okMsg) {
@@ -1188,8 +1264,7 @@
         const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), ...body }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) { showToast(data.err ? `Błąd: ${data.err}` : "Błąd zapisu budowy"); return; }
-        const fresh = await fetch("/api/state");
-        if (fresh.ok) appState = { ...appState, ...(await fresh.json()) };
+        await applyInstance(data);
         renderCalendar(); renderSitesCard();
         showToast(okMsg);
       } catch { showToast("Brak połączenia z urządzeniem"); }
@@ -1343,8 +1418,7 @@
           showToast(er.err ? er.err : "Błąd zapisu wpisu");
           return;
         }
-        const freshRes = await fetch("/api/state");
-        if (freshRes.ok) appState = { ...appState, ...(await freshRes.json()) };
+        await applyInstance(await res.json().catch(() => ({})));
         renderAll();
         renderModalDayEntries(payload.entry.date);
         resetEntryForm();
@@ -1368,8 +1442,7 @@
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.err || "Błąd usuwania wpisu");
 
-        const freshRes = await fetch("/api/state");
-        if (freshRes.ok) appState = { ...appState, ...(await freshRes.json()) };
+        await applyInstance(data);
         if (document.getElementById("editEntryId").value === entryId) resetEntryForm();
         renderAll();
         renderModalDayEntries(ymd);
@@ -1998,7 +2071,8 @@
 
     async function refreshDiagnostics(silent = false) {
       try {
-        const res = await fetch("/api/state");
+        let res = await fetch("/api/status");
+        if (!res.ok) res = await fetch("/api/state");
         if (!res.ok) throw new Error();
         appState = { ...appState, ...(await res.json()) };
         renderDiagnostics();

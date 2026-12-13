@@ -321,6 +321,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
+### 2.8.0
+Panel: na telefonie przyklejony przycisk „➕ Wpis na dziś”; wykres dni roboczych w tygodniach i miesiącach (wg rodzaju wpisu, z tabelą i bilansem); po zapisie panel dostaje samą zmienioną grupę zamiast całego stanu; zakładka System odpytuje lekkie `GET /api/status`.
+
 ### 2.7.1
 Panel: Dziennik zmian przewija się do dołu jak log (najnowsze wpisy na dole, widok zostaje na końcu, „Wczytaj starsze” nad listą); własne okienko potwierdzenia zamiast `confirm()`. Bot: pod zapisanym wpisem przycisk „↩️ Cofnij” (autor lub administrator).
 

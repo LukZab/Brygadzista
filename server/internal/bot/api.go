@@ -35,6 +35,7 @@ func (b *Bot) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", b.serveIndex)
 	mux.HandleFunc("GET /api/state", b.apiState)
+	mux.HandleFunc("GET /api/status", b.apiStatus)
 	mux.HandleFunc("GET /api/avatar", b.apiAvatar)
 	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, r *http.Request) {
 		go b.RefreshAll()
@@ -90,6 +91,32 @@ func localIPs() string {
 		}
 	}
 	return strings.Join(ips, ", ")
+}
+
+// liveDiag — bieżące wskaźniki serwera i bota. Wywoływać z zablokowanym b.mu.
+func (b *Bot) liveDiag() map[string]any {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	okAgo := -1
+	if !b.lastOK.IsZero() {
+		okAgo = int(time.Since(b.lastOK).Seconds())
+	}
+	diag := map[string]any{
+		"platform": "server", "ip": localIPs(), "mode": "Serwer (Alpine/LXC)", "free_heap": ms.HeapAlloc,
+		"ntp_time": b.Now().Format("2006-01-02 15:04:05"), "uptime_s": int(time.Since(b.started).Seconds()),
+		"fw": b.Version, "tg_bot": b.botUsername, "tg_bot_id": b.botID, "tg_ok_ago_s": okAgo, "tg_sees_all": b.botSeesAll,
+	}
+	if b.cfg.AdminID == 0 {
+		diag["pair_code"] = b.pairCode
+	}
+	return diag
+}
+
+// apiStatus — lekkie odpytywanie zakładki System (bez instancji i wpisów).
+func (b *Bot) apiStatus(w http.ResponseWriter, r *http.Request) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	writeJSON(w, 200, map[string]any{"diag": b.liveDiag()})
 }
 
 // instanceView — instancja w formacie oczekiwanym przez panel (puste tablice zamiast null).
@@ -156,20 +183,7 @@ func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	for len(insts) < 3 || (len(insts) < MaxInstances && insts[len(insts)-1]["group_id"].(int64) != 0) {
 		insts = append(insts, instanceView(core.NewInstance(0)))
 	}
-	var ms runtime.MemStats
-	runtime.ReadMemStats(&ms)
-	okAgo := -1
-	if !b.lastOK.IsZero() {
-		okAgo = int(time.Since(b.lastOK).Seconds())
-	}
-	diag := map[string]any{
-		"platform": "server", "ip": localIPs(), "mode": "Serwer (Alpine/LXC)", "free_heap": ms.HeapAlloc,
-		"ntp_time": b.Now().Format("2006-01-02 15:04:05"), "uptime_s": int(time.Since(b.started).Seconds()),
-		"fw": b.Version, "tg_bot": b.botUsername, "tg_bot_id": b.botID, "tg_ok_ago_s": okAgo, "tg_sees_all": b.botSeesAll,
-	}
-	if b.cfg.AdminID == 0 {
-		diag["pair_code"] = b.pairCode
-	}
+	diag := b.liveDiag()
 	writeJSON(w, 200, map[string]any{
 		"admin_id": b.cfg.AdminID, "tg_token_hint": maskToken(b.cfg.TgToken),
 		"groups": groups, "diag": diag, "users": users,
@@ -527,7 +541,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		b.audit("panel", 0, st.GroupID, "wpis", strings.TrimPrefix(msg, "🖥 Panel WWW — ")+" | bilans: "+b.balanceText(st))
 	}
 	b.save(st)
-	writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance})
+	writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance, "instance": instanceView(st)})
 }
 
 func (b *Bot) apiDeleteEntry(w http.ResponseWriter, r *http.Request) {
@@ -562,7 +576,7 @@ func (b *Bot) apiDeleteEntry(w http.ResponseWriter, r *http.Request) {
 		}
 		b.audit("panel", 0, st.GroupID, "usunięcie wpisu", e.Date+": "+desc)
 		b.save(st)
-		writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance, "cycle_start_date": st.CycleStartDate})
+		writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance, "cycle_start_date": st.CycleStartDate, "instance": instanceView(st)})
 		return
 	}
 	fail(w, 404, "nie znaleziono wpisu")
@@ -641,7 +655,7 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.save(st)
-	writeJSON(w, 200, map[string]any{"ok": true})
+	writeJSON(w, 200, map[string]any{"ok": true, "instance": instanceView(st)})
 }
 
 func (b *Bot) apiDeleteSite(w http.ResponseWriter, r *http.Request) {
@@ -672,7 +686,7 @@ func (b *Bot) apiDeleteSite(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.save(st)
-	writeJSON(w, 200, map[string]any{"ok": true})
+	writeJSON(w, 200, map[string]any{"ok": true, "instance": instanceView(st)})
 }
 
 func (b *Bot) apiExportCSV(w http.ResponseWriter, r *http.Request) {

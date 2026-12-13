@@ -517,6 +517,21 @@ func TestCSVSafe(t *testing.T) {
 	}
 }
 
+// Odpowiedzi POST niosą zmienioną instancję, a /api/status nie zwraca wpisów.
+func TestAPIStatusAndInstanceInResponse(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	code, m, _ := e.http("POST", "/api/site", map[string]any{"group_id": gid, "name": "Nowa", "shared": true})
+	in, _ := m["instance"].(map[string]any)
+	if code != 200 || in == nil || in["group_id"] != float64(gid) {
+		t.Fatalf("instancja w odpowiedzi: %d %v", code, m)
+	}
+	code, m, _ = e.http("GET", "/api/status", nil)
+	if code != 200 || m["diag"] == nil || m["instances"] != nil {
+		t.Fatalf("status: %d %v", code, m)
+	}
+}
+
 func TestAPIHolidays(t *testing.T) {
 	e := newEnv(t)
 	code, m, _ := e.http("GET", "/api/holidays?year=2026", nil)
