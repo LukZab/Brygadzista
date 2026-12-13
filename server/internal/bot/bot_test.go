@@ -787,3 +787,32 @@ func TestSiteListWithoutPair(t *testing.T) {
 		t.Fatalf("brak podpowiedzi: %q", txt)
 	}
 }
+
+func TestUndoButtonUnderEntry(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(bartI, "/nowy_wpis")
+	e.clickLast(bartI, "👥 Razem")
+	e.clickLast(bartI, "Dla: Anna Kowalska")
+	e.say(bartI, "Dolnych Młynów 10")
+	if len(st.Entries) != 1 || st.Balance != 1 {
+		t.Fatalf("wpis: %+v bilans %d", st.Entries, st.Balance)
+	}
+	if _, ok := e.api.buttons()["↩️ Cofnij"]; !ok {
+		t.Fatalf("brak przycisku Cofnij: %v", e.api.buttons())
+	}
+	mid := e.api.last().id
+	data := e.api.buttons()["↩️ Cofnij"]
+	e.click(annaI, data, mid) // nie autor
+	if st.Entries[0].Status == core.StatusCancelled {
+		t.Fatal("cudzy wpis nie cofa się przyciskiem")
+	}
+	e.click(bartI, data, mid)
+	if st.Entries[0].Status != core.StatusCancelled || st.Balance != 0 || !strings.Contains(e.api.lastText(), "↩️ Cofnięte") {
+		t.Fatalf("po cofnięciu: %+v bilans %d %q", st.Entries[0], st.Balance, e.api.lastText())
+	}
+	e.click(bartI, data, mid) // drugi raz: już cofnięty
+	if !strings.Contains(e.api.lastText(), "już cofnięty") {
+		t.Fatalf("podwójne cofnięcie: %q", e.api.lastText())
+	}
+}

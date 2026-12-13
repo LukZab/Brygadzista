@@ -278,7 +278,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	*a = await{}
 	b.save(st)
 	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+" | bilans: "+b.balanceText(st))
-	b.edit(st.GroupID, pid, done, nil)
+	b.edit(st.GroupID, pid, done, tg.Inline{{{Text: "↩️ Cofnij", Data: "k:u:" + e.ID}}})
 }
 
 func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID string) {
@@ -452,7 +452,8 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 	if strings.HasPrefix(data, "k:") && len(data) > 4 { // zgoda autora na cofnięcie jego wpisu
-		yes := data[2] == 'y'
+		self := data[2] == 'u' // przycisk „↩️ Cofnij” pod zapisanym wpisem (autor cofa własny wpis)
+		yes := data[2] == 'y' || self
 		eid := data[4:]
 		te := st.FindEntry(eid)
 		if te == nil || te.Status == core.StatusCancelled {
@@ -461,7 +462,11 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			return
 		}
 		if from != te.ActorID && from != b.cfg.AdminID {
-			b.answer(cq.ID, "O zgodzie decyduje autor wpisu.")
+			if self {
+				b.answer(cq.ID, "Wpis cofa jego autor (albo administrator).")
+			} else {
+				b.answer(cq.ID, "O zgodzie decyduje autor wpisu.")
+			}
 			return
 		}
 		b.answer(cq.ID, "")
@@ -473,6 +478,11 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		te.Status, te.AutoPending = core.StatusCancelled, false
 		b.recalc(st)
 		b.save(st)
+		if self {
+			b.audit("telegram", from, st.GroupID, "cofnięcie wpisu", what+" (przyciskiem pod wpisem)")
+			b.edit(chat, mid, "↩️ Cofnięte: "+what+"\nBilans: "+b.balanceText(st), nil)
+			return
+		}
 		b.audit("telegram", from, st.GroupID, "cofnięcie wpisu", what+" (za zgodą autora)")
 		b.edit(chat, mid, "↩️ Cofnięte za zgodą autora: "+what+"\nBilans: "+b.balanceText(st), nil)
 		return
