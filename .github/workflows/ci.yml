@@ -19,7 +19,7 @@ jobs:
           go-version-file: server/go.mod
       - name: Formatowanie
         run: |
-          out="$(gofmt -d server)"
+          out="$(gofmt -d server || true)"
           [ -z "$out" ] || { echo "::error::${out//$'\n'/%0A}"; exit 1; }
       - name: Vet
         run: cd server && go vet ./...
