@@ -167,7 +167,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie) albo `txt` do czytania |
 | Budowy | `/lista_budow` | uprawnieni (także spoza pary) | lista budów: 🤝 wspólne i prywatne każdej osoby, (same nazwy; nawigacja: `/nawiguj`) |
 | Budowy | `/nowa_budowa` | rozliczani | dodanie budowy; po nazwie pytanie „👤 Moja” albo „🤝 Wspólna” |
-| Budowy | `/nawiguj` | uprawnieni (także spoza pary) | przyciski z linkami Google Maps do budów z adresem; przycisk „📍 Nawiguj” w menu Budowy i Notatnika |
+| Budowy | `/nawiguj` | uprawnieni (także spoza pary) | przyciski z linkami Google Maps do budów z adresem; przycisk „📍 Nawiguj” w menu Budowy |
 | Budowy | `/adres_budowy` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
 | Budowy | `/nowa_notatka` | uprawnieni (także spoza pary) | notatka do budowy: wybór budowy (lub „Bez budowy”) → treść (do 1000 znaków) |
 | Budowy | `/notatnik` | uprawnieni (także spoza pary) | notatki wybranej budowy (lub wszystkich), po 6 na stronę; przyciski: ✅ wykonano (ponowne kliknięcie cofa), ✏️ edytuj, 🗑 usuń (z potwierdzeniem) |
