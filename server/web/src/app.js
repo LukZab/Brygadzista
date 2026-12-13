@@ -883,7 +883,7 @@
     }
 
     async function clearHistory() {
-      if (await askConfirm("Usunąć WSZYSTKIE wpisy tej grupy i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
+      if (await askConfirm("Usunąć WSZYSTKIE wpisy grupy „" + ((getActiveInstance() || {}).name || "wybranej") + "” i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
     }
 
     // „🔁 Jak ostatnio”: wypełnia formularz nowego wpisu parametrami ostatniego aktywnego wpisu wybranej osoby (data bez zmian).

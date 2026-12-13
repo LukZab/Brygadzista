@@ -351,6 +351,13 @@
     .table-wrap { overflow-x: auto; }
     .fab { display: none; position: fixed; right: 16px; bottom: 18px; z-index: 40; width: 56px; height: 56px; border-radius: 50%; font-size: 1.6rem; line-height: 1; padding: 0; box-shadow: var(--shadow); }
     @media (max-width: 720px) { .fab:not(.hidden) { display: inline-flex; align-items: center; justify-content: center; } }
+
+    .fold > summary { cursor: pointer; list-style: none; }
+    .fold > summary h2 { display: inline; }
+    .fold > summary::before { content: "▸ "; color: var(--muted); }
+    .fold[open] > summary::before { content: "▾ "; }
+    .fold[open] > summary { margin-bottom: 10px; }
+    @media (max-width: 720px) { .bar-new { display: none; } }
   </style>
 </head>
 <body>
@@ -381,7 +388,7 @@
           <label for="instanceSelect" style="margin:0;">Grupa</label>
           <span id="instAvatar" style="display:inline-flex;"></span>
           <select id="instanceSelect" style="width:auto; min-width:210px;" onchange="onInstanceChanged()"></select>
-          <button type="button" class="primary" onclick="openNewEntryModal()">➕ Nowy wpis</button>
+          <button type="button" class="primary bar-new" onclick="openNewEntryModal()">➕ Nowy wpis</button>
         </div>
       </div>
     </div>
@@ -390,9 +397,7 @@
       <div class="card">
         <div class="toolbar">
           <div class="toolbar-group">
-            <button type="button" onclick="exportSelectedInstanceCsv()">📄 Eksport wpisów (CSV)</button>
             <button type="button" onclick="skipToday()" title="Koniec przypomnień i wpisu automatycznego na dziś">🚫 Dziś bez pracy</button>
-            <button type="button" onclick="clearHistory()" title="Usuwa wszystkie wpisy i zaczyna nowy cykl">🧹 Usuń historię</button>
           </div>
 
           <div class="toolbar-group">
@@ -438,6 +443,7 @@
 
     <section id="viewStats" class="hidden">
       <div class="card">
+        <div style="margin-bottom:10px;"><button type="button" onclick="exportSelectedInstanceCsv()">📄 Eksport wpisów (CSV)</button></div>
         <div id="statsBox"></div>
       </div>
       <div class="card" style="margin-top:18px;">
@@ -492,6 +498,12 @@
         <div id="instancesHint" class="hint" style="margin:12px 0 0;"></div>
       </div>
 
+      <div class="card" id="dangerCard">
+        <h2>Strefa ryzyka</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Dotyczy grupy wybranej wcześniej na zakładkach Kalendarz, Budowy i Statystyki. Usuwa wszystkie jej wpisy i zaczyna nowy cykl od dziś. Przed tym pobierz kopię zapasową w zakładce System.</div>
+        <button type="button" onclick="clearHistory()">🧹 Usuń historię grupy</button>
+      </div>
+
       <div style="display:flex; justify-content:flex-end; gap:10px;">
         <button type="button" class="primary" onclick="saveConfig()">💾 Zapisz konfigurację</button>
       </div>
@@ -536,8 +548,8 @@
         </div>
       </div>
 
-      <div class="card" id="bkCard">
-        <h2>Kopie zapasowe</h2>
+      <details class="card fold" id="bkCard">
+        <summary><h2>Kopie zapasowe</h2></summary>
         <div class="hint" style="margin:-4px 0 12px;">Kopia to jedno archiwum ZIP z konfiguracją i wszystkimi grupami (zawiera token bota). Raz dziennie (po 03:15) serwer zapisuje ją w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni kopia kontenera w Proxmoxie.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz kopię (ZIP)</button>
@@ -566,17 +578,17 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="restoreZipFile" accept=".zip,application/zip" style="flex:1;min-width:220px;" /><button type="button" class="primary" onclick="restoreFromZip()">Przywróć z ZIP</button></div>
           </div>
         </details>
-      </div>
+      </details>
 
-      <div class="card" id="diagCard">
-        <h2>Diagnostyka</h2>
+      <details class="card fold" id="diagCard">
+        <summary><h2>Diagnostyka</h2></summary>
         <div class="hint" style="margin:0 0 6px;">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
         <pre id="dgLog" class="hint" style="white-space:pre-wrap;margin:0 0 10px;max-height:300px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.76rem;"></pre>
         <button type="button" onclick="loadDiag(true)">Odśwież i przewiń na koniec</button> <span class="hint">auto-odświeżanie co 10 s</span>
-      </div>
+      </details>
 
-      <div class="card" id="auditCard">
-        <h2>Dziennik zmian</h2>
+      <details class="card fold" id="auditCard">
+        <summary><h2>Dziennik zmian</h2></summary>
         <div class="hint" style="margin:-4px 0 10px;">Kto i kiedy zmienił wpisy, rozliczenia i ustawienia (z panelu i z Telegramu). Przechowywane ostatnie 5000 pozycji; najnowsze są na dole.</div>
         <div class="toolbar-group" style="margin-bottom:10px;flex-wrap:wrap;">
           <select id="auditGroup" style="width:auto;min-width:200px;" onchange="loadAudit(true)"></select>
@@ -588,7 +600,7 @@
         </div>
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;"><span id="auditCount" class="hint" style="margin:0;"></span><button type="button" id="auditMore" class="ghost" onclick="loadAuditMore()" style="display:none;">Wczytaj starsze</button></div>
         <div id="auditRows" style="display:grid;gap:6px;font-size:0.82rem;min-width:0;max-height:420px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:8px;"></div>
-      </div>
+      </details>
 
     </section>
   </main>
@@ -1589,7 +1601,7 @@
     }
 
     async function clearHistory() {
-      if (await askConfirm("Usunąć WSZYSTKIE wpisy tej grupy i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
+      if (await askConfirm("Usunąć WSZYSTKIE wpisy grupy „" + ((getActiveInstance() || {}).name || "wybranej") + "” i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
     }
 
     // „🔁 Jak ostatnio”: wypełnia formularz nowego wpisu parametrami ostatniego aktywnego wpisu wybranej osoby (data bez zmian).

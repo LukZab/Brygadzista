@@ -344,3 +344,10 @@
     .table-wrap { overflow-x: auto; }
     .fab { display: none; position: fixed; right: 16px; bottom: 18px; z-index: 40; width: 56px; height: 56px; border-radius: 50%; font-size: 1.6rem; line-height: 1; padding: 0; box-shadow: var(--shadow); }
     @media (max-width: 720px) { .fab:not(.hidden) { display: inline-flex; align-items: center; justify-content: center; } }
+
+    .fold > summary { cursor: pointer; list-style: none; }
+    .fold > summary h2 { display: inline; }
+    .fold > summary::before { content: "▸ "; color: var(--muted); }
+    .fold[open] > summary::before { content: "▾ "; }
+    .fold[open] > summary { margin-bottom: 10px; }
+    @media (max-width: 720px) { .bar-new { display: none; } }
