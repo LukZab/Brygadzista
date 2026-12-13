@@ -80,6 +80,19 @@
         </div>
         <div id="calendarGrid" class="cal-grid"></div>
       </div>
+      <div class="card" id="planCard" style="margin-top:18px;">
+        <h2>📅 Plan dni</h2>
+        <div class="hint" style="margin:-4px 0 12px;">Wydarzenia wpisane z wyprzedzeniem. Bot przypomni o nich w grupie 3 dni robocze i 1 dzień przed, o godzinie wieczornego pytania.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+          <div class="field" style="margin:0;"><label for="planDate">Data</label><input type="date" id="planDate" onchange="previewPlan()" /></div>
+          <div class="field" style="margin:0;flex:1;min-width:200px;"><label for="planTitle">Co planujecie</label><input type="text" id="planTitle" maxlength="100" placeholder="np. odbiór budowy u Kowalskich" /></div>
+          <div class="field" style="margin:0;"><label for="planSite">Budowa</label><select id="planSite" style="width:auto;"></select></div>
+          <button type="button" class="primary" id="planSave" onclick="savePlan()">➕ Zaplanuj</button>
+          <button type="button" class="ghost hidden" id="planCancel" onclick="resetPlanForm()">Anuluj zmianę</button>
+        </div>
+        <div class="hint" id="planPreview" style="margin-top:8px;"></div>
+        <div id="planList" style="margin-top:12px;"></div>
+      </div>
     </section>
 
     <section id="viewSites" class="hidden">

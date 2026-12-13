@@ -51,6 +51,9 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("GET /api/audit.csv", b.apiAuditExport)
 	mux.HandleFunc("POST /api/entry", b.apiPostEntry)
 	mux.HandleFunc("POST /api/entry/delete", b.apiDeleteEntry)
+	mux.HandleFunc("POST /api/event", b.apiPostEvent)
+	mux.HandleFunc("POST /api/event/delete", b.apiDeleteEvent)
+	mux.HandleFunc("GET /api/event/preview", b.apiEventPreview)
 	mux.HandleFunc("POST /api/site", b.apiPostSite)
 	mux.HandleFunc("POST /api/site/delete", b.apiDeleteSite)
 	mux.HandleFunc("GET /api/export.csv", b.apiExportCSV)
@@ -131,13 +134,17 @@ func instanceView(st *core.Instance) map[string]any {
 	if sites == nil {
 		sites = []core.Site{}
 	}
+	events := st.Events
+	if events == nil {
+		events = []core.Event{}
+	}
 	return map[string]any{
 		"group_id": st.GroupID, "name": st.Name, "u1_id": st.U1ID, "u2_id": st.U2ID, "members": members,
 		"active_days_mask": st.ActiveDaysMask, "prompt_time": st.PromptTime, "balance": st.Balance,
 		"cycle_start_date": st.CycleStartDate, "initial_balance": st.InitialBalance,
 		"crew_on": st.CrewOn, "crew_on_u1": st.CrewAsks(st.U1ID), "crew_on_u2": st.CrewAsks(st.U2ID), "crew_def_u1": st.CrewDefU1, "crew_def_u2": st.CrewDefU2,
 		"ask_on_holidays": st.AskOnHolidays, "days_off": daysOff, "balance_alert": st.BalanceAlert, "monthly_on": !st.MonthlyOff,
-		"sites": sites, "entries": entries,
+		"sites": sites, "entries": entries, "events": events,
 	}
 }
 

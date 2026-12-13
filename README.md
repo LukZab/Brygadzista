@@ -144,7 +144,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Przycisk | Czynności |
 |---|---|
 | ⚖️ Bilans | 📊 Pokaż · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
-| 📝 Wpisy | ➕ Dodaj nowy · 🕘 Pokaż ostatni · ↩️ Cofnij ostatni · 🧹 Usuń historię |
+| 📝 Wpisy | ➕ Dodaj nowy · 🕘 Pokaż ostatni · ↩️ Cofnij ostatni · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
 | 📈 Statystyki | Tydzień · Miesiąc · Kwartał · Rok · 📄 Eksport do pliku |
 | 🏗 Budowy | 📋 Lista · ➕ Nowa |
 
@@ -159,6 +159,8 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem”, „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby) albo „🤝 Wspólna budowa” (potem „kto był”: jedna z osób albo „👥 Obaj”; lista pokazuje tylko budowy wspólne, bilans się nie zmienia); przycisk „🔁 Jak ostatnio” zapisuje na dziś wpis o tych samych parametrach co Twój ostatni wpis (typ, osoba, budowa, pracownicy); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
 | Wpisy | `/ostatni_wpis` | uprawnieni | ostatni wpis |
 | Wpisy | `/cofnij_wpis` | uprawnieni | cofnięcie ostatniego wpisu |
+| Wpisy | `/zaplanuj_dzien` | rozliczani | wydarzenie wpisane z wyprzedzeniem (do 366 dni naprzód): data (przycisk najbliższych dni albo wpisana: `18.12`, `18.12.2026`, `2026-12-18`) → nazwa → *(gdy są budowy)* opcjonalna budowa. Bot przypomina w grupie **3 dni robocze** i **1 dzień (kalendarzowy)** przed, o godzinie wieczornego pytania; przypomnienie „1 dzień przed” wychodzi też w dzień wolny (np. w niedzielę przed poniedziałkowym wydarzeniem). Dni robocze liczy serwer tak jak pytanie dzienne: dni tygodnia instancji, święta ustawowe i własne dni wolne. W dniu wydarzenia pytanie wieczorne dopisuje „Dziś w planie” |
+| Wpisy | `/plan_dni` | uprawnieni | nadchodzące wydarzenia z przyciskiem 🗑 (usuwa wydarzenie); to samo jest w panelu |
 | Wpisy | `/usun_historie` | rozliczani | usunięcie całej historii — zgoda obu |
 | Statystyki | `/statystyki [okres]` | uprawnieni | bieżący tydzień (od poniedziałku), miesiąc, kwartał lub rok, albo `/statystyki X` — ostatnie X dni: podział wpisów (razem / sam / solo), zmiana bilansu i dni robocze na budowach. Bez argumentu — przyciski okresu. Podsumowanie poprzedniego miesiąca bot nadal wysyła sam 1. dnia miesiąca od 9:00 (wyłączane per instancja) |
 | Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie; cofnięte wpisy pominięte) albo `txt` do czytania |
@@ -184,7 +186,9 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 
 **Cofanie** (`/cofnij_wpis`): swój wpis cofa autor; wspólny — każda z dwóch osób; cudzy — admin od razu, osoba rozliczana tylko **za zgodą autora** (przyciski Zgoda / Odmowa).
 
-**Ogłoszenia z panelu:** każda zmiana wpisu w panelu trafia do grupy: „🖥 Panel WWW — dodano / zmieniono / cofnięto / usunięto wpis (data): …” + bilans. Zmiany budów nie są ogłaszane.
+**Plan dni:** wydarzenie widzą wszyscy w grupie (dodać lub usunąć może każda uprawniona osoba — w bocie i w panelu). Przypomnienie jest wysyłane raz (flagi `remind3_sent` / `remind1_sent` przeżywają restart); gdy termin jest za blisko, wychodzą tylko te przypomnienia, których pora jeszcze nie minęła, a bot mówi przy dodaniu, kiedy przyjdą. Zmiana daty w panelu przelicza przypomnienia. Wydarzenia nie wpływają na bilans ani statystyki; wydarzenia starsze niż 30 dni po terminie są usuwane. Powtarzanie wydarzeń: opcja rozbudowy na później.
+
+**Ogłoszenia z panelu:** każda zmiana wpisu w panelu trafia do grupy: „🖥 Panel WWW — dodano / zmieniono / cofnięto / usunięto wpis (data): …” + bilans. Zmiany budów nie są ogłaszane. Wydarzenia z planu dni są ogłaszane („🖥 Panel WWW — zaplanowano / zmieniono / usunięto …”).
 
 **Autonomia:** grupy, osoby, imiona, nazwy grup i zdjęcia bot bierze z Telegrama; odświeża je co 6 godzin i na żądanie (`/odswiez_dane`, przycisk w panelu). Ręcznie podaje się tylko token i wybiera dwie osoby.
 
@@ -209,13 +213,13 @@ Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba
 
 `http://brygadzista.local` — jeden plik HTML (`server/web/index.html`, bez zewnętrznych bibliotek). Trzy zakładki:
 
-- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „Budowy i dni robocze”: budowy w trzech kolumnach (osoba 1, osoba 2, 🤝 Wspólne), przenoszone między nimi listą „Przenieś do”, oraz statystyki. Panel używa tych samych pojęć co bot: przyciski „➕ Nowy wpis” i „📄 Eksport wpisów (CSV)”; rodzaj wpisu „👥 Razem” (dla kogo), „🔧 Sam, dla …” (👤 siebie, czyli solo, albo druga osoba), „🤝 Wspólna budowa” (kto był: obaj albo jedna osoba; tylko budowy wspólne), a także „⚖️ Rozlicz na 0” i „💸 Rozlicz X dni” (X od 1 do |bilans|; odrabia osoba z długiem, strony ustawia serwer). Statystyki: tydzień (od poniedziałku), miesiąc, kwartał, rok, ostatnie X dni albo cały okres — jak `/statystyki`. Rozliczenia z panelu nie wymagają zgody drugiej osoby (panel działa tylko w sieci lokalnej), ale są ogłaszane w grupie.
+- **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), karta „📅 Plan dni” (lista nadchodzących wydarzeń, dodawanie, zmiana, usuwanie; podgląd „Przypomnę: …” liczony na serwerze; wydarzenia widać też w kalendarzu jako znacznik dnia), karta „Budowy i dni robocze”: budowy w trzech kolumnach (osoba 1, osoba 2, 🤝 Wspólne), przenoszone między nimi listą „Przenieś do”, oraz statystyki. Panel używa tych samych pojęć co bot: przyciski „➕ Nowy wpis” i „📄 Eksport wpisów (CSV)”; rodzaj wpisu „👥 Razem” (dla kogo), „🔧 Sam, dla …” (👤 siebie, czyli solo, albo druga osoba), „🤝 Wspólna budowa” (kto był: obaj albo jedna osoba; tylko budowy wspólne), a także „⚖️ Rozlicz na 0” i „💸 Rozlicz X dni” (X od 1 do |bilans|; odrabia osoba z długiem, strony ustawia serwer). Statystyki: tydzień (od poniedziałku), miesiąc, kwartał, rok, ostatnie X dni albo cały okres — jak `/statystyki`. Rozliczenia z panelu nie wymagają zgody drugiej osoby (panel działa tylko w sieci lokalnej), ale są ogłaszane w grupie.
 - **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, dwie osoby, bilans początkowy, godzina pytania, dni tygodnia, pracownicy włączani osobno dla każdej osoby i domyślne ekipy, święta, dni wolne, próg bilansu, podsumowanie miesięczne), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
 - **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, **aktualizacje programu i Alpine**, kopie dzienne, diagnostyka, **dziennik zmian**, backup ZIP (pobranie i przywracanie), eksport CSV. Panel jest responsywny (telefon: pasek zakładek na całą szerokość, większe pola i przyciski, okna jako arkusz od dołu, przewijane tabele).
 
 Panel nie wyświetla zapisanego tokena (pokazuje tylko końcówkę, np. `••••ab12`); pole zostaw puste, aby go nie zmieniać. Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund przerwy).
 
-**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`, `/api/audit?group_id=&limit=`, `/api/diag`, `/api/backup/*`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, new_site_shared, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409, wpis `joint` bez budowy wspólnej też 409. Budowa: `POST /api/site {group_id, id?, name, owner_id, shared?}` — nowa (prywatna osoby `owner_id` albo wspólna), zmiana nazwy albo przeniesienie (`shared` + `owner_id`); wspólna budowa z wpisami `joint` nie wraca do prywatnych (409). Szczegółowe pola — w rozdz. 8 (Format danych).
+**API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`, `/api/audit?group_id=&limit=`, `/api/diag`, `/api/backup/*`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/event` (`{group_id, id?, date, title, site_id?}`), `/api/event/delete`, `GET /api/event/preview?group_id=&date=` (daty przypomnień), `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, new_site_shared, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409, wpis `joint` bez budowy wspólnej też 409. Budowa: `POST /api/site {group_id, id?, name, owner_id, shared?}` — nowa (prywatna osoby `owner_id` albo wspólna), zmiana nazwy albo przeniesienie (`shared` + `owner_id`); wspólna budowa z wpisami `joint` nie wraca do prywatnych (409). Szczegółowe pola — w rozdz. 8 (Format danych).
 
 ---
 
@@ -244,6 +248,7 @@ Konfiguracja (`kv["config"]`): `tg_token`, `admin_id`, `privacy_warned`, `users`
 | `balance`, `initial_balance`, `cycle_start_date` | bilans, bilans początkowy, początek cyklu |
 | `pair_a`, `pair_b` | para, do której należy bieżący bilans (zmiana pary ⇒ nowy cykl) |
 | `entries[]`, `sites[]`, `next_site_id`, `seq_counter` | wpisy, budowy |
+| `events[]`, `next_event_id` | plan dni: wydarzenia `{id, date, title, site_id, created_by, remind3_sent, remind1_sent}` |
 | `ask_on_holidays`, `days_off` | czy bot pyta także w święta (domyślnie nie); własne dni wolne `RRRR-MM-DD` |
 | `monthly_off`, `last_monthly` | wyłączenie podsumowania miesięcznego (domyślnie włączone); ostatni miesiąc, za który je wysłano |
 | `balance_alert`, `alert_sent` | próg bilansu (0 = wyłączony): po przekroczeniu bot ostrzega grupę raz |
@@ -325,6 +330,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ---
 
 ## 13. Historia wersji
+
+### 2.9.0
+„Zaplanuj dzień”: wydarzenia wpisane z wyprzedzeniem w kalendarzu (bot: `/zaplanuj_dzien`, `/plan_dni`; panel: karta „📅 Plan dni” i znaczniki w kalendarzu — to samo API i te same reguły). Bot przypomina o wydarzeniu 3 dni robocze i 1 dzień (kalendarzowy) przed, o godzinie wieczornego pytania; dni robocze, święta i dni wolne bierze z jednego źródła na serwerze (`core.ReminderDates`, `core.IsWorkday`). Wydarzenie można przypiąć do budowy; widzą je wszyscy w grupie. Pytanie wieczorne dopisuje „Dziś w planie”.
 
 ### 2.8.0
 Ochrona przed CSRF: POST z obcym nagłówkiem `Origin` jest odrzucany. Panel: nowe zakładki „🏗 Budowy” i „📈 Statystyki” (wybór instancji i „➕ Nowy wpis” nad wszystkimi zakładkami poza Konfiguracją i System; na telefonie pływający przycisk ＋ do szybkiego wpisu); wykresy w Statystykach (słupki dni roboczych w tygodniach lub miesiącach, udział rodzajów wpisów, trend bilansu) rysowane jako SVG z danych serwera (`GET /api/charts?group_id=&bucket=week|month&from=&to=`). Lżejsze odświeżanie: `GET /api/state?part=data` (z ETag, bez diagnostyki) po zapisach i `?part=diag` do odpytywania diagnostyki. Kod: źródła panelu w `web/src` (HTML, CSS, JS osobno) składane do jednego `index.html` poleceniem `go run ./cmd/buildpanel` (wdrożenie bez zmian); walidacja wpisu z panelu (pracownicy, rozliczenie częściowe, data sprzed rozliczenia) wydzielona do `core/validate.go`, obsługa wpisów w `api_entry.go`; testy klienta Telegrama (`httptest`) i benchmarki zapisu stanu (5000 wpisów: ok. 5 ms zapisu, ok. 5 ms odpowiedzi `/api/state`), więc przebudowa zapisu stanu na tabelę wpisów nie jest potrzebna. Bot: przypomnienia mają przycisk „🚫 Dziś bez pracy” — wyłącza dalsze przypomnienia i wpis automatyczny na dziś.

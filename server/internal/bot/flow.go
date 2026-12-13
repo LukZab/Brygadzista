@@ -449,6 +449,10 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.handleGroupCommand(st, from, "/"+data[2:], "")
 		return
 	}
+	if strings.HasPrefix(data, "v:x:") { // usunięcie wydarzenia z listy /plan_dni
+		b.handlePlanDelete(st, cq)
+		return
+	}
 	if strings.HasPrefix(data, "z:") || strings.HasPrefix(data, "q:") {
 		b.handleSettleCallback(st, cq)
 		return
@@ -588,11 +592,15 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		*a = await{}
 		b.answer(cq.ID, "")
 		switch step {
-		case awSettleDays, awNewSite, awNewSiteKind:
+		case awSettleDays, awNewSite, awNewSiteKind, awEventDate, awEventTitle, awEventSite:
 			b.edit(chat, mid, "Anulowane.", nil)
 		default:
 			b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /nowy_wpis.", nil)
 		}
+		return
+	}
+	if strings.HasPrefix(data, "v:") {
+		b.handlePlanCallback(st, a, cq)
 		return
 	}
 	switch {

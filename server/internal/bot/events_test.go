@@ -1,0 +1,145 @@
+package bot
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestPlanDayFlowAndReminders(t *testing.T) {
+	e := newEnv(t) // czwartek 2026-12-10, 12:00
+	st := e.setup()
+	e.say(annaI, "📝 Wpisy")
+	e.clickLast(annaI, "📅 Zaplanuj dzień")
+	if !strings.Contains(e.api.lastText(), "na który dzień") {
+		t.Fatalf("pytanie o dzień: %q", e.api.lastText())
+	}
+	e.say(annaI, "jutro-ish")
+	if !strings.Contains(e.api.lastText(), "Nie rozumiem daty") {
+		t.Fatalf("zła data: %q", e.api.lastText())
+	}
+	e.say(annaI, "17.12")
+	if !strings.Contains(e.api.lastText(), "czw. 17.12.2026") || !strings.Contains(e.api.lastText(), "pon. 14.12.2026") {
+		t.Fatalf("pytanie o nazwę: %q", e.api.lastText())
+	}
+	e.say(annaI, "Odbiór u Kowalskich")
+	if len(st.Events) != 1 || st.Events[0].Title != "Odbiór u Kowalskich" || st.Events[0].Date != "2026-12-17" || st.Events[0].CreatedBy != annaI {
+		t.Fatalf("wydarzenie: %+v", st.Events)
+	}
+	if !strings.Contains(e.api.lastText(), "Zaplanowano") {
+		t.Fatalf("potwierdzenie: %q", e.api.lastText())
+	}
+
+	// przypomnienia: pon 14.12 (3 dni robocze) i śr 16.12 (1 dzień), o 20:00, każde raz
+	n := len(e.api.log)
+	e.now = time.Date(2026, 12, 14, 19, 59, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	for _, l := range e.api.log[n:] {
+		if strings.Contains(l.text, "Przypomnienie — za 3 dni robocze") {
+			t.Fatal("za wcześnie")
+		}
+	}
+	e.now = time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	e.b.CheckSchedule()
+	cnt := 0
+	for _, l := range e.api.log[n:] {
+		if strings.Contains(l.text, "Przypomnienie — za 3 dni robocze: czw. 17.12.2026 — Odbiór u Kowalskich") {
+			cnt++
+		}
+	}
+	if cnt != 1 {
+		t.Fatalf("przypomnienie 3 dni robocze: %d razy", cnt)
+	}
+	e.now = time.Date(2026, 12, 16, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	found := false
+	for _, l := range e.api.log {
+		if strings.Contains(l.text, "Przypomnienie — jutro: czw. 17.12.2026") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("brak przypomnienia „jutro”")
+	}
+}
+
+func TestPlanDayReminderOnDayOff(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+	st.AddEvent("2026-12-21", "Start budowy", 0, annaI, e.now) // poniedziałek; 1 dzień wcześniej = niedziela 20.12
+	e.now = time.Date(2026, 12, 20, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if !strings.Contains(e.api.lastText(), "Przypomnienie — jutro: pon. 21.12.2026 — Start budowy") {
+		t.Fatalf("niedzielne przypomnienie: %q", e.api.lastText())
+	}
+	for _, l := range e.api.log {
+		if strings.Contains(l.text, "Jak minął") {
+			t.Fatal("w niedzielę bot nie pyta o wpis")
+		}
+	}
+}
+
+func TestPlanDayButtonsSiteAndDelete(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	st.GetOrCreateSite(annaI, "Hala X")
+	e.say(bartI, "/zaplanuj_dzien")
+	e.clickLast(bartI, "pt. 11.12")
+	e.say(bartI, "Dostawa")
+	e.clickLast(bartI, "Hala X")
+	if len(st.Events) != 1 || st.Events[0].SiteID == 0 || !strings.Contains(e.api.lastText(), "budowa: Hala X") {
+		t.Fatalf("wydarzenie z budową: %+v / %q", st.Events, e.api.lastText())
+	}
+	e.say(annaI, "/plan_dni")
+	if !strings.Contains(e.api.lastText(), "Dostawa") {
+		t.Fatalf("lista: %q", e.api.lastText())
+	}
+	for label := range e.api.buttons() {
+		e.clickLast(annaI, label)
+		break
+	}
+	if len(st.Events) != 0 {
+		t.Fatal("wydarzenie nie zostało usunięte")
+	}
+	e.say(annaI, "/plan_dni")
+	if !strings.Contains(e.api.lastText(), "pusty") {
+		t.Fatalf("pusta lista: %q", e.api.lastText())
+	}
+}
+
+func TestPlanDayPanelAPI(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	code, m, _ := e.http("GET", "/api/event/preview?group_id="+strconv.FormatInt(gid, 10)+"&date=2026-12-17", nil)
+	if code != 200 || m["remind3"] != "2026-12-14" || m["remind1"] != "2026-12-16" {
+		t.Fatalf("podgląd: %d %v", code, m)
+	}
+	code, m, _ = e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-17", "title": "Odbiór"})
+	if code != 200 || m["ok"] != true || len(st.Events) != 1 {
+		t.Fatalf("dodanie: %d %v", code, m)
+	}
+	id := st.Events[0].ID
+	code, _, _ = e.http("POST", "/api/event", map[string]any{"group_id": gid, "id": id, "date": "2026-12-18", "title": "Odbiór 2"})
+	if code != 200 || st.Events[0].Date != "2026-12-18" || st.Events[0].Title != "Odbiór 2" {
+		t.Fatalf("zmiana: %d %+v", code, st.Events)
+	}
+	if code, _, _ = e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-01", "title": "Stare"}); code != 400 {
+		t.Fatalf("data z przeszłości: %d", code)
+	}
+	_, state, _ := e.http("GET", "/api/state", nil)
+	found := false
+	for _, in := range state["instances"].([]any) {
+		if ev, ok := in.(map[string]any)["events"].([]any); ok && len(ev) == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("/api/state bez wydarzeń")
+	}
+	if code, _, _ = e.http("POST", "/api/event/delete", map[string]any{"group_id": gid, "id": id}); code != 200 || len(st.Events) != 0 {
+		t.Fatalf("usunięcie: %d", code)
+	}
+}
