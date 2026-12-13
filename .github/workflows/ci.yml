@@ -3,7 +3,7 @@ name: Testy
 # Sprawdzenie każdego PR-a i każdej zmiany na main: vet, formatowanie i testy z wykrywaniem wyścigów.
 on:
   push:
-    branches: [main, claude/plan-reszta]
+    branches: [main]
   pull_request:
 
 permissions:
