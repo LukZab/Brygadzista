@@ -48,7 +48,7 @@ var commandTable = []cmdDef{
 	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup, true},
 	{grpWpisy, "zaplanuj_dzien", "Zaplanuj wydarzenie na wybrany dzień", "", "dodaj wydarzenie z wyprzedzeniem; przypomnę o nim 3 dni robocze i 1 dzień przed, o godzinie wieczornego pytania", scopeGroup | scopeMember, false},
 	{grpWpisy, "plan_dni", "Pokaż zaplanowane wydarzenia", "", "lista nadchodzących wydarzeń z możliwością usunięcia", scopeGroup | scopeMember, false},
-	{grpWpisy, "usun_historie", "Usuń całą historię wpisów (zgoda obu osób)", "", "usuń całą historię wpisów (zgoda obu osób)", scopeGroup, true},
+	{grpWpisy, "usun_historie", "Usuń wpisy i wydarzenia grupy (zgoda obu osób)", "", "usuń wpisy i wydarzenia grupy (zgoda obu osób)", scopeGroup, true},
 	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup, true},
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, true},
 	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów obu osób", scopeGroup, true},

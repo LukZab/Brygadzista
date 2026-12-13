@@ -148,8 +148,11 @@
 
       <div class="card" id="dangerCard">
         <h2>Strefa ryzyka</h2>
-        <div class="hint hint-top">Dotyczy grupy wybranej wcześniej na zakładkach Kalendarz, Budowy i Statystyki. Usuwa wszystkie jej wpisy i zaczyna nowy cykl od dziś. Przed tym pobierz kopię zapasową w zakładce System.</div>
-        <button type="button" onclick="clearHistory()">🧹 Usuń historię grupy</button>
+        <div class="hint hint-top">Usuwa wszystko, co dotyczy wybranej grupy: wpisy pracy i wydarzenia. Bilans wraca do 0, a nowy cykl zaczyna się od dziś. Przed tym pobierz kopię zapasową w zakładce System.</div>
+        <div class="row-wrap">
+          <select id="clearGroup" class="w-auto minw-240" aria-label="Grupa do wyczyszczenia"></select>
+          <button type="button" class="danger" onclick="clearHistory()">🧹 Usuń historię grupy</button>
+        </div>
       </div>
 
       <div style="display:flex; justify-content:flex-end; gap:10px;">
