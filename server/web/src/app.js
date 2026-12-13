@@ -778,10 +778,10 @@
       const uid = Number(to);
       sitePost("/api/site", { id, name: s.name, owner_id: uid, shared: !uid }, uid ? `Przeniesiono do: ${userLabelById(uid)}` : "Budowa jest teraz wspólna");
     }
-    function renameSite(id) {
+    async function renameSite(id) {
       const inst = getActiveInstance() || {};
       const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
-      const name = prompt("Nowa nazwa budowy:", s ? s.name : "");
+      const name = await askText("Nowa nazwa budowy:", s ? s.name : "", "Zmień nazwę");
       if (name && name.trim()) sitePost("/api/site", { id, name: name.trim() }, "Zmieniono nazwę");
     }
     async function deleteSite(id) {
@@ -1553,6 +1553,19 @@
         document.getElementById("confirmBackdrop").classList.remove("hidden");
         ok.focus();
       });
+    }
+
+    // Własne okienko z polem tekstowym zamiast prompt(); zwraca wpisany tekst albo null po anulowaniu.
+    async function askText(text, value = "", okLabel = "OK") {
+      const input = document.getElementById("confirmInput");
+      input.value = value;
+      input.classList.remove("hidden");
+      const p = askConfirm(text, okLabel);
+      input.focus(); input.select();
+      const ok = await p;
+      const v = input.value;
+      input.classList.add("hidden");
+      return ok ? v : null;
     }
 
     function closeConfirm(result) {

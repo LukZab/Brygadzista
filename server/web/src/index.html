@@ -123,11 +123,11 @@
 
       <div class="card">
         <h2>Osoby i administrator</h2>
-        <div class="hint" style="margin:-4px 0 12px;">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu. Administrator dodaje bota do grup i wybiera, kto się rozlicza; nie musi być jedną z rozliczanych osób.</div>
+        <div class="hint hint-top">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu. Administrator dodaje bota do grup i wybiera, kto się rozlicza; nie musi być jedną z rozliczanych osób.</div>
         <div id="adminHint" class="hint" style="margin:0 0 10px;"></div>
         <div class="field" id="adminChangeRow" style="margin-bottom:14px;">
           <label for="adminSelect">Administrator</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <div class="row-wrap">
             <select id="adminSelect" style="width:auto;min-width:240px;"></select>
             <button type="button" id="adminChangeBtn" onclick="changeAdmin()">Ustaw jako administratora</button>
           </div>
@@ -138,17 +138,17 @@
 
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <h2>Grupy i rozliczenia</h2>
+          <h2>Grupy i rozliczenia</h2>
           <button type="button" onclick="refreshFromTelegram()">🔄 Odśwież z Telegramu</button>
         </div>
-        <div class="hint" style="margin:-4px 0 12px;">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
+        <div class="hint hint-top">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
         <div id="instancesEditor"></div>
         <div id="instancesHint" class="hint" style="margin:12px 0 0;"></div>
       </div>
 
       <div class="card" id="dangerCard">
         <h2>Strefa ryzyka</h2>
-        <div class="hint" style="margin:-4px 0 12px;">Dotyczy grupy wybranej wcześniej na zakładkach Kalendarz, Budowy i Statystyki. Usuwa wszystkie jej wpisy i zaczyna nowy cykl od dziś. Przed tym pobierz kopię zapasową w zakładce System.</div>
+        <div class="hint hint-top">Dotyczy grupy wybranej wcześniej na zakładkach Kalendarz, Budowy i Statystyki. Usuwa wszystkie jej wpisy i zaczyna nowy cykl od dziś. Przed tym pobierz kopię zapasową w zakładce System.</div>
         <button type="button" onclick="clearHistory()">🧹 Usuń historię grupy</button>
       </div>
 
@@ -170,13 +170,13 @@
             <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
           </div>
           <div id="dgInfo" style="font-size:0.88rem; display:grid; gap:7px; margin-top:7px;"></div>
-          <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież teraz</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
+          <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
         </div>
 
 
       <div class="card" id="updCard">
         <h2>Aktualizacje</h2>
-        <div class="hint" style="margin:-4px 0 12px;">Program (bot + panel) pobiera nowe wydania z GitHuba. System Alpine aktualizuje się pakietami <b>apk</b>. Nic nie jest instalowane bez Twojego kliknięcia. Przed większą zmianą zrób kopię zapasową (karta poniżej) lub snapshot kontenera w Proxmoxie.</div>
+        <div class="hint hint-top">Program (bot + panel) pobiera nowe wydania z GitHuba. System Alpine aktualizuje się pakietami <b>apk</b>. Nic nie jest instalowane bez Twojego kliknięcia. Przed większą zmianą zrób kopię zapasową (karta poniżej) lub snapshot kontenera w Proxmoxie.</div>
         <div style="display:grid;gap:12px;font-size:0.88rem;">
           <div>
             <div><strong>Brygadzista:</strong> <span id="updAppText">-</span></div>
@@ -198,7 +198,7 @@
 
       <details class="card fold" id="bkCard">
         <summary class="fold-title">Kopie zapasowe</summary>
-        <div class="hint" style="margin:-4px 0 12px;">Kopia to jedno archiwum ZIP z konfiguracją i wszystkimi grupami (zawiera token bota). Raz dziennie (po 03:15) serwer zapisuje ją w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni kopia kontenera w Proxmoxie.</div>
+        <div class="hint hint-top">Kopia to jedno archiwum ZIP z konfiguracją i wszystkimi grupami (zawiera token bota). Raz dziennie (po 03:15) serwer zapisuje ją w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni kopia kontenera w Proxmoxie.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz kopię (ZIP)</button>
           <button type="button" onclick="runBackupNow()">Zapisz kopię na serwerze teraz</button>
@@ -206,7 +206,7 @@
         <div id="bkLast" class="hint" style="margin:6px 0;"></div>
         <div class="field" style="margin:0 0 12px;">
           <label for="bkSelect">Kopie zapisane na serwerze</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <div class="row-wrap">
             <select id="bkSelect" style="width:auto;min-width:300px;"></select>
             <button type="button" onclick="downloadSelectedBackup()">⬇ Pobierz wybraną</button>
           </div>
@@ -223,7 +223,7 @@
           <summary style="cursor:pointer;">Przywróć z kopii ZIP</summary>
           <div class="field" style="margin:10px 0 0;">
             <label for="restoreZipFile">Przywróć wszystko z kopii ZIP (konfiguracja + grupy); obecne dane zostaną nadpisane</label>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="restoreZipFile" accept=".zip,application/zip" style="flex:1;min-width:220px;" /><button type="button" class="primary" onclick="restoreFromZip()">Przywróć z ZIP</button></div>
+            <div class="row-wrap"><input type="file" id="restoreZipFile" accept=".zip,application/zip" style="flex:1;min-width:220px;" /><button type="button" class="primary" onclick="restoreFromZip()">Przywróć z ZIP</button></div>
           </div>
         </details>
       </details>
@@ -232,7 +232,7 @@
         <summary class="fold-title">Diagnostyka</summary>
         <div class="hint" style="margin:0 0 6px;">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
         <pre id="dgLog" class="hint" style="white-space:pre-wrap;margin:0 0 10px;max-height:300px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.76rem;"></pre>
-        <button type="button" onclick="loadDiag(true)">Odśwież i przewiń na koniec</button> <span class="hint">auto-odświeżanie co 10 s</span>
+        <button type="button" onclick="loadDiag(true)">Odśwież log</button>
       </details>
 
       <details class="card fold" id="auditCard">
@@ -256,6 +256,7 @@
   <div id="confirmBackdrop" class="modal-backdrop hidden" style="z-index:80;" onclick="if (event.target === this) closeConfirm(false)">
     <div class="modal" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="confirmText">
       <div id="confirmText" style="margin:0 0 16px;line-height:1.45;"></div>
+      <input type="text" id="confirmInput" class="hidden" maxlength="100" style="margin:-6px 0 16px;" onkeydown="if (event.key === 'Enter') closeConfirm(true)" />
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
         <button type="button" class="ghost" id="confirmCancel" onclick="closeConfirm(false)">Anuluj</button>
         <button type="button" class="primary" id="confirmOk" onclick="closeConfirm(true)">OK</button>

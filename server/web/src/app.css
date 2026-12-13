@@ -352,3 +352,5 @@
     .fold[open] > summary::before { content: "▾ "; }
     .fold[open] > summary { margin-bottom: 10px; }
     @media (max-width: 720px) { .bar-new { display: none; } }
+    .hint-top { margin: -4px 0 12px; }
+    .row-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
