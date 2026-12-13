@@ -7,8 +7,6 @@ import (
 	"brygadzista/internal/core"
 )
 
-const pairNeededMsg = "najpierw wybierz dwie osoby rozliczane (przypomnienia wysyła bot tylko dla grup z wybraną parą)"
-
 type eventIn struct {
 	GroupID int64  `json:"group_id"`
 	ID      uint32 `json:"id"` // 0 = nowe wydarzenie
@@ -33,10 +31,6 @@ func (b *Bot) apiPostEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	if !dateRe.MatchString(in.Date) {
 		fail(w, 400, "niepoprawna data")
-		return
-	}
-	if in.ID == 0 && (st.U1ID == 0 || st.U2ID == 0) {
-		fail(w, 409, pairNeededMsg)
 		return
 	}
 	if in.Person != 0 && !st.KnowsPerson(in.Person) {
@@ -107,10 +101,6 @@ func (b *Bot) apiEventPreview(w http.ResponseWriter, r *http.Request) {
 	st := b.inst[gid]
 	if st == nil || !dateRe.MatchString(date) {
 		fail(w, 400, "podaj group_id i date")
-		return
-	}
-	if st.U1ID == 0 || st.U2ID == 0 {
-		fail(w, 409, pairNeededMsg)
 		return
 	}
 	if msg := core.ValidateEventDate(date, b.today()); msg != "" {

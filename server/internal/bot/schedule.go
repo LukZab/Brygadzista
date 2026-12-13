@@ -30,13 +30,20 @@ func (b *Bot) CheckSchedule() {
 	nowMin := nowMinutes(now)
 
 	for _, st := range b.inst {
+		// Wydarzenia z planu dni nie zależą od wybranej pary: przypomnienia idą o godzinie pytania wieczornego
+		// do każdej znanej grupy, także w dzień wolny (1 dzień kalendarzowy przed).
+		if st.PruneEvents(today) {
+			b.save(st)
+		}
+		if nowMin >= parseHM(st.PromptTime) {
+			b.sendEventReminders(st, today)
+		}
 		if st.U1ID == 0 || st.U2ID == 0 {
 			continue
 		}
 		if st.LastSchedDate != today {
 			st.LastSchedDate = today
 			st.RemindedT, st.RemindedT1, st.AutoT2Done, st.YesterdayPrompted = false, false, false, false
-			st.PruneEvents(today)
 			b.save(st)
 		}
 
@@ -63,11 +70,6 @@ func (b *Bot) CheckSchedule() {
 		}
 
 		b.checkMonthly(st, now, nowMin)
-
-		// Przypomnienia o wydarzeniach: o godzinie pytania, także w dniu wolnym (1 dzień kalendarzowy przed).
-		if nowMin >= parseHM(st.PromptTime) {
-			b.sendEventReminders(st, today)
-		}
 
 		if !core.IsWorkday(st, today) {
 			continue
