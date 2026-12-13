@@ -232,74 +232,79 @@ const (
 	lblNavigate = "📍 Nawiguj do budowy"
 )
 
-// Klawiatura pod polem wpisywania: przyciski grup; każdy (poza Pomocą) otwiera przyciski czynności tej grupy.
-var kbGroups = [][2]string{
-	{"⚖️ Bilans", grpBilans}, {"📝 Wpisy", grpWpisy},
-	{"📈 Statystyki", grpStat}, {"🏗 Budowy", grpBudowy},
-	{"❓ Pomoc", grpPomoc},
+// Klawiatura pod polem wpisywania w grupie: jeden poziom, bez podmenu (układ zmienia się tylko z liczbą oznaczonych osób).
+// Przyciski otwierają działanie albo jedno pytanie inline z „Anuluj” / „Zamknij”, które bot sam kasuje.
+const (
+	lblAddEntry = "➕ Dodaj wpis"
+	lblBalance  = "📊 Bilans"
+	lblSites    = "🏗 Budowy"
+	lblMore     = "⋯ Więcej"
+)
+
+// kbActions — etykieta przycisku klawiatury → dane czynności (jak „m:<komenda>” w przyciskach inline).
+var kbActions = map[string]string{
+	lblAddEntry: "m:nowy_wpis",
+	lblBalance:  "m:menu_bilans",
+	lblSites:    "m:menu_budowy",
+	lblPlanAdd:  "m:zaplanuj_dzien",
+	lblPlanShow: "m:plan_dni",
+	lblNoteAdd:  "m:nowa_notatka",
+	lblNoteShow: "m:notatnik",
+	lblNavigate: "m:nawiguj",
+	lblMore:     "m:wiecej",
 }
 
-// replyKb — klawiatura grupy: bez oznaczonych osób większość przycisków nie miałaby co robić (plan, notatnik, pomoc);
-// przy jednej osobie brakuje tylko Bilansu, bo rozliczanie wymaga dwóch.
+// replyKb — klawiatura grupy: bez oznaczonych osób zostaje plan dni i notatnik, przy jednej osobie brakuje Bilansu
+// (rozliczanie wymaga dwóch). Pomoc i rzadkie czynności są pod „⋯ Więcej”.
 func replyKb(st *core.Instance) tg.ReplyKB {
-	items := kbGroups
+	plan := []string{lblPlanAdd, lblPlanShow}
+	notes := []string{lblNoteAdd, lblNoteShow}
 	switch {
 	case !st.HasPeople():
-		items = [][2]string{{lblPlanAdd, ""}, {lblPlanShow, ""}, {lblNoteAdd, ""}, {lblNoteShow, ""}, kbGroups[len(kbGroups)-1]}
+		return tg.ReplyKB{plan, notes, {lblMore}}
 	case !st.Settling():
-		items = append(append([][2]string{}, kbGroups[1:len(kbGroups)-1]...), [2]string{lblNavigate, ""}, kbGroups[len(kbGroups)-1])
-	default:
-		items = append(append([][2]string{}, kbGroups[:len(kbGroups)-1]...), [2]string{lblNavigate, ""}, kbGroups[len(kbGroups)-1])
+		return tg.ReplyKB{{lblAddEntry}, {lblSites, lblNavigate}, plan, notes, {lblMore}}
 	}
-	var kb tg.ReplyKB
-	for i := 0; i < len(items); i += 2 {
-		row := []string{items[i][0]}
-		if i+1 < len(items) {
-			row = append(row, items[i+1][0])
-		}
-		kb = append(kb, row)
-	}
-	return kb
+	return tg.ReplyKB{{lblAddEntry, lblBalance}, {lblSites, lblNavigate}, plan, notes, {lblMore}}
 }
 
-// groupForLabel zwraca grupę dla etykiety przycisku klawiatury ("" = to nie przycisk menu).
-func groupForLabel(text string) string {
-	for _, it := range kbGroups {
-		if it[0] == text && it[1] != "" {
-			return it[1]
+// closeRow — wiersz „Zamknij” pod wynikami i listami: kasuje wiadomość bota.
+func closeRow() []tg.Button { return []tg.Button{{Text: "✖ Zamknij", Data: "c"}} }
+
+// withCancel dokłada „Anuluj” pod pytaniem inline, jeśli nie ma już przycisku kasującego wiadomość.
+func withCancel(kb tg.Inline) tg.Inline {
+	for _, row := range kb {
+		for _, bt := range row {
+			if bt.Data == "c" {
+				return kb
+			}
 		}
 	}
-	return ""
+	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
 }
 
-// groupMenu — przyciski czynności grupy (callback "m:<komenda>", statystyki: "s:<okres>").
-func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
+// morePanel, sitesPanel, balancePanel, statsPanel — pojedyncze wiadomości inline otwierane z klawiatury.
+func morePanel(st *core.Instance) (string, tg.Inline) {
 	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
-	switch group {
-	case grpBilans:
-		if st != nil && st.Balance == 0 { // bilans wyrównany: nie ma czego rozliczać
-			return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans")}}
-		}
-		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans"), btn("💸 Rozlicz dni", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj bilans", "m:rozlicz")}}
-	case grpWpisy:
-		return "📝 Wpisy — co zrobić?", tg.Inline{
-			{btn("➕ Dodaj wpis", "m:nowy_wpis"), btn("🕘 Pokaż ostatni wpis", "m:ostatni_wpis")},
-			{btn("↩️ Cofnij ostatni wpis", "m:cofnij_wpis"), btn("🧹 Usuń historię grupy", "m:usun_historie")},
-			{btn(lblPlanAdd, "m:zaplanuj_dzien"), btn(lblPlanShow, "m:plan_dni")},
-		}
-	case grpStat:
-		return "📈 Statystyki — za jaki okres?", tg.Inline{
-			{btn("📈 Tydzień", "s:w"), btn("📈 Miesiąc", "s:m"), btn("📈 Kwartał", "s:q"), btn("📈 Rok", "s:y")},
-			{btn("📄 Eksportuj wpisy do pliku", "m:eksport_wpisow")},
-		}
-	case grpBudowy:
-		return "🏗 Budowy — co zrobić?", tg.Inline{
-			{btn("📋 Pokaż listę budów", "m:lista_budow"), btn("➕ Dodaj budowę", "m:nowa_budowa")},
-			{btn(lblNavigate, "m:nawiguj"), btn("✏️ Edytuj adres budowy", "m:edytuj_adres")},
-			{btn(lblNoteAdd, "m:nowa_notatka"), btn(lblNoteShow, "m:notatnik")},
+	var kb tg.Inline
+	if st.HasPeople() {
+		kb = tg.Inline{
+			{btn("📈 Statystyki", "m:menu_statystyki")},
+			{btn("🕘 Pokaż ostatni wpis", "m:ostatni_wpis"), btn("↩️ Cofnij ostatni wpis", "m:cofnij_wpis")},
+			{btn("🧹 Usuń historię grupy", "m:usun_historie")},
 		}
 	}
-	return "", nil
+	kb = append(kb, []tg.Button{btn("❓ Pomoc", "m:pomoc")}, closeRow())
+	return "⋯ Więcej — co zrobić?", kb
+}
+
+func sitesPanel() (string, tg.Inline) {
+	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
+	return "🏗 Budowy — co zrobić?", tg.Inline{
+		{btn("📋 Pokaż listę budów", "m:lista_budow"), btn("➕ Dodaj budowę", "m:nowa_budowa")},
+		{btn("✏️ Edytuj adres budowy", "m:edytuj_adres")},
+		{{Text: "Anuluj", Data: "c"}},
+	}
 }
 
 // Czat prywatny administratora: klawiatura z przyciskiem Administracji (otwiera przyciski czynności) i Pomocy.
@@ -348,39 +353,10 @@ func privateHelp() string {
 // kbBack — przycisk powrotu z podmenu do głównej klawiatury.
 const kbBack = "⬅️ Wróć"
 
-// menuGroups — grupy z podmenu (kolejność wyszukiwania etykiet).
-var menuGroups = []string{grpBilans, grpWpisy, grpStat, grpBudowy}
-
-// menuOf zwraca tytuł i przyciski czynności grupy (st == nil: komplet przycisków, do rozpoznawania etykiet).
-func menuOf(group string, st *core.Instance) (string, tg.Inline) {
-	return groupMenu(group, st)
-}
-
-// subKb — klawiatura podmenu grupy: przyciski czynności (po dwa w rzędzie, statystyki po cztery) i „Wróć”.
-func subKb(group string, st *core.Instance) (string, tg.ReplyKB) {
-	title, inline := menuOf(group, st)
-	var kb tg.ReplyKB
-	for _, row := range inline {
-		var r []string
-		for _, bt := range row {
-			r = append(r, bt.Text)
-		}
-		kb = append(kb, r)
-	}
-	return title, append(kb, []string{kbBack})
-}
-
-// menuItemForLabel — czynność podmenu o danej etykiecie przycisku klawiatury (nil = to nie przycisk podmenu).
+// menuItemForLabel — czynność przycisku klawiatury grupy o danej etykiecie (nil = to nie przycisk menu).
 func menuItemForLabel(text string) *tg.Button {
-	for _, g := range menuGroups {
-		_, inline := menuOf(g, nil)
-		for _, row := range inline {
-			for i := range row {
-				if row[i].Text == text {
-					return &row[i]
-				}
-			}
-		}
+	if data, ok := kbActions[text]; ok {
+		return &tg.Button{Text: text, Data: data}
 	}
 	return nil
 }
@@ -407,22 +383,6 @@ func (b *Bot) menuAction(st *core.Instance, from int64, data string) {
 	case strings.HasPrefix(data, "s:") && len(data) > 2:
 		b.handleGroupCommand(st, from, "/statystyki", data[2:])
 	}
-}
-
-// sendGroupMenu otwiera podmenu grupy: klawiatura pod polem zamiast przycisków pod wiadomością.
-func (b *Bot) sendGroupMenu(st *core.Instance, group string) {
-	if group == grpPomoc {
-		b.sendHelp(st)
-		return
-	}
-	title, kb := subKb(group, st)
-	b.swapMenuMsg(st.GroupID, b.send(st.GroupID, title, kb))
-}
-
-// sendMainKb wraca do głównej klawiatury grupy.
-func (b *Bot) sendMainKb(st *core.Instance) {
-	b.swapMenuMsg(st.GroupID, b.send(st.GroupID, "📋 Menu", replyKb(st)))
-	b.kbSent[st.GroupID] = true
 }
 
 // RefreshKeyboards — po starcie bota (np. po aktualizacji) odświeża klawiatury grup, których układ się zmienił.

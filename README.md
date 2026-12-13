@@ -140,14 +140,14 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 
 ## 5. Bot Telegrama
 
-**Klawiatura pod polem wpisywania** ma przyciski grup: `⚖️ Bilans` · `📝 Wpisy` / `📈 Statystyki` · `🏗 Budowy` / `❓ Pomoc`. Każdy (poza Pomocą) zamienia klawiaturę na podmenu z przyciskami czynności (`⬅️ Wróć` wraca do głównej); naciśnięcia przycisków są kasowane, więc w czacie zostaje tylko efekt. Przyciski pod wiadomością (inline) zostają tylko tam, gdzie bot zadaje pytanie i odpowiedź jest tuż pod nim:
+**Klawiatura pod polem wpisywania** jest płaska (od 2.17.0 bez podmenu) i zmienia się tylko z liczbą oznaczonych osób. Dwie osoby: `➕ Dodaj wpis` · `📊 Bilans` / `🏗 Budowy` · `📍 Nawiguj do budowy` / `📅 Zaplanuj dzień` · `📋 Pokaż plan dni` / `➕ Dodaj notatkę` · `🗒 Pokaż notatki` / `⋯ Więcej`; jedna osoba — bez Bilansu; bez oznaczonych osób — plan dni, notatki i „⋯ Więcej”. Przyciski od razu wykonują czynność albo zadają jedno pytanie inline, które zawsze ma „Anuluj” (albo „✖ Zamknij” pod wynikiem) i po kliknięciu znika z czatu. Naciśnięcia przycisków bot kasuje (w grupie musi mieć prawo usuwania wiadomości).
 
-| Przycisk | Czynności |
+| Przycisk | Co otwiera (wiadomość inline) |
 |---|---|
-| ⚖️ Bilans | 📊 Pokaż bilans · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
-| 📝 Wpisy | ➕ Nowy wpis · 🕘 Ostatni wpis · ↩️ Cofnij wpis · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
-| 📈 Statystyki | 📈 Tydzień · 📈 Miesiąc · 📈 Kwartał · 📈 Rok · 📄 Eksport do pliku |
-| 🏗 Budowy | 📋 Pokaż listę budów · ➕ Dodaj budowę · 📍 Nawiguj do budowy · ✏️ Edytuj adres budowy · ➕ Dodaj notatkę · 🗒 Pokaż notatki |
+| ➕ Dodaj wpis | rodzaj wpisu · 🔁 Jak ostatnio · 📅 Inny dzień · 🚫 Dzień wolny (na dziś, a po „Inny dzień” także na wybrany dzień wstecz) |
+| 📊 Bilans | stan bilansu · 💸 Rozlicz dni · 0️⃣ Wyzeruj bilans |
+| 🏗 Budowy | 📋 Pokaż listę budów · ➕ Dodaj budowę · ✏️ Edytuj adres budowy |
+| ⋯ Więcej | 📈 Statystyki (okres, 📄 eksport) · 🕘 Pokaż ostatni wpis · ↩️ Cofnij ostatni wpis · 🧹 Usuń historię grupy · ❓ Pomoc |
 
 **Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera podmenu (klawiatura pod polem, `⬅️ Wróć`): 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
 
@@ -340,6 +340,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ---
 
 ## 13. Historia wersji
+
+### 2.17.0
+Menu bota: płaska klawiatura zamiast podmenu (koniec z przełączaniem klawiatury, które gubiło pierwsze kliknięcie i kasowało pytania). Rzadkie czynności są w „⋯ Więcej”, reszta w jednej wiadomości inline pod przyciskiem. Każde pytanie ma „Anuluj”, który kasuje wiadomość bota i kończy krok; wyniki i listy mają „✖ Zamknij”. „Dzień wolny” jest w pytaniu o rodzaj wpisu: na dziś i, po „Inny dzień”, na wybrany dzień wstecz. Czat prywatny administratora bez zmian.
 
 ### 2.16.2
 Komenda `/adres_budowy` nazywa się teraz `/edytuj_adres`. Klawiatura grupy (przy jednej i dwóch oznaczonych osobach) ma przycisk „📍 Nawiguj do budowy”, dostępny też dla osób spoza pary.

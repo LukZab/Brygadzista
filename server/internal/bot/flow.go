@@ -28,7 +28,9 @@ func (b *Bot) typeKb(st *core.Instance) tg.Inline {
 
 // menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innego dnia.
 func (b *Bot) menuKb(st *core.Instance) tg.Inline {
-	return append(b.typeKb(st), []tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inny dzień", Data: "e:d"}})
+	return withCancel(append(b.typeKb(st),
+		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inny dzień", Data: "e:d"}},
+		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
 }
 
 // maxBackDays — jak daleko wstecz można dopisać wpis z poziomu bota.
@@ -50,9 +52,9 @@ func (b *Bot) dayPickerKb(st *core.Instance) tg.Inline {
 	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
 }
 
-// reminderKb — menu z przypomnienia: jak zwykłe menu plus „Dzień wolny” (wpis klikającej osoby; kończy jej przypomnienia).
+// reminderKb — menu z przypomnienia: to samo co zwykłe menu wpisu (z „Dzień wolny” i „Anuluj”).
 func (b *Bot) reminderKb(st *core.Instance) tg.Inline {
-	return append(b.menuKb(st), []tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}})
+	return b.menuKb(st)
 }
 
 func (b *Bot) sendReminder(st *core.Instance, text string) {
@@ -453,23 +455,31 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			b.answer(cq.ID, "Tylko oznaczone osoby w tej grupie.")
 			return
 		}
-		today := b.today()
-		if auto := core.FindAutoEntry(st, today, from); auto != nil { // dzień wolny zastępuje własny automat
+		date := b.today()
+		custom := false // „Inny dzień” → wybrany dzień → „Dzień wolny”: wpis na ten dzień
+		if a0 := b.aw[awKey{st.GroupID, from}]; a0 != nil && a0.active && a0.step == awType && a0.customDate && a0.promptMsg == mid {
+			date, custom = a0.targetDate, true
+		}
+		if auto := core.FindAutoEntry(st, date, from); auto != nil { // dzień wolny zastępuje własny automat
 			st.RemoveEntry(auto.ID)
 		}
-		if !core.AddOff(st, today, b.Now().Format("15:04"), from, core.NewEntryID(b.Now(), from)) {
-			b.answer(cq.ID, "Masz już wpis z dzisiaj.")
+		if !core.AddOff(st, date, b.Now().Format("15:04"), from, core.NewEntryID(b.Now(), from)) {
+			b.answer(cq.ID, "Masz już wpis z tego dnia.")
 			return
 		}
 		b.save(st)
 		b.answer(cq.ID, "Ok, dzień wolny.")
+		if custom {
+			*b.aw[awKey{st.GroupID, from}] = await{}
+			b.deleteMsg(chat, mid)
+			b.send(chat, "🚫 "+b.name(from)+": dzień wolny ("+date+").", nil)
+			return
+		}
 		b.send(chat, "🚫 "+b.name(from)+": dzień wolny. Jeśli jednak pracowałeś(-aś), dodaj wpis z menu /menu — zastąpi dzień wolny.", nil)
-		if left := b.missingToday(st, today); left == "" { // wszyscy odpowiedzieli: przyciski pod pytaniem już niepotrzebne
-			if mid == b.remind[chat] {
-				b.dropReminder(chat) // pytanie już niepotrzebne
-			} else {
-				b.deleteMsg(chat, mid)
-			}
+		if mid != b.remind[chat] {
+			b.deleteMsg(chat, mid) // pytanie z przycisku „Dodaj wpis” już niepotrzebne
+		} else if left := b.missingToday(st, date); left == "" { // wszyscy odpowiedzieli: przyciski pod pytaniem już niepotrzebne
+			b.dropReminder(chat)
 		}
 		return
 	}
@@ -481,8 +491,9 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.handleMenuChoice(st, from, data[2], cq.ID)
 		return
 	}
-	if strings.HasPrefix(data, "m:") { // przycisk czynności z menu grupy
+	if strings.HasPrefix(data, "m:") { // przycisk czynności z wiadomości menu: wiadomość znika, czynność zadaje własne pytanie
 		b.answer(cq.ID, "")
+		b.deleteMsg(chat, mid)
 		b.menuAction(st, from, data)
 		return
 	}
@@ -500,6 +511,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	if len(data) > 2 && strings.HasPrefix(data, "s:") {
 		b.answer(cq.ID, "")
+		b.deleteMsg(chat, mid) // pytanie o okres znika, zostaje wynik
 		b.menuAction(st, from, data)
 		return
 	}
@@ -630,19 +642,24 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		*a = await{active: true, step: awType, fixingYesterday: true, actor: from, targetEntryID: pe.ID, targetDate: pe.Date, promptMsg: mid}
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", b.typeKb(st))
+		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", withCancel(b.typeKb(st)))
 		return
 	}
 
+	if data == "c" { // „Anuluj” / „Zamknij”: wiadomość bota znika, a krok w toku (jeśli to jego pytanie) się kończy
+		if a := b.aw[awKey{st.GroupID, from}]; a != nil && a.promptMsg == mid {
+			*a = await{}
+		}
+		if mid == b.remind[chat] {
+			delete(b.remind, chat)
+		}
+		b.answer(cq.ID, "")
+		b.deleteMsg(chat, mid)
+		return
+	}
 	a := b.awAny(st, from)
 	if a == nil || !a.active || a.promptMsg != mid {
 		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /nowy_wpis.")
-		return
-	}
-	if data == "c" {
-		*a = await{}
-		b.answer(cq.ID, "")
-		b.deleteMsg(chat, mid) // anulowane pytanie znika, nic po nim nie zostaje
 		return
 	}
 	if strings.HasPrefix(data, "v:") {
@@ -672,7 +689,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		a.targetDate, a.customDate, a.step = d, true, awType
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", b.typeKb(st))
+		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", withCancel(append(b.typeKb(st), []tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}})))
 		return
 	case strings.HasPrefix(data, "o:") && a.step == awForWhom:
 		if data == "o:o" {
