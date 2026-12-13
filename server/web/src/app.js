@@ -235,7 +235,7 @@
       const inst = getActiveInstance();
       const date = document.getElementById("planDate").value;
       const out = document.getElementById("planPreview");
-      if (!inst || !date) { out.textContent = ""; return; }
+      if (!inst || !date) { planPreviewSeq++; out.textContent = ""; return; }
       const seq = ++planPreviewSeq;
       try {
         const r = await fetch(`/api/event/preview?group_id=${encodeURIComponent(inst.group_id)}&date=${encodeURIComponent(date)}`);
