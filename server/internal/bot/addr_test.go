@@ -69,4 +69,18 @@ func TestSiteAddressFlow(t *testing.T) {
 	if !strings.Contains(e.api.lastText(), "📍 ul. Długa 5, Kraków") || !strings.Contains(e.api.lastText(), "maps/dir/?api=1&destination=") {
 		t.Fatalf("lista dla osoby spoza pary: %q", e.api.lastText())
 	}
+
+	// /nawiguj: jedna budowa z adresem — sam link, kilka — przyciski z linkami
+	e.say(celiI, "/nawiguj")
+	if !strings.Contains(e.api.lastText(), "maps/dir/?api=1&destination=") {
+		t.Fatalf("nawiguj (jedna): %q", e.api.lastText())
+	}
+	e.b.mu.Lock()
+	s2 := st.GetOrCreateSite(bartI, "Dom Y")
+	s2.Addr = "ul. Krótka 1, Łódź"
+	e.b.mu.Unlock()
+	e.say(celiI, "/nawiguj")
+	if !strings.Contains(e.api.lastText(), "Dokąd nawigować?") {
+		t.Fatalf("nawiguj (kilka): %q", e.api.lastText())
+	}
 }

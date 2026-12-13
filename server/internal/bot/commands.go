@@ -88,6 +88,8 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.cmdPlanStart(st, uid)
 	case "/plan_dni":
 		b.cmdPlanList(st)
+	case "/nawiguj":
+		b.cmdNavigate(st)
 	case "/adres_budowy":
 		b.cmdAddrStart(st, uid)
 	case "/nowa_notatka":

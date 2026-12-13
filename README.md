@@ -167,6 +167,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie) albo `txt` do czytania |
 | Budowy | `/lista_budow` | uprawnieni (także spoza pary) | lista budów: 🤝 wspólne i prywatne każdej osoby, z adresami i linkami do nawigacji |
 | Budowy | `/nowa_budowa` | rozliczani | dodanie budowy; po nazwie pytanie „👤 Moja” albo „🤝 Wspólna” |
+| Budowy | `/nawiguj` | uprawnieni (także spoza pary) | przyciski z linkami Google Maps do budów z adresem (jedna budowa: sam link); przycisk „📍 Nawiguj” w menu Budowy i Notatnika |
 | Budowy | `/adres_budowy` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
 | Budowy | `/nowa_notatka` | uprawnieni (także spoza pary) | notatka do budowy: wybór budowy (lub „Bez budowy”) → treść (do 1000 znaków) |
 | Budowy | `/notatnik` | uprawnieni (także spoza pary) | notatki wybranej budowy (lub wszystkich), po 6 na stronę; przyciski: ✅ wykonano (ponowne kliknięcie cofa), ✏️ edytuj, 🗑 usuń (z potwierdzeniem) |
@@ -339,6 +340,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ---
 
 ## 13. Historia wersji
+
+### 2.16.1
+Nawigacja: `/nawiguj` i przycisk „📍 Nawiguj” na klawiaturze Budowy (także w Notatniku dla osób spoza pary) wysyłają przyciski otwierające Google Maps z trasą do budowy z adresem. Panel: ołówek przy budowie zmienia nazwę i adres, pinezka otwiera nawigację do adresu (nieaktywna bez adresu).
 
 ### 2.16.0
 Adresy budów (opcjonalne). Budowa zachowuje krótką nazwę i może mieć adres: tekst, współrzędne albo link Google Maps. Bot: `/adres_budowy` (wybór budowy → adres, współrzędne, link albo wysłana lokalizacja Telegrama; „-” usuwa), tylko właściciel budowy; po zapisie bot dołącza link do nawigacji w Google Maps (`maps/dir`, startuje trasę); `/lista_budow` (dostępna dla każdej osoby w grupie, także spoza pary) pokazuje adres i link do nawigacji, a przypomnienia o wydarzeniach budowy z adresem zawierają „📍 adres” i link. Panel: adres i „Nawiguj” przy budowie, przycisk 📍 do zmiany oraz szukajka po nazwie i adresie (bez znaków diakrytycznych); wyszukiwanie budowy w bocie też uwzględnia adres. Bez geokodowania i zewnętrznych kluczy; migracja niepotrzebna (nowe pole `addr`).
