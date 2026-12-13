@@ -83,9 +83,9 @@ func (b *Bot) seedAdmins(st *core.Instance) {
 
 func (b *Bot) greetNewGroup(st *core.Instance) {
 	b.seedAdmins(st)
-	b.send(st.GroupID, "Cześć! Brygadzista, Wasz rachmistrz 👷. Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dni robocze.\n\n"+
+	b.send(st.GroupID, "Cześć! Jestem Brygadzista 👷. Zapisuję w dzienniku, gdzie pracujecie, i liczę dni robocze na budowach.\n\n"+
 		"Zapamiętuję osoby, które się tu odzywają. Widzę już: "+b.membersText(st)+".\n"+
-		"Gdy będą tu wszyscy, administrator wybiera osoby rozliczane komendą /wybierz_osoby (albo w panelu "+b.PanelURL+").\n"+
+		"Gdy będą tu wszyscy, administrator wybiera jedną lub dwie osoby komendą /wybierz_osoby (albo w panelu "+b.PanelURL+").\n"+
 		"Wszystkie komendy: /pomoc", nil)
 }
 

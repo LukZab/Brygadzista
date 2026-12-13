@@ -62,7 +62,7 @@ var commandTable = []cmdDef{
 	{grpPomoc, "menu", "Pokaż przyciski pod polem wpisywania", "", "pokaż przyciski pod polem wpisywania", scopeGroup, 0},
 	{grpPomoc, "anuluj", "Przerwij bieżący krok", "", "przerwij bieżący krok", scopeGroup | scopeMember, 0},
 	{grpPomoc, "id", "Pokaż ID czatu i znanych osób", "", "pokaż ID czatu i wszystkich znanych osób", scopeGroup | scopeMember, 0},
-	{grpAdmin, "wybierz_osoby", "Wybierz dwie osoby rozliczane", "", "wybór dwóch osób rozliczanych", scopeAdminGroup, 0},
+	{grpAdmin, "wybierz_osoby", "Wybierz jedną lub dwie osoby", "", "wybór jednej osoby (bez rozliczania) lub dwóch (z rozliczaniem)", scopeAdminGroup, 0},
 	{grpAdmin, "bilans_poczatkowy", "Ustaw bilans początkowy", "[liczba]", "pokaż / ustaw bilans początkowy", scopeAdminGroup, 0},
 	{grpAdmin, "odswiez_dane", "Odśwież grupy, osoby i zdjęcia z Telegrama", "", "odśwież grupy, osoby i zdjęcia z Telegrama", scopeAdminGroup | scopeAdminPrivate, 0},
 	{grpAdmin, "przeglad_grup", "Pokaż przegląd wszystkich grup", "", "przegląd wszystkich grup (czat prywatny)", scopeAdminPrivate, 0},

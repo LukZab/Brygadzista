@@ -178,6 +178,9 @@ func (b *Bot) showNotePrompt(st *core.Instance, a *await) {
 		title = "🤝 " + b.name(a.actor) + " — sam(a) na wspólnej budowie"
 	case a.typ == core.TypeSolo:
 		title = "👤 " + b.name(a.actor) + " — dzień solo"
+		if !st.Settling() {
+			title = "👤 " + b.name(a.actor) + " — wpis na dziś"
+		}
 	case a.typ == core.TypeTogether:
 		title = "👥 Wspólny dzień, dla " + b.name(a.target)
 	default:
