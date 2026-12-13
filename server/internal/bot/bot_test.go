@@ -495,7 +495,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 		t.Fatalf("menu osoby spoza pary: %s", cel)
 	}
 	adm := names(fmt.Sprintf("chat_member:%d:%d", gid, admin))
-	if !strings.HasPrefix(adm, group+",") || !strings.HasSuffix(adm, "wybierz_osoby,bilans_poczatkowy,odswiez_dane") {
+	if !strings.HasPrefix(adm, group+",") || !strings.HasSuffix(adm, "wybierz_osoby,bilans_poczatkowy,wyczysc_czat,odswiez_dane") {
 		t.Fatalf("menu administratora w grupie: %s", adm)
 	}
 	if p := names(fmt.Sprintf("chat:%d:0", admin)); p != "odswiez_dane,przeglad_grup,aktualizuj,pomoc,menu,id" {
@@ -520,7 +520,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 		adm = append(adm, c.Command)
 	}
 	e.api.mu.Unlock()
-	if got := strings.Join(adm, ","); got != "zaplanuj_dzien,plan_dni,nowa_notatka,notatnik,pomoc,menu,anuluj,id,wybierz_osoby,bilans_poczatkowy,odswiez_dane" {
+	if got := strings.Join(adm, ","); got != "zaplanuj_dzien,plan_dni,nowa_notatka,notatnik,pomoc,menu,anuluj,id,wybierz_osoby,bilans_poczatkowy,wyczysc_czat,odswiez_dane" {
 		t.Fatalf("menu admina bez pary: %s", got)
 	}
 	if strings.Contains(strings.Join(adm, ","), "nowy_wpis") {

@@ -65,6 +65,7 @@ var commandTable = []cmdDef{
 	{grpPomoc, "id", "Pokaż ID czatu i znanych osób", "", "pokaż ID czatu i wszystkich znanych osób", scopeGroup | scopeMember, 0},
 	{grpAdmin, "wybierz_osoby", "Wybierz jedną lub dwie osoby", "", "wybór jednej osoby (bez rozliczania) lub dwóch (z rozliczaniem)", scopeAdminGroup, 0},
 	{grpAdmin, "bilans_poczatkowy", "Ustaw bilans początkowy", "[liczba]", "pokaż / ustaw bilans początkowy", scopeAdminGroup, 0},
+	{grpAdmin, "wyczysc_czat", "Skasuj stare wiadomości bota z czatu", "", "kasuje z czatu grupy wiadomości wysłane przez bota (ostatnie 3000, po potwierdzeniu)", scopeAdminGroup, 0},
 	{grpAdmin, "odswiez_dane", "Odśwież grupy, osoby i zdjęcia z Telegrama", "", "odśwież grupy, osoby i zdjęcia z Telegrama", scopeAdminGroup | scopeAdminPrivate, 0},
 	{grpAdmin, "przeglad_grup", "Pokaż przegląd wszystkich grup", "", "przegląd wszystkich grup (czat prywatny)", scopeAdminPrivate, 0},
 	{grpAdmin, "aktualizuj", "Zaktualizuj Brygadzistę i Alpine", "", "aktualizacja Brygadzisty i Alpine (czat prywatny)", scopeAdminPrivate, 0},

@@ -202,3 +202,27 @@ func TestOutsiderKeyboardRefusal(t *testing.T) {
 		t.Fatalf("brak odmowy: %q", e.api.lastText())
 	}
 }
+
+// /wyczysc_czat: administrator potwierdza, bot kasuje zapamiętane wiadomości; inni nie mogą.
+func TestClearChat(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(annaI, "/bilans")
+	old := e.api.last().id
+	e.say(annaI, "/wyczysc_czat")
+	if strings.Contains(e.api.lastText(), "Skasować") {
+		t.Fatal("zwykła osoba nie czyści czatu")
+	}
+	e.say(admin, "/wyczysc_czat")
+	if !strings.Contains(e.api.lastText(), "Skasować") {
+		t.Fatalf("brak pytania: %q", e.api.lastText())
+	}
+	e.click(admin, "x:y", e.api.last().id)
+	_ = st
+	if !wasDeleted(e, old) {
+		t.Fatal("zapamiętana wiadomość bota powinna zostać skasowana")
+	}
+	if !strings.Contains(e.api.lastText(), "Skasowano") {
+		t.Fatalf("brak potwierdzenia: %q", e.api.lastText())
+	}
+}

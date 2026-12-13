@@ -657,6 +657,17 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 
+	if data == "x:y" { // „Wyczyść czat” po potwierdzeniu (tylko administrator)
+		if from != b.cfg.AdminID {
+			b.answer(cq.ID, "Czat czyści administrator.")
+			return
+		}
+		b.answer(cq.ID, "")
+		n := b.clearChat(st)
+		b.audit("telegram", from, st.GroupID, "wyczyszczenie czatu", "wiadomości: "+strconv.Itoa(n))
+		b.sendTemp(st.GroupID, "🗑 Skasowano wiadomości bota: "+strconv.Itoa(n)+".", tg.Inline{closeRow()})
+		return
+	}
 	if data == "c" { // „Anuluj” / „Zamknij”: wiadomość bota znika, a krok w toku (jeśli to jego pytanie) się kończy
 		if a := b.aw[awKey{st.GroupID, from}]; a != nil && a.promptMsg == mid {
 			*a = await{}

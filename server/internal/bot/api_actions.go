@@ -34,3 +34,21 @@ func (b *Bot) apiClearHistory(w http.ResponseWriter, r *http.Request) {
 	b.send(st.GroupID, "🖥 WebUI: 🧹 historia usunięta (wpisy: "+itoa(n)+", wydarzenia: "+itoa(ev)+"). Zaczynamy od nowa, od "+st.CycleStartDate+".", nil)
 	writeJSON(w, 200, map[string]any{"ok": true, "removed": n, "removed_events": ev})
 }
+
+// apiClearChat — jak /wyczysc_czat (bez pytania; panel pyta sam): kasuje zapamiętane wiadomości bota w grupie.
+func (b *Bot) apiClearChat(w http.ResponseWriter, r *http.Request) {
+	var in groupOnly
+	if !readBody(w, r, &in) {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	st := b.inst[in.GroupID]
+	if st == nil {
+		fail(w, 404, "nieznana instancja")
+		return
+	}
+	n := b.clearChat(st)
+	b.audit("panel", 0, st.GroupID, "wyczyszczenie czatu", "wiadomości: "+itoa(n))
+	writeJSON(w, 200, map[string]any{"ok": true, "removed": n})
+}

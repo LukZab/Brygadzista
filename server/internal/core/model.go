@@ -134,12 +134,13 @@ type Instance struct {
 	Reg *Registry `json:"-"`
 
 	// Stan harmonogramu dnia.
-	KbHash            string `json:"kb_hash,omitempty"` // skrót układu klawiatury pod polem ostatnio wysłanej do grupy
-	RemindedT         bool   `json:"reminded_t"`
-	RemindedT1        bool   `json:"reminded_t1"`
-	AutoT2Done        bool   `json:"auto_t2_done"`
-	YesterdayPrompted bool   `json:"yesterday_prompted"`
-	LastSchedDate     string `json:"last_sched_date"`
+	BotMsgs           []int64 `json:"bot_msgs,omitempty"` // id wiadomości bota w grupie (do „Wyczyść czat”), najnowsze na końcu
+	KbHash            string  `json:"kb_hash,omitempty"`  // skrót układu klawiatury pod polem ostatnio wysłanej do grupy
+	RemindedT         bool    `json:"reminded_t"`
+	RemindedT1        bool    `json:"reminded_t1"`
+	AutoT2Done        bool    `json:"auto_t2_done"`
+	YesterdayPrompted bool    `json:"yesterday_prompted"`
+	LastSchedDate     string  `json:"last_sched_date"`
 }
 
 // Namer zwraca czytelną nazwę osoby (imię i nazwisko z Telegrama).
@@ -219,4 +220,18 @@ func (in *Instance) EventHM() string {
 		return DefaultEventTime
 	}
 	return in.EventTime
+}
+
+// MaxBotMsgs — ile ostatnich wiadomości bota w grupie zapamiętujemy do czyszczenia czatu.
+const MaxBotMsgs = 3000
+
+// NoteBotMsg zapamiętuje id wiadomości wysłanej przez bota do grupy.
+func (st *Instance) NoteBotMsg(id int64) {
+	if id <= 0 {
+		return
+	}
+	st.BotMsgs = append(st.BotMsgs, id)
+	if n := len(st.BotMsgs); n > MaxBotMsgs {
+		st.BotMsgs = append([]int64(nil), st.BotMsgs[n-MaxBotMsgs:]...)
+	}
 }

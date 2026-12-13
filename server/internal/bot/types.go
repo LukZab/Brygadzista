@@ -263,6 +263,9 @@ func (b *Bot) send(chat int64, text string, markup any) int64 {
 	if err != nil {
 		fmt.Println("send:", err)
 	}
+	if st := b.inst[chat]; st != nil {
+		st.NoteBotMsg(id)
+	}
 	return id
 }
 

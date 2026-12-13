@@ -44,6 +44,19 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.sendTemp(st.GroupID, "Odświeżam grupy, osoby i zdjęcia z Telegramu…", nil)
 		go b.RefreshAll()
 		return
+	case "/wyczysc_czat":
+		if !admin {
+			b.sendTemp(st.GroupID, "Czat czyści administrator.", nil)
+			return
+		}
+		n := len(b.chatClearIDs(st))
+		if n == 0 {
+			b.sendTemp(st.GroupID, "Nie pamiętam żadnych wiadomości bota do skasowania.", nil)
+			return
+		}
+		b.send(st.GroupID, "🗑 Skasować z czatu "+strconv.Itoa(n)+" wiadomości bota? Starszych niż 48 h Telegram może nie pozwolić usunąć.",
+			tg.Inline{{{Text: "🗑 Skasuj (" + strconv.Itoa(n) + ")", Data: "x:y"}}, {{Text: "Anuluj", Data: "c"}}})
+		return
 	case "/wybierz_osoby":
 		if !admin {
 			b.sendTemp(st.GroupID, "Uczestników rozliczenia wybiera administrator.", nil)
@@ -618,4 +631,30 @@ func (b *Bot) pickPeopleKb(st *core.Instance, prefix string) tg.Inline {
 		kb = append(kb, []tg.Button{{Text: b.name(m), Data: prefix + strconv.FormatInt(m, 10)}})
 	}
 	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
+}
+
+// chatClearIDs — wiadomości bota do skasowania w grupie (bez tej, która niesie klawiaturę pod polem).
+func (b *Bot) chatClearIDs(st *core.Instance) []int64 {
+	keep := b.kbMsg[st.GroupID]
+	var out []int64
+	for _, id := range st.BotMsgs {
+		if id != keep {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// clearChat kasuje zapamiętane wiadomości bota w grupie i zwraca ich liczbę.
+func (b *Bot) clearChat(st *core.Instance) int {
+	ids := b.chatClearIDs(st)
+	for _, id := range ids {
+		b.deleteMsg(st.GroupID, id)
+	}
+	st.BotMsgs = nil
+	if k := b.kbMsg[st.GroupID]; k != 0 {
+		st.BotMsgs = []int64{k}
+	}
+	b.save(st)
+	return len(ids)
 }

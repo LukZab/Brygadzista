@@ -177,6 +177,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Pomoc | `/id` | wszyscy | ID czatu i znane osoby |
 | Administracja | `/wybierz_osoby` | admin | oznaczenie jednej albo dwóch osób |
 | Administracja | `/bilans_poczatkowy [N]` | admin | pokaż / ustaw bilans początkowy |
+| Administracja | `/wyczysc_czat` | admin | po potwierdzeniu kasuje z czatu grupy wiadomości wysłane przez bota (zapamiętane ostatnie 3000; Telegram może nie pozwolić usunąć starszych niż 48 h; w panelu: „Wyczyść czat”) |
 | Administracja | `/odswiez_dane` | admin | odśwież grupy, osoby, zdjęcia z Telegrama (w grupie i prywatnie) |
 | Administracja | `/przeglad_grup` | admin, czat prywatny | przegląd wszystkich grup i bilansów (`/pomoc` prywatnie dodaje listę komend) |
 | Administracja | `/aktualizuj` | admin, czat prywatny | aktualizacja Brygadzisty i Alpine (rozdz. 8) |
@@ -342,7 +343,7 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ## 13. Historia wersji
 
 ### 2.17.3
-Czat prywatny administratora: odpowiedzi na komendy mają „✖ Zamknij”, menu „🛠 Administracja” znika po wyborze czynności i też ma „Zamknij”. Tekst „panel WWW” → „WebUI”. Klawiatura administratora w czacie prywatnym jest płaska (Przegląd grup, Odśwież dane, Aktualizuj, Moje ID, Pomoc), bez podmenu. `/wybierz_osoby` nie zeruje już wyboru od razu: przy istniejącym wyborze pokazuje go z „Zmień wybór” i „Zamknij”, a pytanie „Kogo oznaczyć?” ma „Anuluj”. Osoba spoza pary dostaje „Tylko oznaczone osoby.” po kliknięciu przycisku tylko dla pary.
+Czat prywatny administratora: odpowiedzi na komendy mają „✖ Zamknij”, menu „🛠 Administracja” znika po wyborze czynności i też ma „Zamknij”. Tekst „panel WWW” → „WebUI”. Klawiatura administratora w czacie prywatnym jest płaska (Przegląd grup, Odśwież dane, Aktualizuj, Moje ID, Pomoc), bez podmenu. `/wybierz_osoby` nie zeruje już wyboru od razu: przy istniejącym wyborze pokazuje go z „Zmień wybór” i „Zamknij”, a pytanie „Kogo oznaczyć?” ma „Anuluj”. Nowa komenda administratora `/wyczysc_czat` (i przycisk w panelu) kasuje z czatu grupy wiadomości bota; bot zapamiętuje je od tej wersji, starszych nie zna. Osoba spoza pary dostaje „Tylko oznaczone osoby.” po kliknięciu przycisku tylko dla pary.
 
 ### 2.17.2
 Każda odpowiedź bota na komendę, która nie ma własnych przycisków (lista budów, bilans, wyniki, komunikaty), ma „✖ Zamknij”, który kasuje wiadomość z czatu.
