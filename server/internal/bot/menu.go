@@ -16,6 +16,7 @@ const (
 	grpBudowy = "Budowy"
 	grpPomoc  = "Pomoc"
 	grpPlan   = "Plan"
+	grpNotes  = "Notatnik"
 	grpAdmin  = "Administracja"
 )
 
@@ -48,11 +49,13 @@ var commandTable = []cmdDef{
 	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup, true},
 	{grpWpisy, "zaplanuj_dzien", "Zaplanuj wydarzenie na wybrany dzień", "", "dodaj wydarzenie z wyprzedzeniem; przypomnę o nim 3 dni robocze i 1 dzień przed, o godzinie wieczornego pytania", scopeGroup | scopeMember, false},
 	{grpWpisy, "plan_dni", "Pokaż zaplanowane wydarzenia", "", "lista nadchodzących wydarzeń z możliwością usunięcia", scopeGroup | scopeMember, false},
-	{grpWpisy, "usun_historie", "Usuń wpisy i wydarzenia grupy (zgoda obu osób)", "", "usuń wpisy i wydarzenia grupy (zgoda obu osób)", scopeGroup, true},
+	{grpWpisy, "usun_historie", "Usuń wpisy, wydarzenia i notatki grupy (zgoda obu osób)", "", "usuń wpisy, wydarzenia i notatki grupy (zgoda obu osób)", scopeGroup, true},
 	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup, true},
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, true},
 	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów obu osób", scopeGroup, true},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup, true},
+	{grpBudowy, "nowa_notatka", "Dodaj notatkę do budowy", "", "dodaj notatkę do budowy (może każda osoba w grupie)", scopeGroup | scopeMember, false},
+	{grpBudowy, "notatnik", "Pokaż notatki budów", "", "notatki budów: oznaczanie jako wykonane, edycja, usuwanie", scopeGroup | scopeMember, false},
 	{grpPomoc, "pomoc", "Pokaż opis bota i wszystkich komend", "", "ten opis", scopeGroup, false},
 	{grpPomoc, "menu", "Pokaż przyciski pod polem wpisywania", "", "pokaż przyciski pod polem wpisywania", scopeGroup, false},
 	{grpPomoc, "anuluj", "Przerwij bieżący krok", "", "przerwij bieżący krok", scopeGroup | scopeMember, false},
@@ -148,6 +151,9 @@ var kbGroups = [][2]string{
 // kbPlan — przycisk planowania dnia dla osób bez wybranej pary (przy parze plan jest w grupie „Wpisy”).
 const kbPlan = "📅 Plan dni"
 
+// kbNotes — przycisk notatnika dla osób bez wybranej pary (przy parze notatnik jest w grupie „Budowy”).
+const kbNotes = "🗒 Notatnik"
+
 // planMenu — przyciski planowania dnia (dostępne dla każdej osoby w grupie).
 func planMenu() (string, tg.Inline) {
 	return "📅 Plan dni — co zrobić?", tg.Inline{{{Text: "📅 Zaplanuj dzień", Data: "m:zaplanuj_dzien"}, {Text: "📋 Plan dni", Data: "m:plan_dni"}}}
@@ -157,7 +163,7 @@ func planMenu() (string, tg.Inline) {
 func replyKb(st *core.Instance) tg.ReplyKB {
 	items := kbGroups
 	if st.U1ID == 0 || st.U2ID == 0 {
-		items = [][2]string{{kbPlan, grpPlan}, kbGroups[len(kbGroups)-1]}
+		items = [][2]string{{kbPlan, grpPlan}, {kbNotes, grpNotes}, kbGroups[len(kbGroups)-1]}
 	}
 	var kb tg.ReplyKB
 	for i := 0; i < len(items); i += 2 {
@@ -174,6 +180,9 @@ func replyKb(st *core.Instance) tg.ReplyKB {
 func groupForLabel(text string) string {
 	if text == kbPlan {
 		return grpPlan
+	}
+	if text == kbNotes {
+		return grpNotes
 	}
 	for _, it := range kbGroups {
 		if it[0] == text {
@@ -204,7 +213,12 @@ func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 			{btn("📄 Eksport do pliku", "m:eksport_wpisow")},
 		}
 	case grpBudowy:
-		return "🏗 Budowy — co zrobić?", tg.Inline{{btn("📋 Lista", "m:lista_budow"), btn("➕ Nowa", "m:nowa_budowa")}}
+		return "🏗 Budowy — co zrobić?", tg.Inline{
+			{btn("📋 Lista", "m:lista_budow"), btn("➕ Nowa", "m:nowa_budowa")},
+			{btn("🗒 Notatnik", "m:notatnik"), btn("➕ Notatka", "m:nowa_notatka")},
+		}
+	case grpNotes:
+		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż", "m:notatnik"), btn("➕ Nowa", "m:nowa_notatka")}}
 	}
 	return "", nil
 }

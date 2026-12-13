@@ -86,6 +86,18 @@
         <h2>Budowy</h2>
         <div id="sitesBox"></div>
       </div>
+      <div class="card mt-14" id="notesCard">
+        <div class="notes-head">
+          <h2 class="m0">🗒 Notatnik</h2>
+          <button type="button" class="primary" onclick="openNoteModal()">➕ Nowa notatka</button>
+        </div>
+        <div class="toolbar-group mb-10">
+          <select id="noteSiteFilter" class="w-auto minw-200" onchange="onNoteFilterChanged()"></select>
+          <label class="check"><input type="checkbox" id="noteOnlyOpen" onchange="renderNotesCard()" /> Tylko niewykonane</label>
+        </div>
+        <div id="notesBox" class="notes-list"></div>
+        <div class="hint">Notatki widzą i zmieniają wszyscy w grupie. Nie wpływają na bilans.</div>
+      </div>
     </section>
 
     <section id="viewStats" class="hidden">
@@ -262,6 +274,20 @@
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
         <button type="button" class="ghost" id="confirmCancel" onclick="closeConfirm(false)">Anuluj</button>
         <button type="button" class="primary" id="confirmOk" onclick="closeConfirm(true)">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="noteModalBackdrop" class="modal-backdrop hidden" onclick="if (event.target === this) closeNoteModal()">
+    <div class="modal maxw-440" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+      <h3 id="noteModalTitle" class="m0 mb-10">Nowa notatka</h3>
+      <input type="hidden" id="noteEditId" />
+      <div class="field"><label for="noteSite">Budowa</label><select id="noteSite"></select></div>
+      <div class="field" id="noteAuthorField"><label for="noteAuthor">Kto pisze</label><select id="noteAuthor"></select></div>
+      <div class="field"><label for="noteText">Treść</label><textarea id="noteText" rows="5" maxlength="1000" placeholder="np. klucze do hali są u kierownika" oninput="updateNoteCounter()"></textarea><div class="hint" id="noteCounter"></div></div>
+      <div class="modal-actions">
+        <button type="button" class="ghost" onclick="closeNoteModal()">Anuluj</button>
+        <button type="button" class="primary" onclick="submitNote()">Zapisz</button>
       </div>
     </div>
   </div>

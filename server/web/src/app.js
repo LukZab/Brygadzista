@@ -320,6 +320,126 @@
       } catch (err) { showToast(err.message || "Nie udało się usunąć wydarzenia"); }
     }
 
+    // ---- Notatnik: notatki przypięte do budów (albo bez budowy), te same co w bocie (/nowa_notatka, /notatnik) ----
+    let noteFilter = "all"; // "all" | "0" (bez budowy) | id budowy
+    let noteAuthorLast = 0;
+
+    function noteSiteLabel(inst, id) {
+      return Number(id) ? (planSiteName(inst, id) || "usunięta budowa") : "Bez budowy";
+    }
+
+    function noteCountFor(inst, siteId) {
+      return (inst.notes || []).filter((n) => Number(n.site_id) === Number(siteId)).length;
+    }
+
+    function noteWhen(at) {
+      return at && at.length >= 16 ? `${at.slice(8, 10)}.${at.slice(5, 7)}.${at.slice(0, 4)} ${at.slice(11, 16)}` : (at || "");
+    }
+
+    function onNoteFilterChanged() {
+      noteFilter = document.getElementById("noteSiteFilter").value || "all";
+      renderNotesCard();
+    }
+
+    function filterNotesBySite(id) {
+      noteFilter = String(id);
+      renderNotesCard();
+      document.getElementById("notesCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function renderNotesCard() {
+      const box = document.getElementById("notesBox");
+      if (!box) return;
+      const inst = getActiveInstance() || {};
+      const sel = document.getElementById("noteSiteFilter");
+      if (!inst.group_id) { sel.innerHTML = ""; box.innerHTML = `<div class="hint">Wybierz grupę.</div>`; return; }
+      const all = inst.notes || [];
+      const opts = [[`all`, `Wszystkie budowy (${all.length})`], [`0`, `Bez budowy (${noteCountFor(inst, 0)})`]]
+        .concat((inst.sites || []).map((s) => [String(s.id), `${s.shared ? "🤝 " : ""}${s.name} (${noteCountFor(inst, s.id)})`]));
+      if (!opts.some((o) => o[0] === noteFilter)) noteFilter = "all";
+      sel.innerHTML = opts.map((o) => `<option value="${escapeHtml(o[0])}">${escapeHtml(o[1])}</option>`).join("");
+      sel.value = noteFilter;
+      const onlyOpen = document.getElementById("noteOnlyOpen").checked;
+      const list = all
+        .filter((n) => (noteFilter === "all" || String(n.site_id || 0) === noteFilter) && !(onlyOpen && n.done))
+        .sort((a, b) => (a.done === b.done ? b.id - a.id : (a.done ? 1 : -1)));
+      if (!list.length) { box.innerHTML = `<div class="hint">${all.length ? "Brak notatek w tym widoku." : "Notatnik jest pusty."}</div>`; return; }
+      box.innerHTML = list.map((n) => `
+        <div class="note-row${n.done ? " done" : ""}">
+          <button type="button" class="note-check${n.done ? " done" : ""}" title="${n.done ? "Cofnij oznaczenie „wykonano”" : "Oznacz jako wykonane"}" onclick="toggleNoteDone(${n.id}, ${!n.done})">✔</button>
+          <div class="note-body">
+            <div class="note-text">${escapeHtml(n.text)}</div>
+            <div class="note-meta">${escapeHtml(noteWhen(n.at))} · ${escapeHtml(userLabelById(n.by))} · ${escapeHtml(noteSiteLabel(inst, n.site_id))}${n.edited ? " · edytowano" : ""}${n.done ? ` · wykonano${n.done_by ? " (" + escapeHtml(userLabelById(n.done_by)) + ")" : ""}` : ""}</div>
+          </div>
+          <div class="note-actions">
+            <button type="button" onclick="openNoteModal(${n.id})">Edytuj</button>
+            <button type="button" class="danger" onclick="deleteNote(${n.id})">Usuń</button>
+          </div>
+        </div>`).join("");
+    }
+
+    function updateNoteCounter() {
+      const len = [...document.getElementById("noteText").value].length;
+      document.getElementById("noteCounter").textContent = `${len} / 1000`;
+    }
+
+    function openNoteModal(id) {
+      const inst = getActiveInstance();
+      if (!inst || !inst.group_id) { showToast("Najpierw dodaj grupę w zakładce Konfiguracja"); return; }
+      const n = id ? (inst.notes || []).find((x) => Number(x.id) === Number(id)) : null;
+      if (id && !n) { showToast("Tej notatki już nie ma. Odśwież stronę."); return; }
+      document.getElementById("noteEditId").value = n ? String(n.id) : "";
+      document.getElementById("noteModalTitle").textContent = n ? "Edycja notatki" : "Nowa notatka";
+      const ssel = document.getElementById("noteSite");
+      ssel.innerHTML = `<option value="0">— bez budowy —</option>` + (inst.sites || []).map((s) => `<option value="${s.id}">${s.shared ? "🤝 " : ""}${escapeHtml(s.name)}</option>`).join("");
+      ssel.value = n ? String(n.site_id || 0) : (/^\d+$/.test(noteFilter) ? noteFilter : "0");
+      const people = [...new Set([inst.u1_id, inst.u2_id, ...(inst.members || [])].filter(Boolean).map(Number))];
+      const asel = document.getElementById("noteAuthor");
+      asel.innerHTML = people.map((u) => `<option value="${u}">${escapeHtml(userLabelById(u))}</option>`).join("");
+      if (people.includes(noteAuthorLast)) asel.value = String(noteAuthorLast);
+      document.getElementById("noteAuthorField").classList.toggle("hidden", !!n); // autora nie zmienia się przy edycji
+      document.getElementById("noteText").value = n ? n.text : "";
+      updateNoteCounter();
+      document.getElementById("noteModalBackdrop").classList.remove("hidden");
+      document.getElementById("noteText").focus();
+    }
+
+    function closeNoteModal() {
+      document.getElementById("noteModalBackdrop").classList.add("hidden");
+    }
+
+    // Wspólne wysyłanie zmian notatnika: odświeża dane i kartę; zwraca true, gdy się udało.
+    async function notePost(path, body, okMsg, failMsg) {
+      const inst = getActiveInstance();
+      try {
+        const { res, data } = await postJson(path, { group_id: Number(inst.group_id), ...body });
+        if (!res.ok || !data.ok) { showToast(`${failMsg}${data.err ? " (" + data.err + ")" : ""}. Spróbuj ponownie.`); return false; }
+        await loadState("data").catch(() => {});
+        renderSitesCard();
+        showToast(okMsg);
+        return true;
+      } catch { showToast(`${failMsg}. Sprawdź połączenie z urządzeniem i spróbuj ponownie.`); return false; }
+    }
+
+    async function submitNote() {
+      const text = document.getElementById("noteText").value;
+      if (!text.trim()) { showToast("Napisz treść notatki."); return; }
+      const id = Number(document.getElementById("noteEditId").value || 0);
+      const person = Number(document.getElementById("noteAuthor").value || 0);
+      if (!id && person) noteAuthorLast = person;
+      const ok = await notePost("/api/note", { id, site_id: Number(document.getElementById("noteSite").value || 0), text, person_id: person }, id ? "Zmieniono notatkę" : "Zapisano notatkę", "Nie udało się zapisać notatki");
+      if (ok) closeNoteModal();
+    }
+
+    function toggleNoteDone(id, done) {
+      return notePost("/api/note/done", { id: Number(id), done: !!done, person_id: noteAuthorLast }, done ? "Oznaczono jako wykonane" : "Cofnięto oznaczenie", "Nie udało się zmienić notatki");
+    }
+
+    async function deleteNote(id) {
+      if (!(await askConfirm("Usunąć tę notatkę?", "Usuń", true))) return;
+      await notePost("/api/note/delete", { id: Number(id) }, "Usunięto notatkę", "Nie udało się usunąć notatki");
+    }
+
     function renderInstanceSelector() {
       const sel = document.getElementById("instanceSelect");
       const prev = sel.value;
@@ -625,7 +745,7 @@
         const head = uid ? `${avImg(uid, 26)}<b>${escapeHtml(userLabelById(uid))}</b>` : `<b>🤝 Wspólne</b><span class="hint">bez długu</span>`;
         return `<div style="margin-bottom:12px;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${head}</div>
-          ${list.map((s) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0;"><span style="flex:1;">${escapeHtml(s.name)}</span>
+          ${list.map((s) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0;"><span style="flex:1;">${escapeHtml(s.name)}${noteCountFor(inst, s.id) ? ` <button type="button" class="ghost note-badge" title="Pokaż notatki tej budowy" onclick="filterNotesBySite(${s.id})">🗒 ${noteCountFor(inst, s.id)}</button>` : ""}</span>
             ${moveSelect(s, uid)}<button type="button" onclick="renameSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
           <div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="newSite_${uid}" placeholder="${uid ? "Nowa budowa" : "Nowa wspólna budowa"}" style="flex:1;" /><button type="button" class="primary" onclick="addSite(${uid})">Dodaj</button></div>
         </div>`;
@@ -635,6 +755,7 @@
         <div class="grid-2">${people.map(ownerBlock).join("")}</div>`;
       renderStats();
       if (isViewVisible("viewStats")) renderCharts();
+      renderNotesCard();
     }
 
     function isViewVisible(id) {
@@ -1591,6 +1712,7 @@
 
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && confirmResolve) closeConfirm(false);
+      else if (ev.key === "Escape") closeNoteModal();
     });
 
     async function postJson(url, body) {

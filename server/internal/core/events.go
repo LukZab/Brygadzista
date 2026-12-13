@@ -313,13 +313,14 @@ func (st *Instance) KnowsPerson(uid int64) bool {
 	return false
 }
 
-// ClearHistory usuwa całą historię grupy: wpisy pracy i wydarzenia z planu dni; bilans wraca do 0, a nowy cykl
-// zaczyna się od today. Zwraca liczbę usuniętych wpisów i wydarzeń. Nowe dane grupy (np. notatki) dopisuj tutaj.
-func (st *Instance) ClearHistory(today string) (entries, events int) {
-	entries, events = len(st.Entries), len(st.Events)
+// ClearHistory usuwa całą historię grupy: wpisy pracy, wydarzenia z planu dni i notatki; bilans wraca do 0,
+// a nowy cykl zaczyna się od today. Zwraca liczbę usuniętych wpisów, wydarzeń i notatek. Nowe dane grupy dopisuj tutaj.
+func (st *Instance) ClearHistory(today string) (entries, events, notes int) {
+	entries, events, notes = len(st.Entries), len(st.Events), len(st.Notes)
 	st.Entries = nil
 	st.Events = nil
+	st.Notes = nil
 	st.Balance = 0
 	st.CycleStartDate = today
-	return entries, events
+	return entries, events, notes
 }

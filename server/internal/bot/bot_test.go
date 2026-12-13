@@ -450,7 +450,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if all := names("all_group_chats:0:0"); all != "zaplanuj_dzien,plan_dni,anuluj,id" {
+	if all := names("all_group_chats:0:0"); all != "zaplanuj_dzien,plan_dni,nowa_notatka,notatnik,anuluj,id" {
 		t.Fatalf("menu domyślne grupy (obcy): %s", all)
 	}
 	group := names(fmt.Sprintf("chat_member:%d:%d", gid, annaI))
@@ -460,7 +460,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 	if bart := names(fmt.Sprintf("chat_member:%d:%d", gid, bartI)); bart != group {
 		t.Fatalf("menu drugiej osoby: %s", bart)
 	}
-	if cel := names(fmt.Sprintf("chat_member:%d:%d", gid, celiI)); cel != "zaplanuj_dzien,plan_dni,anuluj,id" {
+	if cel := names(fmt.Sprintf("chat_member:%d:%d", gid, celiI)); cel != "zaplanuj_dzien,plan_dni,nowa_notatka,notatnik,anuluj,id" {
 		t.Fatalf("menu osoby spoza pary: %s", cel)
 	}
 	adm := names(fmt.Sprintf("chat_member:%d:%d", gid, admin))
@@ -480,7 +480,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 	e.say(bartI, "/id")
 	e.b.SyncCommands()
 	e.say(admin, "/menu")
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) != 1 || len(kb[0]) != 2 || kb[0][0] != "📅 Plan dni" || kb[0][1] != "❓ Pomoc" {
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) != 2 || len(kb[0]) != 2 || kb[0][0] != "📅 Plan dni" || kb[0][1] != "🗒 Notatnik" || kb[1][0] != "❓ Pomoc" {
 		t.Fatalf("klawiatura bez pary: %v", e.api.last().markup)
 	}
 	e.api.mu.Lock()
@@ -489,7 +489,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 		adm = append(adm, c.Command)
 	}
 	e.api.mu.Unlock()
-	if got := strings.Join(adm, ","); got != "zaplanuj_dzien,plan_dni,pomoc,menu,anuluj,id,wybierz_osoby,bilans_poczatkowy,odswiez_dane" {
+	if got := strings.Join(adm, ","); got != "zaplanuj_dzien,plan_dni,nowa_notatka,notatnik,pomoc,menu,anuluj,id,wybierz_osoby,bilans_poczatkowy,odswiez_dane" {
 		t.Fatalf("menu admina bez pary: %s", got)
 	}
 	if strings.Contains(strings.Join(adm, ","), "nowy_wpis") {

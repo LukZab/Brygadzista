@@ -277,10 +277,11 @@ func (b *Bot) eventsDayNote(st *core.Instance, today string) string {
 	return "\n📅 Dziś w planie:\n" + strings.Join(lines, "\n")
 }
 
-// planOnly — czy osoba spoza pary i administratora może to wysłać: planowanie dnia jest dla każdej osoby w grupie.
+// planOnly — czy osoba spoza pary i administratora może to wysłać: planowanie dnia i notatnik są dla każdej osoby w grupie.
 func planOnly(kind int, cmd, data string, callback bool) bool {
 	if callback {
-		return data == "c" || strings.HasPrefix(data, "v:") || data == "m:zaplanuj_dzien" || data == "m:plan_dni"
+		return data == "c" || strings.HasPrefix(data, "v:") || strings.HasPrefix(data, "t:") ||
+			data == "m:zaplanuj_dzien" || data == "m:plan_dni" || data == "m:notatnik" || data == "m:nowa_notatka"
 	}
-	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/anuluj")
+	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/nowa_notatka" || cmd == "/notatnik" || cmd == "/anuluj")
 }
