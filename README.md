@@ -77,7 +77,7 @@ Aktualizacja programu nie rusza bazy (`/var/lib/brygadzista`), awatarów, tokena
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/server/deploy/install.sh)" _ --update <CTID>
 ```
 
-(`<CTID>` — numer kontenera z `pct list`.) Ta sama komenda działa zawsze, gdy panel jest niedostępny. Konkretna wersja (np. powrót do poprzedniej): `BRYGADZISTA_VERSION=v2.0.0 bash -c "$(curl …)" _ --update <CTID>`; powrót do starszej wersji jest bezpieczny tylko, gdy nie zmienił się format danych — w razie wątpliwości `pct rollback <CTID> przed-aktualizacja`. Dane z nowszych wersji wczytują się automatycznie (format jest wstecznie zgodny, w razie potrzeby migracja odbywa się przy wczytaniu).
+(`<CTID>` — numer kontenera z `pct list`.) Ta sama komenda działa zawsze, gdy panel jest niedostępny. Konkretna wersja (np. powrót do poprzedniej): `BRYGADZISTA_VERSION=v2.0.0 bash -c "$(curl …)" _ --update <CTID>`; powrót do starszej wersji jest bezpieczny tylko, gdy nie zmienił się format danych — w razie wątpliwości `pct rollback <CTID> przed-aktualizacja`. Dane z nowszych wersji wczytują się automatycznie (migracje schematu bazy uruchamiają się przy starcie); zgodność wsteczna formatu danych nie jest gwarantowana (rozdz. 8), więc przed cofnięciem wersji zrób kopię.
 
 **Ręcznie w kontenerze** (gdy nic innego nie działa): `pct exec <CTID> -- sh -c 'apk update && apk upgrade'`, restart usługi: `pct exec <CTID> -- rc-service brygadzista restart`. Log: `pct exec <CTID> -- tail -n 30 /var/log/brygadzista.log`.
 
@@ -223,7 +223,8 @@ Panel nie wyświetla zapisanego tokena (pokazuje tylko końcówkę, np. `••�
 
 - **Baza:** SQLite (`/var/lib/brygadzista/brygadzista.db`, czysty Go — bez CGO). Tabela `kv` (konfiguracja JSON, offset Telegrama) i `instances` (jedna instancja = jeden JSON). Format opisany niżej.
 - **Awatary:** `/var/lib/brygadzista/avatars/` (`u_<id>.jpg`, `g_<id>.jpg`).
-- **Backup z panelu:** *System → Kopie zapasowe → Pobierz kopię (ZIP)* — `brygadzista_backup_RRRR-MM-DD.zip` z `config.json`, `inst_<gid>.json` i `backup_info.json` (**zawiera token bota**); „Przywróć z ZIP” odtwarza konfigurację i instancje. Dodatkowo **kopia dzienna**: co noc po 03:15 bot zapisuje taki ZIP w `/var/lib/brygadzista/backups/` (katalog: `BRYGADZISTA_BACKUPS`), trzymając domyślnie 60 dni; ustawienia, lista i pobieranie są w panelu (*System → Kopie zapasowe*), ręczne uruchomienie też. Błąd kopii kończy się powiadomieniem admina. Kopia nie opuszcza kontenera — pełną ochronę zapewnia snapshot/`vzdump` w Proxmoxie.\n- **Dziennik zmian:** tabela `audit` w SQLite (ostatnie 5000 pozycji; nie wchodzi do ZIP-a). Zapisuje, kto i skąd (panel / Telegram) dodał, zmienił, cofnął lub usunął wpis, rozliczył bilans, wyczyścił historię, zmienił ustawienia instancji, usunął instancję lub przywrócił dane z kopii. Widok: *System → Dziennik zmian* (okno z przewijaniem, filtry, „Wczytaj starsze”, eksport CSV/TXT). Wpisy „ustawienia” pokazują tylko różnice, np. „Godzina pytania: 18:30 → 17:30”.
+- **Backup z panelu:** *System → Kopie zapasowe → Pobierz kopię (ZIP)* — `brygadzista_backup_RRRR-MM-DD.zip` z `config.json`, `inst_<gid>.json` i `backup_info.json` (**zawiera token bota**); „Przywróć z ZIP” odtwarza konfigurację i instancje. Dodatkowo **kopia dzienna**: co noc po 03:15 bot zapisuje taki ZIP w `/var/lib/brygadzista/backups/` (katalog: `BRYGADZISTA_BACKUPS`), trzymając domyślnie 60 dni; ustawienia, lista i pobieranie są w panelu (*System → Kopie zapasowe*), ręczne uruchomienie też. Błąd kopii kończy się powiadomieniem admina. Kopia nie opuszcza kontenera — pełną ochronę zapewnia snapshot/`vzdump` w Proxmoxie.
+- **Dziennik zmian:** tabela `audit` w SQLite (ostatnie 5000 pozycji; nie wchodzi do ZIP-a). Zapisuje, kto i skąd (panel / Telegram) dodał, zmienił, cofnął lub usunął wpis, rozliczył bilans, wyczyścił historię, zmienił ustawienia instancji, usunął instancję lub przywrócił dane z kopii. Widok: *System → Dziennik zmian* (okno z przewijaniem, filtry, „Wczytaj starsze”, eksport CSV/TXT). Wpisy „ustawienia” pokazują tylko różnice, np. „Godzina pytania: 18:30 → 17:30”.
 - **Diagnostyka i alarmy:** panel (*System → Diagnostyka*) pokazuje ogon logu (bez tokena), rozmiar bazy, wersję schematu, wolne miejsce. Admin dostaje w prywatnym czacie alarmy: niska ilość miejsca na dysku, przywrócenie łączności z Telegramem po przerwie > 10 min, nowe wydanie programu (raz na tag). Dzienniki: `BRYGADZISTA_LOG`.
 - **`/aktualizuj`** (tylko admin, tylko czat prywatny): bot sprawdza naraz nowe wydanie Brygadzisty na GitHubie (`aktualizacja programu`, z opisem zmian) i pakiety Alpine (`doas apk update`, `apk list -u`), pokazuje podsumowanie i pyta o zgodę (przyciski „Zainstaluj / Anuluj”). Po zgodzie najpierw instaluje pakiety (`doas apk upgrade --no-progress`), potem nową wersję programu, odsyła wynik i **sam restartuje usługę** (`supervise-daemon` podnosi nową wersję; bot znów odpowiada po kilku sekundach). Polecenia są stałe — żadnych dowolnych komend. To samo, co w panelu: *System → Aktualizacje*.
 - **Aktualizacja programu:** `install.sh --update <CTID>` (rozdz. 1).
@@ -243,8 +244,10 @@ Konfiguracja (`kv["config"]`): `tg_token`, `admin_id`, `privacy_warned`, `users`
 | `balance`, `initial_balance`, `cycle_start_date` | bilans, bilans początkowy, początek cyklu |
 | `pair_a`, `pair_b` | para, do której należy bieżący bilans (zmiana pary ⇒ nowy cykl) |
 | `entries[]`, `sites[]`, `next_site_id`, `seq_counter` | wpisy, budowy |
-| `ask_on_holidays`, `days_off` | czy bot pyta także w święta (domyślnie nie); własne dni wolne `RRRR-MM-DD` |\n| `monthly_off`, `last_monthly` | wyłączenie podsumowania miesięcznego (domyślnie włączone); ostatni miesiąc, za który je wysłano |
-| `balance_alert`, `alert_sent` | próg bilansu (0 = wyłączony): po przekroczeniu bot ostrzega grupę raz |\n| `reminded_t`, `reminded_t1`, `auto_t2_done`, `yesterday_prompted`, `last_sched_date` | stan harmonogramu dnia |
+| `ask_on_holidays`, `days_off` | czy bot pyta także w święta (domyślnie nie); własne dni wolne `RRRR-MM-DD` |
+| `monthly_off`, `last_monthly` | wyłączenie podsumowania miesięcznego (domyślnie włączone); ostatni miesiąc, za który je wysłano |
+| `balance_alert`, `alert_sent` | próg bilansu (0 = wyłączony): po przekroczeniu bot ostrzega grupę raz |
+| `reminded_t`, `reminded_t1`, `auto_t2_done`, `yesterday_prompted`, `last_sched_date` | stan harmonogramu dnia |
 
 Wpis (`entries[]`): `id`, `date` (`RRRR-MM-DD`), `time`, `type` (`together`/`alone`/`solo`/`joint`/`settlement`/`partial`), `actor_id`, `target_id` (gospodarz / odbiorca; przy `partial` dłużnik / wierzyciel), `site_id`, `note` (kopia nazwy budowy), `status` (`active`/`auto`/`cancelled`), `auto_pending`, `crew` (pracownicy wykonawcy, gościa albo — przy `joint` — autora), `crew_host` (pracownicy gospodarza albo — przy `joint` — drugiej osoby; tylko statystyki), `delta`, `days` (tylko `partial`: liczba rozliczonych dni). Budowa (`sites[]`): `id`, `name` (≤ 60 znaków), `norm`, `owner` (właściciel; przy wspólnej — kto ją założył), `shared` (budowa wspólna), `seq` (ostatnie użycie). Przykład wpisu: `{"id":"e_1796917260_1553963002_186","date":"2026-12-14","time":"20:41","type":"together","actor_id":1553963002,"target_id":1784502463,"note":"Budowa Werów","site_id":3,"status":"active","auto_pending":false,"delta":-1}`.
 
@@ -301,11 +304,12 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ```
 
-- **Testy:** `cd server && go test ./...` (bot testowany na atrapie API Telegrama i magazynu w pamięci; API HTTP przez `httptest`). `-race` niedostępne bez CGO.
+- **Testy:** `cd server && go test -race ./...` (bot testowany na atrapie API Telegrama i magazynu w pamięci; API HTTP i klient Telegrama przez `httptest`; benchmarki: `go test ./internal/store ./internal/bot -run x -bench .`). CI (`.github/workflows/ci.yml`) na każdym PR sprawdza `gofmt`, `go vet` i `go test -race` oraz wypisuje pokrycie testami.
 - **Uruchomienie lokalne:** `BRYGADZISTA_TOKEN=<token> BRYGADZISTA_WEB=web/index.html go run ./cmd/brygadzista` w katalogu `server/` (panel na `:8080`).
 - **Build dla Alpine:** `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o brygadzista ./cmd/brygadzista` (statyczny plik ok. 17 MB). Wersję wstawia `-ldflags "-X main.version=…"`.
-- **Wydanie:** `git tag vX.Y.Z && git push origin vX.Y.Z` — GitHub Actions uruchamia testy, buduje paczkę i dołącza ją do wydania; instalator pobiera najnowsze wydanie.
-- Edycja `server/web/index.html`: po zmianach sprawdź składnię JS (wyciągnij `<script>` do pliku i `node --check`); plik musi zaczynać się od `<!DOCTYPE html>`.
+- **Wydanie:** dopisz wpis „### X.Y.Z” w historii wersji (rozdz. 13), zmerguj PR do `main`, potem `git tag vX.Y.Z && git push origin vX.Y.Z` — GitHub Actions uruchamia testy, buduje paczkę i dołącza ją do wydania; instalator i panel pobierają najnowsze wydanie. Tag trzeba wypchnąć z komputera z dostępem do repozytorium (sesja w chmurze nie może wypychać tagów).
+- Edycja panelu: zmieniaj pliki w `server/web/src/`, potem `cd server && go run ./cmd/buildpanel` (składa `web/index.html`; test `TestPanelUpToDate` w CI pilnuje, by plik był aktualny). Sprawdź składnię JS (`node --check web/src/app.js`).
+- **Ochrona panelu:** brak hasła (panel tylko w LAN); żądania POST z innym nagłówkiem `Origin` niż adres panelu są odrzucane (HTTP 403), co chroni przed wysłaniem formularza z cudzej strony otwartej w przeglądarce.
 - Pliki powłoki w `server/deploy` muszą mieć końce linii LF (`.gitattributes`).
 
 ---
@@ -323,7 +327,7 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ## 13. Historia wersji
 
 ### 2.8.0
-Panel: nowe zakładki „🏗 Budowy” i „📈 Statystyki” (wybór instancji i „➕ Nowy wpis” nad wszystkimi zakładkami poza Konfiguracją i System; na telefonie pływający przycisk ＋ do szybkiego wpisu); wykresy w Statystykach (słupki dni roboczych w tygodniach lub miesiącach, udział rodzajów wpisów, trend bilansu) rysowane jako SVG z danych serwera (`GET /api/charts?group_id=&bucket=week|month&from=&to=`). Lżejsze odświeżanie: `GET /api/state?part=data` (z ETag, bez diagnostyki) po zapisach i `?part=diag` do odpytywania diagnostyki. Kod: źródła panelu w `web/src` (HTML, CSS, JS osobno) składane do jednego `index.html` poleceniem `go run ./cmd/buildpanel` (wdrożenie bez zmian); walidacja wpisu z panelu (pracownicy, rozliczenie częściowe, data sprzed rozliczenia) wydzielona do `core/validate.go`, obsługa wpisów w `api_entry.go`; testy klienta Telegrama (`httptest`) i benchmarki zapisu stanu (5000 wpisów: ok. 5 ms zapisu, ok. 5 ms odpowiedzi `/api/state`), więc przebudowa zapisu stanu na tabelę wpisów nie jest potrzebna. Bot: przypomnienia mają przycisk „🚫 Dziś bez pracy” — wyłącza dalsze przypomnienia i wpis automatyczny na dziś.
+Ochrona przed CSRF: POST z obcym nagłówkiem `Origin` jest odrzucany. Panel: nowe zakładki „🏗 Budowy” i „📈 Statystyki” (wybór instancji i „➕ Nowy wpis” nad wszystkimi zakładkami poza Konfiguracją i System; na telefonie pływający przycisk ＋ do szybkiego wpisu); wykresy w Statystykach (słupki dni roboczych w tygodniach lub miesiącach, udział rodzajów wpisów, trend bilansu) rysowane jako SVG z danych serwera (`GET /api/charts?group_id=&bucket=week|month&from=&to=`). Lżejsze odświeżanie: `GET /api/state?part=data` (z ETag, bez diagnostyki) po zapisach i `?part=diag` do odpytywania diagnostyki. Kod: źródła panelu w `web/src` (HTML, CSS, JS osobno) składane do jednego `index.html` poleceniem `go run ./cmd/buildpanel` (wdrożenie bez zmian); walidacja wpisu z panelu (pracownicy, rozliczenie częściowe, data sprzed rozliczenia) wydzielona do `core/validate.go`, obsługa wpisów w `api_entry.go`; testy klienta Telegrama (`httptest`) i benchmarki zapisu stanu (5000 wpisów: ok. 5 ms zapisu, ok. 5 ms odpowiedzi `/api/state`), więc przebudowa zapisu stanu na tabelę wpisów nie jest potrzebna. Bot: przypomnienia mają przycisk „🚫 Dziś bez pracy” — wyłącza dalsze przypomnienia i wpis automatyczny na dziś.
 
 ### 2.7.1
 Panel: Dziennik zmian przewija się do dołu jak log (najnowsze wpisy na dole, widok zostaje na końcu, „Wczytaj starsze” nad listą); własne okienko potwierdzenia zamiast `confirm()`. Bot: pod zapisanym wpisem przycisk „↩️ Cofnij” (autor lub administrator).
@@ -351,7 +355,16 @@ Uporządkowane menu bota: nowe nazwy komend (np. `/nowy_wpis`, `/rozlicz`, `/lis
 
 **Wspólna budowa:** budowy wspólne obu osób (pole `shared`), przycisk „🤝 Wspólna budowa” przy wpisie z pytaniem „kto był” (obaj ⇒ nowy typ wpisu `joint`, jedna osoba ⇒ `solo` na budowie wspólnej), praca na wspólnej budowie nigdy nie tworzy długu; `/nowa_budowa` pyta „Moja / Wspólna”; statystyki, eksport i podsumowanie pokazują wpisy wspólne; panel: rodzaj wpisu „🤝 Wspólna budowa” i budowy w kolumnach A / B / Wspólne z przenoszeniem. Dług za pracę jednej osoby na wspólnej budowie (np. pół dnia) i budowa wspólna kilku grup to opcje rozbudowy na przyszłość.
 
-### 2.1.1\nPytanie o pracowników włączane osobno dla każdej osoby; wyraźniejsze pola wyboru w panelu.\n\n### 2.2.0\nPodsumowanie miesięczne w grupie (`/podsumowanie`), dziennik zmian (panel i Telegram, migracja schematu do wersji 2), responsywny panel na telefon.\n\n### 2.1.0\nUsunięcie ESP32 z repozytorium, migracje schematu (`PRAGMA user_version`), kopie dzienne ZIP, diagnostyka i alarmy admina, powiadomienie o nowym wydaniu, święta i dni wolne, próg bilansu, wpisy z datą wstecz w bocie (do 7 dni), walidacja daty względem ostatniego rozliczenia (bot i panel), przyciski „Dla: …”.\n\n### 2.0.0 (serwerowa)
+### 2.1.1
+Pytanie o pracowników włączane osobno dla każdej osoby; wyraźniejsze pola wyboru w panelu.
+
+### 2.2.0
+Podsumowanie miesięczne w grupie (`/podsumowanie`), dziennik zmian (panel i Telegram, migracja schematu do wersji 2), responsywny panel na telefon.
+
+### 2.1.0
+Usunięcie ESP32 z repozytorium, migracje schematu (`PRAGMA user_version`), kopie dzienne ZIP, diagnostyka i alarmy admina, powiadomienie o nowym wydaniu, święta i dni wolne, próg bilansu, wpisy z datą wstecz w bocie (do 7 dni), walidacja daty względem ostatniego rozliczenia (bot i panel), przyciski „Dla: …”.
+
+### 2.0.0 (serwerowa)
 Przepisanie na Go: bot, harmonogram, SQLite, panel WWW, awatary, instalator LXC/Alpine z mDNS, aktualizacje programu i Alpine z panelu i bota, teksty „A dla B”, pracownicy osób rozliczanych. Bez importu danych z ESP32.
 
 ### Wersje ESP32 (1.0.0, 1.1.0)

@@ -586,3 +586,29 @@ func BenchmarkAPIState(b *testing.B) {
 		})
 	}
 }
+
+func TestRejectsForeignOrigin(t *testing.T) {
+	e := newEnv(t)
+	e.setup()
+	do := func(method, origin string) int {
+		req := httptest.NewRequest(method, "/api/entry/delete", strings.NewReader(`{"group_id":1,"id":"x"}`))
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		rec := httptest.NewRecorder()
+		e.b.Handler().ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if c := do("POST", "http://zlosliwa.example"); c != 403 {
+		t.Errorf("obcy Origin: %d, oczekiwano 403", c)
+	}
+	if c := do("POST", "http://example.com"); c == 403 { // httptest.NewRequest używa Host example.com
+		t.Errorf("własny Origin odrzucony: %d", c)
+	}
+	if c := do("POST", ""); c == 403 {
+		t.Errorf("brak Origin (curl) odrzucony: %d", c)
+	}
+	if c := do("GET", "http://zlosliwa.example"); c == 403 {
+		t.Errorf("GET nie jest blokowany: %d", c)
+	}
+}

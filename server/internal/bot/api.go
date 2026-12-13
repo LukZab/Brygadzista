@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"runtime"
@@ -66,7 +67,24 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("POST /api/system/update/check", b.apiUpdateCheck)
 	mux.HandleFunc("POST /api/system/update/apply", b.apiUpdateApply)
 	mux.HandleFunc("POST /api/system/restart", b.apiRestart)
-	return mux
+	return sameOriginOnly(mux)
+}
+
+// sameOriginOnly odrzuca żądania zmieniające dane (inne niż GET/HEAD) z nagłówkiem Origin innym niż adres panelu —
+// ochrona przed CSRF (obca strona otwarta w przeglądarce nie wyśle formularza do panelu w LAN). Brak nagłówka (curl, testy) przechodzi.
+func sameOriginOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if o := r.Header.Get("Origin"); o != "" {
+				u, err := url.Parse(o)
+				if err != nil || u.Host != r.Host {
+					fail(w, 403, "niedozwolone źródło żądania (Origin)")
+					return
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (b *Bot) serveIndex(w http.ResponseWriter, r *http.Request) {
