@@ -55,7 +55,7 @@ var commandTable = []cmdDef{
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, 1},
 	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista nazw budów (widzi każda osoba w grupie); nawigacja: /nawiguj", scopeGroup | scopeMember, 1},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup, 1},
-	{grpBudowy, "adres_budowy", "Ustaw adres budowy (nawigacja)", "", "ustaw adres budowy; do adresu bot dołącza link do nawigacji w Google Maps (zmienia tylko właściciel)", scopeGroup, 1},
+	{grpBudowy, "edytuj_adres", "Ustaw adres budowy (nawigacja)", "", "ustaw adres budowy; do adresu bot dołącza link do nawigacji w Google Maps (zmienia tylko właściciel)", scopeGroup, 1},
 	{grpBudowy, "nawiguj", "Nawiguj do budowy (Google Maps)", "", "przyciski z nawigacją w Google Maps do budów z adresem (każda osoba w grupie)", scopeGroup | scopeMember, 1},
 	{grpBudowy, "nowa_notatka", "Dodaj notatkę do budowy", "", "dodaj notatkę do budowy (może każda osoba w grupie)", scopeGroup | scopeMember, 0},
 	{grpBudowy, "notatnik", "Pokaż notatki budów", "", "notatki budów: oznaczanie jako wykonane, edycja, usuwanie", scopeGroup | scopeMember, 0},
@@ -229,6 +229,7 @@ const (
 	lblPlanShow = "📋 Pokaż plan dni"
 	lblNoteAdd  = "➕ Dodaj notatkę"
 	lblNoteShow = "🗒 Pokaż notatki"
+	lblNavigate = "📍 Nawiguj do budowy"
 )
 
 // Klawiatura pod polem wpisywania: przyciski grup; każdy (poza Pomocą) otwiera przyciski czynności tej grupy.
@@ -246,7 +247,9 @@ func replyKb(st *core.Instance) tg.ReplyKB {
 	case !st.HasPeople():
 		items = [][2]string{{lblPlanAdd, ""}, {lblPlanShow, ""}, {lblNoteAdd, ""}, {lblNoteShow, ""}, kbGroups[len(kbGroups)-1]}
 	case !st.Settling():
-		items = kbGroups[1:]
+		items = append(append([][2]string{}, kbGroups[1:len(kbGroups)-1]...), [2]string{lblNavigate, ""}, kbGroups[len(kbGroups)-1])
+	default:
+		items = append(append([][2]string{}, kbGroups[:len(kbGroups)-1]...), [2]string{lblNavigate, ""}, kbGroups[len(kbGroups)-1])
 	}
 	var kb tg.ReplyKB
 	for i := 0; i < len(items); i += 2 {
@@ -292,7 +295,7 @@ func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 	case grpBudowy:
 		return "🏗 Budowy — co zrobić?", tg.Inline{
 			{btn("📋 Pokaż listę budów", "m:lista_budow"), btn("➕ Dodaj budowę", "m:nowa_budowa")},
-			{btn("📍 Nawiguj do budowy", "m:nawiguj"), btn("✏️ Edytuj adres budowy", "m:adres_budowy")},
+			{btn(lblNavigate, "m:nawiguj"), btn("✏️ Edytuj adres budowy", "m:edytuj_adres")},
 			{btn(lblNoteAdd, "m:nowa_notatka"), btn(lblNoteShow, "m:notatnik")},
 		}
 	}

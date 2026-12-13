@@ -12,7 +12,7 @@ func TestSiteAddressFlow(t *testing.T) {
 	site := st.GetOrCreateSite(annaI, "Hala X")
 	e.b.mu.Unlock()
 
-	e.say(annaI, "/adres_budowy")
+	e.say(annaI, "/edytuj_adres")
 	if !strings.Contains(e.api.lastText(), "Adres której budowy?") {
 		t.Fatalf("pytanie o budowę: %q", e.api.lastText())
 	}
@@ -35,14 +35,14 @@ func TestSiteAddressFlow(t *testing.T) {
 	}
 
 	// lokalizacja z Telegrama
-	e.say(annaI, "/adres_budowy")
+	e.say(annaI, "/edytuj_adres")
 	e.clickLast(annaI, "Hala X 📍")
 	if !e.b.handleLocation(st, annaI, 50.06, 19.94) || site.Addr != "50.06000,19.94000" {
 		t.Fatalf("lokalizacja: %q", site.Addr)
 	}
 
 	// „-” usuwa adres
-	e.say(annaI, "/adres_budowy")
+	e.say(annaI, "/edytuj_adres")
 	e.clickLast(annaI, "Hala X 📍")
 	e.say(annaI, "-")
 	if site.Addr != "" {
@@ -50,7 +50,7 @@ func TestSiteAddressFlow(t *testing.T) {
 	}
 
 	// cudzy link jest odrzucany, krok trwa
-	e.say(annaI, "/adres_budowy")
+	e.say(annaI, "/edytuj_adres")
 	e.clickLast(annaI, "Hala X")
 	e.say(annaI, "https://evil.example/x")
 	if site.Addr != "" || !strings.Contains(e.api.lastText(), "Google Maps") {
@@ -58,7 +58,7 @@ func TestSiteAddressFlow(t *testing.T) {
 	}
 
 	// nie-właściciel nie widzi budowy Anny
-	e.say(bartI, "/adres_budowy")
+	e.say(bartI, "/edytuj_adres")
 	if strings.Contains(e.api.lastText(), "Adres której budowy?") {
 		t.Fatalf("Bart nie jest właścicielem: %q", e.api.lastText())
 	}

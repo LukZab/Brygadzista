@@ -434,7 +434,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 	e.setup()
 	e.say(annaI, "/menu")
 	kb, ok := e.api.last().markup.(tg.ReplyKB)
-	if !ok || len(kb) != 3 || kb[0][0] != "⚖️ Bilans" || kb[0][1] != "📝 Wpisy" || kb[1][0] != "📈 Statystyki" || kb[1][1] != "🏗 Budowy" || kb[2][0] != "❓ Pomoc" {
+	if !ok || len(kb) != 3 || kb[0][0] != "⚖️ Bilans" || kb[0][1] != "📝 Wpisy" || kb[1][0] != "📈 Statystyki" || kb[1][1] != "🏗 Budowy" || kb[2][0] != "📍 Nawiguj do budowy" || kb[2][1] != "❓ Pomoc" {
 		t.Fatalf("klawiatura grup: %v", e.api.last().markup)
 	}
 	e.say(annaI, "📝 Wpisy")
