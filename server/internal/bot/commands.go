@@ -54,7 +54,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			b.sendTemp(st.GroupID, "Nie pamiętam żadnych wiadomości bota do skasowania.", nil)
 			return
 		}
-		b.send(st.GroupID, "🗑 Skasować z czatu "+strconv.Itoa(n)+" wiadomości bota? Starszych niż 48 h Telegram może nie pozwolić usunąć.",
+		b.send(st.GroupID, "🗑 Skasować "+strconv.Itoa(n)+" wiadomości?",
 			tg.Inline{{{Text: "🗑 Skasuj (" + strconv.Itoa(n) + ")", Data: "x:y"}}, {{Text: "Anuluj", Data: "c"}}})
 		return
 	case "/wybierz_osoby":

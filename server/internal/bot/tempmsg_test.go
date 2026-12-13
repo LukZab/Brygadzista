@@ -226,3 +226,24 @@ func TestClearChat(t *testing.T) {
 		t.Fatalf("brak potwierdzenia: %q", e.api.lastText())
 	}
 }
+
+// Stare pytanie bez ruchu znika po czasie, a krok się kończy: kolejna wiadomość nie jest odpowiedzią.
+func TestStalePromptExpires(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.say(annaI, "/nowa_budowa")
+	pid := e.api.last().id
+	e.b.mu.Lock()
+	e.b.sweepPrompts()
+	now := e.b.Now()
+	e.b.Now = func() time.Time { return now.Add(promptTTL + time.Minute) }
+	e.b.sweepPrompts()
+	e.b.mu.Unlock()
+	if !wasDeleted(e, pid) {
+		t.Fatal("stare pytanie powinno zniknąć")
+	}
+	n := len(e.api.log)
+	e.say(annaI, "idę na obiad")
+	if len(e.api.log) != n {
+		t.Fatalf("zwykła wiadomość nie może być odpowiedzią na wygasłe pytanie: %q", e.api.lastText())
+	}
+}

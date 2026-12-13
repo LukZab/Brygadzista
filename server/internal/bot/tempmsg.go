@@ -44,8 +44,47 @@ func (b *Bot) sweepTemp(chat int64, maxAge time.Duration) {
 	}
 }
 
+// promptTTL — po jakim czasie bez ruchu pytanie bota (krok wpisu, notatki, adresu itd.) samo znika.
+const promptTTL = 10 * time.Minute
+
+type promptSeen struct {
+	mid   int64
+	step  int
+	since time.Time
+}
+
+// sweepPrompts kasuje stare pytania i kończy ich kroki: pytanie, przy którym od promptTTL nic się nie zmieniło
+// (ta sama wiadomość i ten sam krok), znika z czatu, a następna wiadomość osoby nie jest już brana za odpowiedź.
+func (b *Bot) sweepPrompts() {
+	if b.promptAge == nil {
+		b.promptAge = map[awKey]promptSeen{}
+	}
+	for k, a := range b.aw {
+		if a == nil || !a.active || a.promptMsg <= 0 {
+			delete(b.promptAge, k)
+			continue
+		}
+		seen, ok := b.promptAge[k]
+		if !ok || seen.mid != a.promptMsg || seen.step != a.step {
+			b.promptAge[k] = promptSeen{a.promptMsg, a.step, b.Now()}
+			continue
+		}
+		if b.Now().Sub(seen.since) >= promptTTL {
+			b.deleteMsg(k.group, a.promptMsg)
+			*a = await{}
+			delete(b.promptAge, k)
+		}
+	}
+	for k := range b.promptAge {
+		if _, ok := b.aw[k]; !ok {
+			delete(b.promptAge, k)
+		}
+	}
+}
+
 // sweepAllTemp — sprzątanie po czasie, z harmonogramu.
 func (b *Bot) sweepAllTemp() {
+	b.sweepPrompts()
 	for chat := range b.temp {
 		b.sweepTemp(chat, tempTTL)
 	}

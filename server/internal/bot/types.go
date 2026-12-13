@@ -100,6 +100,7 @@ type awKey struct{ group, user int64 }
 
 // Bot — stan i obsługa.
 type Bot struct {
+	promptAge map[awKey]promptSeen // od kiedy trwa dane pytanie (do wygaszania starych pytań)
 	closeChat int64 // grupa, w której trwa obsługa komendy (odpowiedzi bez przycisków dostają „Zamknij”)
 	mu        sync.Mutex
 	bg        sync.WaitGroup // krótkie zadania w tle (synchronizacja menu „/”); testy czekają na nie, by uniknąć wyścigów
