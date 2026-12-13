@@ -147,7 +147,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | ⚖️ Bilans | 📊 Pokaż bilans · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
 | 📝 Wpisy | ➕ Nowy wpis · 🕘 Ostatni wpis · ↩️ Cofnij wpis · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
 | 📈 Statystyki | 📈 Tydzień · 📈 Miesiąc · 📈 Kwartał · 📈 Rok · 📄 Eksport do pliku |
-| 🏗 Budowy | 📋 Lista budów · ➕ Nowa budowa · 🗒 Notatnik · ➕ Nowa notatka |
+| 🏗 Budowy | 📋 Pokaż listę budów · ➕ Dodaj budowę · 📍 Nawiguj do budowy · ✏️ Edytuj adres budowy · ➕ Dodaj notatkę · 🗒 Pokaż notatki |
 
 **Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera podmenu (klawiatura pod polem, `⬅️ Wróć`): 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
 
@@ -167,8 +167,8 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie) albo `txt` do czytania |
 | Budowy | `/lista_budow` | uprawnieni (także spoza pary) | lista budów: 🤝 wspólne i prywatne każdej osoby, (same nazwy; nawigacja: `/nawiguj`) |
 | Budowy | `/nowa_budowa` | rozliczani | dodanie budowy; po nazwie pytanie „👤 Moja” albo „🤝 Wspólna” |
-| Budowy | `/nawiguj` | uprawnieni (także spoza pary) | przyciski z linkami Google Maps do budów z adresem; przycisk „📍 Nawiguj” w menu Budowy i Notatnika |
-| Budowy | `/adres_budowy` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
+| Budowy | `/nawiguj` | uprawnieni (także spoza pary) | przyciski z linkami Google Maps do budów z adresem; przycisk „📍 Nawiguj do budowy” w menu Budowy |
+| Budowy | `/edytuj_adres` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
 | Budowy | `/nowa_notatka` | uprawnieni (także spoza pary) | notatka do budowy: wybór budowy (lub „Bez budowy”) → treść (do 1000 znaków) |
 | Budowy | `/notatnik` | uprawnieni (także spoza pary) | notatki wybranej budowy (lub wszystkich), po 6 na stronę; przyciski: ✅ wykonano (ponowne kliknięcie cofa), ✏️ edytuj, 🗑 usuń (z potwierdzeniem) |
 | Pomoc | `/pomoc` | uprawnieni | opis i lista komend (też `/start` w znanej grupie) |
@@ -341,11 +341,16 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.16.2
+Komenda `/adres_budowy` nazywa się teraz `/edytuj_adres`. Klawiatura grupy (przy jednej i dwóch oznaczonych osobach) ma przycisk „📍 Nawiguj do budowy”, dostępny też dla osób spoza pary.
+Menu: nazwy przycisków mówią wprost, co robią („➕ Dodaj wpis”, „🕘 Pokaż ostatni wpis”, „↩️ Cofnij ostatni wpis”, „🧹 Usuń historię grupy”, „💸 Rozlicz dni”, „0️⃣ Wyzeruj bilans”, „📋 Pokaż listę budów”, „➕ Dodaj budowę”, „📍 Nawiguj do budowy”, „✏️ Edytuj adres budowy”, „➕ Dodaj notatkę”, „🗒 Pokaż notatki”, „📋 Pokaż plan dni”, „📄 Eksportuj wpisy do pliku”). Znikły podmenu „Notatnik” i „Plan dni”: klawiatura bez oznaczonych osób ma od razu przyciski Zaplanuj dzień, Pokaż plan dni, Dodaj notatkę, Pokaż notatki i Pomoc.
+Bot: przycisk „✏️ Edytuj adres” (dawniej „📍 Adres budowy”); wiadomość ustawiająca klawiaturę podmenu jest kasowana z opóźnieniem 1,5 s (kasowana natychmiast mogła zniknąć, zanim aplikacja zmieniła klawiaturę, i pierwsze kliknięcie przycisku grupy „nic nie robiło”). Panel: ołówek przy budowie otwiera jedno okno z nazwą i adresem (zamiast dwóch kroków); pod nazwą budowy zostaje sam adres, bez napisu „link do mapy · Nawiguj” (nawiguje pinezka).
+
 ### 2.16.1
 Nawigacja: `/nawiguj` i przycisk „📍 Nawiguj” na klawiaturze Budowy (także w Notatniku dla osób spoza pary) wysyłają przyciski otwierające Google Maps z trasą do budowy z adresem. Panel: ołówek przy budowie zmienia nazwę i adres, pinezka otwiera nawigację do adresu (nieaktywna bez adresu).
 
 ### 2.16.0
-Adresy budów (opcjonalne). Budowa zachowuje krótką nazwę i może mieć adres: tekst, współrzędne albo link Google Maps. Bot: `/adres_budowy` (wybór budowy → adres, współrzędne, link albo wysłana lokalizacja Telegrama; „-” usuwa), tylko właściciel budowy; po zapisie bot dołącza link do nawigacji w Google Maps (`maps/dir`, startuje trasę); `/lista_budow` (dostępna dla każdej osoby w grupie, także spoza pary) pokazuje same nazwy budów (nawigacja tylko pod `/nawiguj`), a przypomnienia o wydarzeniach budowy z adresem zawierają „📍 adres” i link. Panel: adres i „Nawiguj” przy budowie, przycisk 📍 do zmiany oraz szukajka po nazwie i adresie (bez znaków diakrytycznych); wyszukiwanie budowy w bocie też uwzględnia adres. Bez geokodowania i zewnętrznych kluczy; migracja niepotrzebna (nowe pole `addr`).
+Adresy budów (opcjonalne). Budowa zachowuje krótką nazwę i może mieć adres: tekst, współrzędne albo link Google Maps. Bot: `/edytuj_adres` (wybór budowy → adres, współrzędne, link albo wysłana lokalizacja Telegrama; „-” usuwa), tylko właściciel budowy; po zapisie bot dołącza link do nawigacji w Google Maps (`maps/dir`, startuje trasę); `/lista_budow` (dostępna dla każdej osoby w grupie, także spoza pary) pokazuje same nazwy budów (nawigacja tylko pod `/nawiguj`), a przypomnienia o wydarzeniach budowy z adresem zawierają „📍 adres” i link. Panel: adres i „Nawiguj” przy budowie, przycisk 📍 do zmiany oraz szukajka po nazwie i adresie (bez znaków diakrytycznych); wyszukiwanie budowy w bocie też uwzględnia adres. Bez geokodowania i zewnętrznych kluczy; migracja niepotrzebna (nowe pole `addr`).
 
 ### 2.15.0
 Budowy należą do osób i par, a nie do grup. Budowa prywatna idzie za osobą do każdej grupy, w której jest oznaczona; budowa wspólna idzie za parą (klucz z numerów obu osób), także gdy para zmieni grupę. Grupy nie mają już własnych list budów (rejestr w bazie, klucz `registry`). Migracja przy starcie: kopia bazy `…przed-v4`, scalenie prywatnych budów tej samej osoby o tej samej nazwie z różnych grup i wspólnych w obrębie pary, przepięcie numerów budów we wpisach, wydarzeniach i notatkach. Notatki: notatkę do budowy dodaje, zmienia, oznacza i usuwa tylko właściciel budowy (przy wspólnej obie osoby pary), a widzą ją wszyscy w grupach, gdzie budowa jest widoczna; notatka bez budowy należy do autora, idzie za nim między grupami i widzi ją tylko on (panel pokazuje notatki bez budowy osób znanych w grupie). Limit 500 notatek na budowę albo autora. „Usuń historię grupy” nie kasuje już notatek. Kopia ZIP zawiera `registry.json` (przywracanie: `POST /api/registry/restore`, potem grupy). Przy jednej oznaczonej osobie przycisk wpisu nazywa się „👤 Sam dla siebie”.
@@ -390,7 +395,7 @@ Porządki w panelu WWW: jedno nazewnictwo („grupa” zamiast „instancja”, 
 Plan dni: wydarzenie można ustawić do ok. 4 lat naprzód (wcześniej limit 366 dni uniemożliwiał wpisanie 29.02 najbliższego roku przestępnego).
 
 ### 2.9.3
-Klawiatura pod polem wpisywania w grupie bez wybranej pary ma teraz przyciski „📅 Plan dni” (otwiera „Zaplanuj dzień” i „Plan dni”) oraz „❓ Pomoc”; przyciski działają też dla osób spoza pary.
+Klawiatura pod polem wpisywania w grupie bez wybranej pary ma teraz przyciski planu, notatnika i „❓ Pomoc” (od 2.16.2 bezpośrednio, bez podmenu); przyciski działają też dla osób spoza pary.
 
 ### 2.9.2
 Przypomnienia o wydarzeniach z planu dni nie zależą od wybranej pary osób: bot wysyła je o godzinie pytania wieczornego w każdej znanej grupie, a panel i bot pozwalają dodawać wydarzenia także w grupie bez pary (komendy `/zaplanuj_dzien` i `/plan_dni` są w menu zawsze).

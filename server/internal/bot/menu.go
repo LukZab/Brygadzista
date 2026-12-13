@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"log"
 	"strings"
+	"time"
 
 	"brygadzista/internal/core"
 	"brygadzista/internal/tg"
@@ -17,8 +18,6 @@ const (
 	grpStat   = "Statystyki"
 	grpBudowy = "Budowy"
 	grpPomoc  = "Pomoc"
-	grpPlan   = "Plan"
-	grpNotes  = "Notatnik"
 	grpAdmin  = "Administracja"
 )
 
@@ -56,7 +55,7 @@ var commandTable = []cmdDef{
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, 1},
 	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista nazw budów (widzi każda osoba w grupie); nawigacja: /nawiguj", scopeGroup | scopeMember, 1},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup, 1},
-	{grpBudowy, "adres_budowy", "Ustaw adres budowy (nawigacja)", "", "ustaw adres budowy; do adresu bot dołącza link do nawigacji w Google Maps (zmienia tylko właściciel)", scopeGroup, 1},
+	{grpBudowy, "edytuj_adres", "Ustaw adres budowy (nawigacja)", "", "ustaw adres budowy; do adresu bot dołącza link do nawigacji w Google Maps (zmienia tylko właściciel)", scopeGroup, 1},
 	{grpBudowy, "nawiguj", "Nawiguj do budowy (Google Maps)", "", "przyciski z nawigacją w Google Maps do budów z adresem (każda osoba w grupie)", scopeGroup | scopeMember, 1},
 	{grpBudowy, "nowa_notatka", "Dodaj notatkę do budowy", "", "dodaj notatkę do budowy (może każda osoba w grupie)", scopeGroup | scopeMember, 0},
 	{grpBudowy, "notatnik", "Pokaż notatki budów", "", "notatki budów: oznaczanie jako wykonane, edycja, usuwanie", scopeGroup | scopeMember, 0},
@@ -156,6 +155,15 @@ func kbLayoutHash(kb tg.ReplyKB) string {
 // deleteMsg kasuje wiadomość, jeśli się da (błąd — np. brak prawa usuwania w grupie — jest bez znaczenia).
 // Kasowanie idzie w tle, żeby nie opóźniać obsługi kolejnych zdarzeń.
 func (b *Bot) deleteMsg(chat, msg int64) {
+	b.deleteMsgAfter(chat, msg, 0)
+}
+
+// kbDeleteDelay — po jakim czasie kasujemy wiadomość, która tylko ustawiła klawiaturę pod polem. Skasowana od razu,
+// bywa, że znika, zanim aplikacja ją odbierze, i wtedy klawiatura się nie zmienia (pierwsze kliknięcie „nic nie robi”).
+var kbDeleteDelay = 1500 * time.Millisecond
+
+// deleteMsgAfter kasuje wiadomość po opóźnieniu d (w tle).
+func (b *Bot) deleteMsgAfter(chat, msg int64, d time.Duration) {
 	if msg <= 0 {
 		return
 	}
@@ -163,6 +171,9 @@ func (b *Bot) deleteMsg(chat, msg int64) {
 	b.bg.Add(1)
 	go func() {
 		defer b.bg.Done()
+		if d > 0 {
+			time.Sleep(d)
+		}
 		if err := b.api.DeleteMessage(chat, msg); err != nil {
 			if group {
 				b.canDel.Store(chat, false) // brak prawa (albo wiadomość za stara): panel ostrzeże
@@ -212,22 +223,20 @@ var privateExtra = []tg.Command{
 	{Command: "id", Description: "Pokaż moje ID"},
 }
 
+// Etykiety przycisków czynności dostępnych dla każdej osoby w grupie (też na klawiaturze bez oznaczonych osób).
+const (
+	lblPlanAdd  = "📅 Zaplanuj dzień"
+	lblPlanShow = "📋 Pokaż plan dni"
+	lblNoteAdd  = "➕ Dodaj notatkę"
+	lblNoteShow = "🗒 Pokaż notatki"
+	lblNavigate = "📍 Nawiguj do budowy"
+)
+
 // Klawiatura pod polem wpisywania: przyciski grup; każdy (poza Pomocą) otwiera przyciski czynności tej grupy.
 var kbGroups = [][2]string{
 	{"⚖️ Bilans", grpBilans}, {"📝 Wpisy", grpWpisy},
 	{"📈 Statystyki", grpStat}, {"🏗 Budowy", grpBudowy},
 	{"❓ Pomoc", grpPomoc},
-}
-
-// kbPlan — przycisk planowania dnia dla osób bez wybranej pary (przy parze plan jest w grupie „Wpisy”).
-const kbPlan = "📅 Plan dni"
-
-// kbNotes — przycisk notatnika dla osób bez wybranej pary (przy parze notatnik jest w grupie „Budowy”).
-const kbNotes = "🗒 Notatnik"
-
-// planMenu — przyciski planowania dnia (dostępne dla każdej osoby w grupie).
-func planMenu() (string, tg.Inline) {
-	return "📅 Plan dni — co zrobić?", tg.Inline{{{Text: "📅 Zaplanuj dzień", Data: "m:zaplanuj_dzien"}, {Text: "📋 Plan dni", Data: "m:plan_dni"}}}
 }
 
 // replyKb — klawiatura grupy: bez oznaczonych osób większość przycisków nie miałaby co robić (plan, notatnik, pomoc);
@@ -236,9 +245,11 @@ func replyKb(st *core.Instance) tg.ReplyKB {
 	items := kbGroups
 	switch {
 	case !st.HasPeople():
-		items = [][2]string{{kbPlan, grpPlan}, {kbNotes, grpNotes}, kbGroups[len(kbGroups)-1]}
+		items = [][2]string{{lblPlanAdd, ""}, {lblPlanShow, ""}, {lblNoteAdd, ""}, {lblNoteShow, ""}, kbGroups[len(kbGroups)-1]}
 	case !st.Settling():
-		items = kbGroups[1:]
+		items = append(append([][2]string{}, kbGroups[1:len(kbGroups)-1]...), [2]string{lblNavigate, ""}, kbGroups[len(kbGroups)-1])
+	default:
+		items = append(append([][2]string{}, kbGroups[:len(kbGroups)-1]...), [2]string{lblNavigate, ""}, kbGroups[len(kbGroups)-1])
 	}
 	var kb tg.ReplyKB
 	for i := 0; i < len(items); i += 2 {
@@ -253,14 +264,8 @@ func replyKb(st *core.Instance) tg.ReplyKB {
 
 // groupForLabel zwraca grupę dla etykiety przycisku klawiatury ("" = to nie przycisk menu).
 func groupForLabel(text string) string {
-	if text == kbPlan {
-		return grpPlan
-	}
-	if text == kbNotes {
-		return grpNotes
-	}
 	for _, it := range kbGroups {
-		if it[0] == text {
+		if it[0] == text && it[1] != "" {
 			return it[1]
 		}
 	}
@@ -275,26 +280,24 @@ func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 		if st != nil && st.Balance == 0 { // bilans wyrównany: nie ma czego rozliczać
 			return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans")}}
 		}
-		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans"), btn("💸 Rozlicz", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj", "m:rozlicz")}}
+		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans"), btn("💸 Rozlicz dni", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj bilans", "m:rozlicz")}}
 	case grpWpisy:
 		return "📝 Wpisy — co zrobić?", tg.Inline{
-			{btn("➕ Nowy wpis", "m:nowy_wpis"), btn("🕘 Ostatni wpis", "m:ostatni_wpis")},
-			{btn("↩️ Cofnij wpis", "m:cofnij_wpis"), btn("🧹 Usuń historię", "m:usun_historie")},
-			{btn("📅 Zaplanuj dzień", "m:zaplanuj_dzien"), btn("📋 Plan dni", "m:plan_dni")},
+			{btn("➕ Dodaj wpis", "m:nowy_wpis"), btn("🕘 Pokaż ostatni wpis", "m:ostatni_wpis")},
+			{btn("↩️ Cofnij ostatni wpis", "m:cofnij_wpis"), btn("🧹 Usuń historię grupy", "m:usun_historie")},
+			{btn(lblPlanAdd, "m:zaplanuj_dzien"), btn(lblPlanShow, "m:plan_dni")},
 		}
 	case grpStat:
 		return "📈 Statystyki — za jaki okres?", tg.Inline{
 			{btn("📈 Tydzień", "s:w"), btn("📈 Miesiąc", "s:m"), btn("📈 Kwartał", "s:q"), btn("📈 Rok", "s:y")},
-			{btn("📄 Eksport do pliku", "m:eksport_wpisow")},
+			{btn("📄 Eksportuj wpisy do pliku", "m:eksport_wpisow")},
 		}
 	case grpBudowy:
 		return "🏗 Budowy — co zrobić?", tg.Inline{
-			{btn("📋 Lista budów", "m:lista_budow"), btn("➕ Nowa budowa", "m:nowa_budowa")},
-			{btn("📍 Nawiguj", "m:nawiguj"), btn("📍 Adres budowy", "m:adres_budowy")},
-			{btn("🗒 Notatnik", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")},
+			{btn("📋 Pokaż listę budów", "m:lista_budow"), btn("➕ Dodaj budowę", "m:nowa_budowa")},
+			{btn(lblNavigate, "m:nawiguj"), btn("✏️ Edytuj adres budowy", "m:edytuj_adres")},
+			{btn(lblNoteAdd, "m:nowa_notatka"), btn(lblNoteShow, "m:notatnik")},
 		}
-	case grpNotes:
-		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż notatki", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")}, {btn("🏗 Lista budów", "m:lista_budow"), btn("📍 Nawiguj", "m:nawiguj")}}
 	}
 	return "", nil
 }
@@ -346,13 +349,10 @@ func privateHelp() string {
 const kbBack = "⬅️ Wróć"
 
 // menuGroups — grupy z podmenu (kolejność wyszukiwania etykiet).
-var menuGroups = []string{grpBilans, grpWpisy, grpStat, grpBudowy, grpNotes, grpPlan}
+var menuGroups = []string{grpBilans, grpWpisy, grpStat, grpBudowy}
 
 // menuOf zwraca tytuł i przyciski czynności grupy (st == nil: komplet przycisków, do rozpoznawania etykiet).
 func menuOf(group string, st *core.Instance) (string, tg.Inline) {
-	if group == grpPlan {
-		return planMenu()
-	}
 	return groupMenu(group, st)
 }
 
@@ -392,9 +392,9 @@ func (b *Bot) swapMenuMsg(chat, mid int64) {
 	}
 	b.deleteMsg(chat, b.kbMsg[chat])
 	delete(b.kbMsg, chat)
-	// Klawiatura pod polem zostaje po skasowaniu wiadomości, która ją ustawiła, więc wiadomość znika od razu
-	// (Telegram nie pozwala zmienić klawiatury bez wiadomości).
-	b.deleteMsg(chat, mid)
+	// Klawiatura pod polem zostaje po skasowaniu wiadomości, która ją ustawiła, więc wiadomość znika
+	// (Telegram nie pozwala zmienić klawiatury bez wiadomości) — z krótkim opóźnieniem, żeby klawiatura zdążyła dotrzeć.
+	b.deleteMsgAfter(chat, mid, kbDeleteDelay)
 }
 
 // menuAction wykonuje czynność z menu grupy: dane jak w przyciskach „m:<komenda>” i „s:<okres>”.

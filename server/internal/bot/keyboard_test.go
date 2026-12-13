@@ -54,7 +54,7 @@ func TestNestedKeyboard(t *testing.T) {
 	if len(e.api.deleted) <= before {
 		t.Fatal("naciśnięcie przycisku grupy powinno zostać skasowane")
 	}
-	e.say(annaI, "➕ Nowy wpis") // pytanie bota zostaje inline (odpowiedź tuż pod pytaniem)
+	e.say(annaI, "➕ Dodaj wpis") // pytanie bota zostaje inline (odpowiedź tuż pod pytaniem)
 	if _, ok := e.api.last().markup.(tg.Inline); !ok {
 		t.Fatalf("pytanie o wpis: %#v", e.api.last().markup)
 	}
@@ -68,7 +68,7 @@ func TestNestedKeyboard(t *testing.T) {
 	if !strings.Contains(e.api.lastText(), "Zaplanuj") && !strings.Contains(e.api.lastText(), "dzień") {
 		t.Fatalf("plan dla osoby spoza pary: %q", e.api.lastText())
 	}
-	e.say(bartI, "➕ Nowy wpis")
+	e.say(bartI, "➕ Dodaj wpis")
 	if !strings.Contains(e.api.lastText(), "Tylko oznaczone osoby") {
 		t.Fatalf("osoba spoza pary nie dodaje wpisów: %q", e.api.lastText())
 	}

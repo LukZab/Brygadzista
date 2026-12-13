@@ -766,7 +766,7 @@
       const siteMatch = (s) => !q || normSearch(s.name).includes(q) || (s.addr && !/^https?:/i.test(s.addr) && normSearch(s.addr).includes(q));
       const mapsNav = (a) => /^https?:/i.test(a) ? a : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
       const addrBlock = (s) => s.addr
-        ? `<div class="hint">📍 ${/^https?:/i.test(s.addr) ? "link do mapy" : escapeHtml(s.addr)} · <a href="${escapeHtml(mapsNav(s.addr))}" target="_blank" rel="noopener">Nawiguj</a></div>`
+        ? (/^https?:/i.test(s.addr) ? "" : `<div class="hint">${escapeHtml(s.addr)}</div>`)
         : "";
       const ownerBlock = (uid) => {
         // jedna osoba: wszystkie budowy w jednej liście (dawne wspólne też), bez kolumny „Wspólne”
@@ -931,15 +931,25 @@
     function normSearch(t) {
       return String(t || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
     }
-    async function editSite(id) {
+    function editSite(id) {
       const inst = getActiveInstance() || {};
       const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
       if (!s) return;
-      const name = await askText("Nazwa budowy:", s.name, "Dalej");
-      if (name === null || !name.trim()) return;
-      const addr = await askText(`Adres budowy „${name.trim()}” (adres, współrzędne albo link z Google Maps; puste usuwa):`, s.addr || "", "Zapisz");
-      if (addr === null) return;
-      sitePost("/api/site", { id, name: name.trim(), addr: addr.trim() }, "Zapisano budowę");
+      document.getElementById("siteEditId").value = String(s.id);
+      document.getElementById("siteEditName").value = s.name;
+      document.getElementById("siteEditAddr").value = s.addr || "";
+      document.getElementById("siteModalBackdrop").classList.remove("hidden");
+      document.getElementById("siteEditName").focus();
+    }
+    function closeSiteModal() {
+      document.getElementById("siteModalBackdrop").classList.add("hidden");
+    }
+    async function submitSite() {
+      const id = Number(document.getElementById("siteEditId").value);
+      const name = document.getElementById("siteEditName").value.trim();
+      if (!name) { showToast("Podaj nazwę budowy"); return; }
+      closeSiteModal();
+      await sitePost("/api/site", { id, name, addr: document.getElementById("siteEditAddr").value.trim() }, "Zapisano budowę");
     }
     async function deleteSite(id) {
       if (await askConfirm("Usunąć budowę? (możliwe tylko, gdy nie ma przy niej wpisów)", "Usuń", true)) sitePost("/api/site/delete", { id }, "Usunięto budowę");
@@ -1798,7 +1808,7 @@
 
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && confirmResolve) closeConfirm(false);
-      else if (ev.key === "Escape") closeNoteModal();
+      else if (ev.key === "Escape") { closeNoteModal(); closeSiteModal(); }
     });
 
     async function postJson(url, body) {

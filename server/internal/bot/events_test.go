@@ -218,12 +218,8 @@ func TestPlanDayForPersonOutsidePair(t *testing.T) {
 	if len(e.api.log) != n {
 		t.Fatal("osoba spoza pary nie dostaje bilansu")
 	}
-	// przycisk klawiatury „Plan dni” i jego przyciski działają dla osoby spoza pary
-	e.say(celiI, "📅 Plan dni")
-	if !strings.Contains(e.api.lastText(), "Plan dni — co zrobić") {
-		t.Fatalf("menu planu dla osoby spoza pary: %q", e.api.lastText())
-	}
-	e.clickLast(celiI, "📅 Zaplanuj dzień")
+	// przyciski klawiatury planu działają od razu (bez podmenu) także dla osoby spoza pary
+	e.say(celiI, "📅 Zaplanuj dzień")
 	if !strings.Contains(e.api.lastText(), "Który dzień?") {
 		t.Fatalf("planowanie dla osoby spoza pary: %q", e.api.lastText())
 	}
@@ -249,7 +245,7 @@ func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
 	e.say(annaI, "⚖️ Bilans")
-	if _, ok := e.api.buttons()["💸 Rozlicz"]; ok {
+	if _, ok := e.api.buttons()["💸 Rozlicz dni"]; ok {
 		t.Fatalf("przy bilansie 0 nie ma „Rozlicz”: %v", e.api.buttons())
 	}
 	st.Entries = append(st.Entries, core.Entry{ID: "x", Date: "2026-12-09", Type: core.TypeAlone, Status: core.StatusTelegram, ActorID: annaI, TargetID: bartI})
@@ -257,7 +253,7 @@ func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
 	e.b.recalc(st)
 	e.b.mu.Unlock()
 	e.say(annaI, "⚖️ Bilans")
-	if _, ok := e.api.buttons()["💸 Rozlicz"]; !ok {
+	if _, ok := e.api.buttons()["💸 Rozlicz dni"]; !ok {
 		t.Fatalf("przy niezerowym bilansie jest „Rozlicz”: %v (bilans %d)", e.api.buttons(), st.Balance)
 	}
 }

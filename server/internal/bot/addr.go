@@ -30,7 +30,7 @@ func (b *Bot) eventAddrLines(st *core.Instance, e *core.Event) string {
 	return siteAddrLines(st.FindSite(e.SiteID))
 }
 
-// cmdAddrStart rozpoczyna ustawianie adresu (/adres_budowy): wybór budowy własnej, potem adres.
+// cmdAddrStart rozpoczyna ustawianie adresu (/edytuj_adres): wybór budowy własnej, potem adres.
 func (b *Bot) cmdAddrStart(st *core.Instance, uid int64) {
 	a := b.awFor(st, uid)
 	if a == nil {
@@ -137,7 +137,7 @@ func (b *Bot) cmdNavigate(st *core.Instance) {
 	}
 	switch len(sites) {
 	case 0:
-		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu. Ustaw go: /adres_budowy.", nil)
+		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu. Ustaw go: /edytuj_adres.", nil)
 		return
 	}
 	var kb tg.Inline

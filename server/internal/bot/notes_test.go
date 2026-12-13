@@ -125,7 +125,7 @@ ok:
 	found := false
 	for _, row := range replyKb(core.NewInstance(1)) {
 		for _, b := range row {
-			found = found || b == kbNotes
+			found = found || b == lblNoteShow
 		}
 	}
 	if !found {
