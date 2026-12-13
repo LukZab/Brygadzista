@@ -12,6 +12,12 @@ func EntryConflict(st *Instance, date, typ string, actor int64, excludeID string
 		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial {
 			continue
 		}
+		if e.Type == TypeOff { // dzień wolny blokuje tylko drugi dzień wolny tej osoby; zwykły wpis go zastępuje (DropOff)
+			if typ == TypeOff && e.ActorID == actor {
+				return name(actor) + " ma już wpis z tego dnia: " + EntryDesc(e, st, name) + "."
+			}
+			continue
+		}
 		if IsJointDay(e.Type) {
 			return "Na ten dzień jest już wpis wspólny: " + EntryDesc(e, st, name) + ". Wpis wspólny wyklucza inne wpisy z tego samego dnia."
 		}
@@ -88,5 +94,29 @@ func (st *Instance) CrewAsks(uid int64) bool {
 	case st.U2ID:
 		return !st.CrewSkipU2
 	}
+	return true
+}
+
+// DropOff anuluje „dzień wolny” podanych osób z danego dnia — zwykły wpis go zastępuje.
+func DropOff(st *Instance, date string, actors ...int64) {
+	for i := range st.Entries {
+		e := &st.Entries[i]
+		if e.Type != TypeOff || e.Date != date || e.Status == StatusCancelled {
+			continue
+		}
+		for _, a := range actors {
+			if e.ActorID == a {
+				e.Status = StatusCancelled
+			}
+		}
+	}
+}
+
+// AddOff dopisuje „dzień wolny” osoby uid na dany dzień; false, gdy osoba ma już wpis z tego dnia.
+func AddOff(st *Instance, date, hhmm string, uid int64, id string) bool {
+	if uid == 0 || UserCovered(st, date, uid) {
+		return false
+	}
+	st.Entries = append(st.Entries, Entry{ID: id, Date: date, Time: hhmm, Type: TypeOff, ActorID: uid, Status: StatusActive})
 	return true
 }

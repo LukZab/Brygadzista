@@ -528,15 +528,32 @@ func TestNoWorkToday(t *testing.T) {
 	st := e.setup()
 	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	e.clickLast(annaI, "🚫 Dziś bez pracy")
-	if !strings.Contains(e.api.lastText(), "dziś bez pracy") {
+	remind := e.api.last().id
+	e.click(annaI, "e:x", remind)
+	if !strings.Contains(e.api.lastText(), "Anna Kowalska: dzień wolny") {
 		t.Fatalf("potwierdzenie: %q", e.api.lastText())
+	}
+	if len(st.Entries) != 1 || st.Entries[0].Type != core.TypeOff || st.Entries[0].ActorID != annaI || st.Balance != 0 {
+		t.Fatalf("wpis dnia wolnego Anny: %+v", st.Entries)
+	}
+	// druga osoba odpowiada osobno; po obu odpowiedziach nie ma już przypomnień ani wpisów automatycznych
+	e.click(bartI, "e:x", remind)
+	if len(st.Entries) != 2 {
+		t.Fatalf("dzień wolny obu osób: %+v", st.Entries)
 	}
 	n := len(e.api.log)
 	e.now = time.Date(2026, 12, 10, 22, 30, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if len(e.api.log) != n || len(st.Entries) != 0 {
-		t.Fatalf("po „bez pracy” brak przypomnień i wpisów automatycznych: %d wpisów", len(st.Entries))
+	if len(e.api.log) != n || len(st.Entries) != 2 {
+		t.Fatalf("po dniu wolnym obu osób brak przypomnień i wpisów automatycznych: %d wpisów", len(st.Entries))
+	}
+	// zwykły wpis zastępuje dzień wolny (bez konfliktu)
+	if r := core.EntryConflict(st, st.Entries[0].Date, core.TypeSolo, annaI, "", e.b.name); r != "" {
+		t.Fatalf("dzień wolny nie powinien blokować zwykłego wpisu: %q", r)
+	}
+	core.DropOff(st, st.Entries[0].Date, annaI)
+	if st.Entries[0].Status != core.StatusCancelled || core.UserCovered(st, st.Entries[0].Date, annaI) {
+		t.Fatalf("DropOff: %+v", st.Entries[0])
 	}
 }
 

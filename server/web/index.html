@@ -436,7 +436,7 @@
       <div class="card">
         <div class="toolbar">
           <div class="toolbar-group">
-            <button type="button" onclick="skipToday()" title="Koniec przypomnień i wpisu automatycznego na dziś">🚫 Dziś bez pracy</button>
+            <button type="button" onclick="skipToday()" title="Dodaje wpis „dzień wolny” na dziś osobom, które nie mają jeszcze wpisu">🚫 Dzień wolny</button>
           </div>
 
           <div class="toolbar-group">
@@ -1392,6 +1392,7 @@
         }
         case "alone": return `${userLabelById(item.actor_id)}${Number(item.crew) ? " " + crewTag(item.crew) : ""} sam${forW("s")}${userLabelById(item.target_id)}`;
         case "solo": return `${userLabelById(item.actor_id)} sam, dla siebie (solo)`;
+        case "off": return `${userLabelById(item.actor_id)}: dzień wolny`;
         case "settlement": return "Rozliczenie na 0";
         case "partial": return `Rozliczenie częściowe: ${userLabelById(item.actor_id)} — ${Number(item.days || 0)} ${Number(item.days) === 1 ? "dzień" : "dni"}${forW("s")}${userLabelById(item.target_id)}`;
         default: return item.type || "?";
@@ -1794,9 +1795,9 @@
       } catch (err) { showToast(err.message || "Nie udało się wykonać czynności"); }
     }
 
-    // Jak w bocie: „🚫 Dziś bez pracy” i „/usun_historie” (w panelu bez zgody drugiej osoby; ogłaszane w grupie).
+    // Jak w bocie: „🚫 Dzień wolny” i „/usun_historie” (w panelu bez zgody drugiej osoby; ogłaszane w grupie).
     async function skipToday() {
-      if (await askConfirm("Dziś bez pracy: bot nie będzie przypominał ani dopisywał wpisu automatycznego na dziś. Kontynuować?", "Dziś bez pracy")) postAction("/api/day/skip", "Ok, dziś bez przypomnień");
+      if (await askConfirm("Dzień wolny: dodam wpis „dzień wolny” na dziś każdej oznaczonej osobie, która nie ma jeszcze wpisu. Kontynuować?", "Dzień wolny")) postAction("/api/day/skip", "Ok, dzień wolny");
     }
 
     // Lista grup przy przycisku „Usuń historię grupy”; domyślnie grupa wybrana wcześniej w pasku.

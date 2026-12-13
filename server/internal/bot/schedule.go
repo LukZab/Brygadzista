@@ -12,6 +12,16 @@ func (b *Bot) missingNames(st *core.Instance, m1, m2 bool) string {
 	return b.name(st.U2ID)
 }
 
+// missingToday zwraca imiona oznaczonych osób bez wpisu (także „dzień wolny”) z danego dnia; pusty = wszystkie zgłosiły.
+func (b *Bot) missingToday(st *core.Instance, date string) string {
+	m1 := st.U1ID != 0 && !core.UserCovered(st, date, st.U1ID)
+	m2 := st.U2ID != 0 && !core.UserCovered(st, date, st.U2ID)
+	if !m1 && !m2 {
+		return ""
+	}
+	return b.missingNames(st, m1, m2)
+}
+
 func (b *Bot) addAutoSolo(st *core.Instance, date string, uid int64) {
 	if uid == 0 || core.UserCovered(st, date, uid) {
 		return

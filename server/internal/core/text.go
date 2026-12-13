@@ -61,6 +61,8 @@ func EntryDesc(e *Entry, st *Instance, name Namer) string {
 		d = name(e.ActorID) + w + " sam dla " + name(e.TargetID)
 	case TypeSolo:
 		d = name(e.ActorID) + w + " solo"
+	case TypeOff:
+		d = name(e.ActorID) + ": dzień wolny"
 	case TypeSettlement:
 		d = "rozliczenie (bilans wyzerowany)"
 	case TypePartial:

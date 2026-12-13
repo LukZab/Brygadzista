@@ -9,6 +9,7 @@ const (
 	TypeSolo       = "solo"       // osobno, bez wpływu na bilans
 	TypeSettlement = "settlement" // rozliczenie: zeruje bilans
 	TypePartial    = "partial"    // rozliczenie częściowe: ActorID (dłużnik) rozlicza Days dni na rzecz TargetID
+	TypeOff        = "off"        // dzień wolny osoby ActorID: bez budowy, bez wpływu na bilans i statystyki
 	TypeJoint      = "joint"      // obie osoby razem na budowie wspólnej: bez wpływu na bilans, TargetID = 0
 )
 

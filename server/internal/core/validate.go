@@ -8,7 +8,7 @@ func ClampCrew(n int) uint8 { return uint8(max(0, min(MaxCrew, n))) }
 // NormalizeCrew zwraca pracowników wykonawcy i gospodarza dla wpisu: rozliczenia ich nie mają,
 // a pracownicy gospodarza występują tylko we wpisach wspólnych (razem / wspólna budowa).
 func NormalizeCrew(typ string, crew, crewHost int) (uint8, uint8) {
-	if typ == TypeSettlement || typ == TypePartial {
+	if typ == TypeSettlement || typ == TypePartial || typ == TypeOff {
 		return 0, 0
 	}
 	c, h := ClampCrew(crew), ClampCrew(crewHost)
