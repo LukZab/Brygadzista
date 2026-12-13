@@ -48,8 +48,8 @@ func (b *Bot) apiSkipToday(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "nieznana instancja")
 		return
 	}
-	if st.U1ID == 0 || st.U2ID == 0 {
-		fail(w, 409, "najpierw wybierz dwie osoby rozliczane")
+	if !st.HasPeople() {
+		fail(w, 409, "najpierw oznacz przynajmniej jedną osobę")
 		return
 	}
 	st.RemindedT, st.RemindedT1, st.AutoT2Done = true, true, true

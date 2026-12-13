@@ -6,6 +6,9 @@ import "time"
 // Znak zależy od ID osób (nie od slotów), więc zamiana kolejności osób nie przekłamuje historii.
 // Wartość bezwzględna = 1 + pracownicy wykonawcy (gościa przy together).
 func CalcDelta(e *Entry, st *Instance) int {
+	if !st.Settling() { // jedna osoba: bez rozliczania, wpisy nie zmieniają bilansu
+		return 0
+	}
 	if e.Type == TypePartial { // dłużnik oddaje Days dni: bilans zbliża się do zera
 		switch e.ActorID {
 		case st.U1ID:
@@ -16,9 +19,6 @@ func CalcDelta(e *Entry, st *Instance) int {
 		return 0
 	}
 	if e.Type != TypeTogether && e.Type != TypeAlone { // solo i joint (budowa wspólna) nie zmieniają bilansu
-		return 0
-	}
-	if st.U1ID == 0 || st.U2ID == 0 {
 		return 0
 	}
 	if e.Type == TypeAlone && (e.ActorID == e.TargetID || (e.ActorID != st.U1ID && e.ActorID != st.U2ID)) {
@@ -74,5 +74,8 @@ func Recalculate(st *Instance, now time.Time) {
 		if st.Balance == 0 && prev != 0 {
 			st.CycleStartDate = e.Date
 		}
+	}
+	if !st.Settling() { // bilans istnieje tylko przy dwóch osobach; wpisy zostają i wrócą do rachunku po oznaczeniu pary
+		st.Balance = 0
 	}
 }

@@ -255,6 +255,11 @@
     .day-toggle input { margin: 0; }
     .pair-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .person-col { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .people-list { display: flex; flex-direction: column; gap: 6px; }
+    .person-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); cursor: pointer; }
+    .person-row.marked { border-color: var(--accent); }
+    .person-row .pr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .person-row input[type=checkbox] { width: 20px; height: 20px; margin: 0; flex: none; }
     .person-pick { display: flex; align-items: center; gap: 8px; }
     .person-pick select { flex: 1; min-width: 0; }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }

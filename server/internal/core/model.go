@@ -127,7 +127,34 @@ func (st *Instance) OtherUser(uid int64) int64 {
 	return st.U1ID
 }
 
-// IsParticipant — czy uid należy do pary rozliczanej.
+// Participants — oznaczone osoby grupy (0, 1 albo 2). Jedna osoba zawsze jest w U1ID.
+func (st *Instance) Participants() []int64 {
+	var out []int64
+	for _, u := range []int64{st.U1ID, st.U2ID} {
+		if u != 0 {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// HasPeople — czy oznaczono przynajmniej jedną osobę (wystarcza do wpisów, budów i statystyk solo).
+func (st *Instance) HasPeople() bool { return st.U1ID != 0 || st.U2ID != 0 }
+
+// Settling — czy oznaczono dwie osoby, czyli działa rozliczanie i bilans.
+func (st *Instance) Settling() bool { return st.U1ID != 0 && st.U2ID != 0 }
+
+// NormalizePeople porządkuje oznaczone osoby: jedyna osoba trafia do U1ID, duplikat znika.
+func (st *Instance) NormalizePeople() {
+	if st.U2ID == st.U1ID {
+		st.U2ID = 0
+	}
+	if st.U1ID == 0 && st.U2ID != 0 {
+		st.U1ID, st.U2ID = st.U2ID, 0
+	}
+}
+
+// IsParticipant — czy uid jest oznaczoną osobą grupy (jedną z dwóch).
 func (st *Instance) IsParticipant(uid int64) bool {
 	return uid != 0 && (uid == st.U1ID || uid == st.U2ID)
 }

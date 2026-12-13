@@ -148,7 +148,7 @@ func instanceView(st *core.Instance) map[string]any {
 		notes = []core.Note{}
 	}
 	return map[string]any{
-		"group_id": st.GroupID, "name": st.Name, "u1_id": st.U1ID, "u2_id": st.U2ID, "members": members,
+		"group_id": st.GroupID, "name": st.Name, "u1_id": st.U1ID, "u2_id": st.U2ID, "settling": st.Settling(), "members": members,
 		"active_days_mask": st.ActiveDaysMask, "prompt_time": st.PromptTime, "balance": st.Balance,
 		"cycle_start_date": st.CycleStartDate, "initial_balance": st.InitialBalance,
 		"crew_on": st.CrewOn, "crew_on_u1": st.CrewAsks(st.U1ID), "crew_on_u2": st.CrewAsks(st.U2ID), "crew_def_u1": st.CrewDefU1, "crew_def_u2": st.CrewDefU2,
@@ -340,12 +340,11 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			prevInitial := st.InitialBalance
 			prevSnap := b.cfgFields(st)
 			oldU1, oldU2 := st.U1ID, st.U2ID
+			wasSettling, prevBalance := st.Settling(), st.Balance
 			st.U1ID, st.U2ID = ic.U1ID, ic.U2ID
-			if st.U2ID == st.U1ID {
-				st.U2ID = 0
-			}
+			st.NormalizePeople() // jedna osoba zawsze w U1ID, bez duplikatów
 			if oldU1 != st.U1ID || oldU2 != st.U2ID {
-				b.goBg(b.SyncCommands) // menu „/” zależy od wybranej pary
+				b.goBg(b.SyncCommands) // menu „/” zależy od liczby oznaczonych osób
 			}
 			if ic.PromptTime != "" {
 				st.PromptTime = ic.PromptTime
@@ -405,7 +404,10 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			if diff := core.DiffFields(prevSnap, b.cfgFields(st)); diff != "" {
 				b.audit("panel", 0, st.GroupID, "ustawienia", diff)
 			}
-			if st.InitialBalance != prevInitial {
+			if wasSettling && !st.Settling() {
+				b.send(st.GroupID, fmt.Sprintf("🖥 Panel WWW — rozliczanie wyłączone (oznaczona jest mniej niż dwie osoby). Bilans %d zostaje zapamiętany; wpisy, budowy i statystyki działają dalej.", prevBalance), nil)
+			}
+			if st.InitialBalance != prevInitial && st.Settling() {
 				b.send(st.GroupID, fmt.Sprintf("🖥 Panel WWW — ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
 			}
 		}
@@ -516,7 +518,7 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		shared := body.Shared != nil && *body.Shared
-		if !shared && body.OwnerID != st.U1ID && body.OwnerID != st.U2ID {
+		if !shared && !st.IsParticipant(body.OwnerID) {
 			fail(w, 400, "wskaż właściciela")
 			return
 		}

@@ -110,6 +110,12 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "nieznany typ wpisu")
 		return
 	}
+	if !st.Settling() && in.Type != core.TypeSolo { // jedna osoba: tylko zwykłe wpisy; edycja starych wpisów pary dozwolona
+		if old := st.FindEntry(in.ID); in.ID == "" || old == nil || old.Type != in.Type {
+			fail(w, 409, "to działa dopiero, gdy oznaczone są dwie osoby")
+			return
+		}
+	}
 	special := in.Type == core.TypeSettlement || in.Type == core.TypePartial
 	if in.Status == "" {
 		in.Status = core.StatusActive

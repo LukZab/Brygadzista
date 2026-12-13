@@ -466,6 +466,8 @@
       if (planFormGroup !== inst.group_id) { planFormGroup = inst.group_id; resetEventForm(); } // formularz wydarzenia dotyczył poprzedniej grupy
       fillEventSelects();
       {
+        const settling = isSettling(inst);
+        for (const id of ["kpiBalance", "kpiCycleStart"]) { const k = document.getElementById(id)?.closest(".kpi"); if (k) k.style.display = settling ? "" : "none"; } // bez pary nie ma bilansu
         const bal = Number(inst.balance ?? 0);
         document.getElementById("kpiBalance").textContent = String(Math.abs(bal));
         const dir = document.getElementById("kpiBalanceDir");
@@ -476,7 +478,7 @@
         }
       }
       document.getElementById("kpiCycleStart").textContent = inst.cycle_start_date || "-";
-      document.getElementById("kpiUsers").innerHTML = [inst.u1_id, inst.u2_id].map((u) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:12px;">${avImg(u, 24)}${escapeHtml(userLabelById(u))}</span>`).join("");
+      document.getElementById("kpiUsers").innerHTML = [inst.u1_id, inst.u2_id].filter(Boolean).map((u) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:12px;">${avImg(u, 24)}${escapeHtml(userLabelById(u))}</span>`).join("");
       renderSitesCard();
       refreshTypeOptions();
       const ia = document.getElementById("instAvatar"); if (ia) ia.innerHTML = avImg(inst.group_id, 30, false);
@@ -609,13 +611,18 @@
       }
     }
 
-    const ENTRY_KINDS = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["shared", "🤝 Wspólna budowa"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
+    // Rozliczanie (bilans, „Razem”, wspólna budowa) działa dopiero przy dwóch oznaczonych osobach; przy jednej zostaje zwykły wpis.
+    const isSettling = (inst) => !!(inst && Number(inst.u1_id) && Number(inst.u2_id));
+    const ENTRY_KINDS_PAIR = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["shared", "🤝 Wspólna budowa"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
+    const ENTRY_KINDS_SOLO = [["solo", "👤 Wpis"]];
+    const entryKinds = () => (isSettling(getActiveInstance()) ? ENTRY_KINDS_PAIR : ENTRY_KINDS_SOLO);
 
     function refreshTypeOptions() {
       const sel = document.getElementById("entryKind");
       const cur = sel.value;
-      sel.innerHTML = ENTRY_KINDS.map(([v, t]) => `<option value="${v}">${escapeHtml(t)}</option>`).join("");
-      if (cur && ENTRY_KINDS.some((o) => o[0] === cur)) sel.value = cur;
+      const kinds = entryKinds();
+      sel.innerHTML = kinds.map(([v, t]) => `<option value="${v}">${escapeHtml(t)}</option>`).join("");
+      if (cur && kinds.some((o) => o[0] === cur)) sel.value = cur;
       refreshForOptions();
     }
 
@@ -738,10 +745,12 @@
       if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz grupę.</div>`; return; }
       // Trzy kolumny: budowy osoby 1, osoby 2 i 🤝 wspólne (uid 0); budowę przenosi się listą „Przenieś do”.
       const people = [inst.u1_id, inst.u2_id].filter(Boolean);
+      const settling = isSettling(inst);
       const moveSelect = (s, col) => `<select title="Przenieś do" style="width:auto;" onchange="moveSite(${s.id}, this.value)">
-          ${[...people, 0].map((u) => `<option value="${u}" ${Number(u) === Number(col) ? "selected" : ""}>${u ? escapeHtml(userLabelById(u)) : "🤝 Wspólne"}</option>`).join("")}</select>`;
+          ${[...people, ...(settling ? [0] : [])].map((u) => `<option value="${u}" ${Number(u) === Number(col) ? "selected" : ""}>${u ? escapeHtml(userLabelById(u)) : "🤝 Wspólne"}</option>`).join("")}</select>`;
       const ownerBlock = (uid) => {
-        const list = (inst.sites || []).filter((s) => uid ? (!s.shared && Number(s.owner) === Number(uid)) : s.shared);
+        // jedna osoba: wszystkie budowy w jednej liście (dawne wspólne też), bez kolumny „Wspólne”
+        const list = (inst.sites || []).filter((s) => uid ? ((!settling && s.shared) || (!s.shared && Number(s.owner) === Number(uid))) : s.shared);
         const head = uid ? `${avImg(uid, 26)}<b>${escapeHtml(userLabelById(uid))}</b>` : `<b>🤝 Wspólne</b><span class="hint">bez długu</span>`;
         return `<div style="margin-bottom:12px;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${head}</div>
@@ -751,7 +760,7 @@
         </div>`;
       };
       box.innerHTML = `
-        <div style="margin-bottom:6px;">${ownerBlock(0)}</div>
+        ${settling ? `<div style="margin-bottom:6px;">${ownerBlock(0)}</div>` : ""}
         <div class="grid-2">${people.map(ownerBlock).join("")}</div>`;
       renderStats();
       if (isViewVisible("viewStats")) renderCharts();
@@ -781,7 +790,7 @@
         if (!res.ok) throw new Error();
         const c = await res.json();
         if (seq !== chartSeq) return;   // starsza odpowiedź nie nadpisuje nowszej
-        box.innerHTML = chartBars(c, inst) + chartKinds(c) + chartBalance(c, inst);
+        box.innerHTML = chartBars(c, inst) + chartKinds(c) + (isSettling(inst) ? chartBalance(c, inst) : "");
       } catch { if (seq === chartSeq) box.innerHTML = `<div class="hint">Nie udało się wczytać wykresów.</div>`; }
     }
 
@@ -809,7 +818,7 @@
           <rect x="${x}" y="${H - B - h1 - h2}" width="${w}" height="${h2}" fill="${C2}" rx="2" /></g>`;
         if (n <= 14 || i % Math.ceil(n / 14) === 0) svg += `<text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" fill="var(--muted)" font-size="10">${bucketLabel(b.start, c.bucket)}</text>`;
       });
-      return h + legend([[C1, userLabelById(inst.u1_id)], [C2, userLabelById(inst.u2_id)]]) + `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:260px;" role="img" aria-label="Dni robocze w czasie">${svg}</svg>`;
+      return h + (isSettling(inst) ? legend([[C1, userLabelById(inst.u1_id)], [C2, userLabelById(inst.u2_id)]]) : "") + `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:260px;" role="img" aria-label="Dni robocze w czasie">${svg}</svg>`;
     }
     function chartKinds(c) {
       const k = c.kinds, total = k.together + k.alone + k.solo + k.joint;
@@ -863,9 +872,9 @@
       const siteOwner = (id) => { const s = (inst.sites || []).find((x) => Number(x.id) === Number(id)); return s ? (s.shared ? "🤝 wspólna" : userLabelById(s.owner)) : "—"; };
       const rows = Object.keys(stats).sort((a, b) => stats[b].total - stats[a].total).map((k) => `
         <tr><td>${escapeHtml(siteName(k))}</td><td>${escapeHtml(siteOwner(k))}</td>
-        <td><b>${stats[k].total}</b></td><td>${stats[k].per[inst.u1_id] || 0}</td><td>${stats[k].per[inst.u2_id] || 0}</td><td>${stats[k].entries}</td></tr>`).join("");
+        <td><b>${stats[k].total}</b></td>${isSettling(inst) ? `<td>${stats[k].per[inst.u1_id] || 0}</td><td>${stats[k].per[inst.u2_id] || 0}</td>` : ""}<td>${stats[k].entries}</td></tr>`).join("");
       const statsHtml = rows
-        ? `<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Dni robocze</th><th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th><th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        ? `<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><thead><tr style="text-align:left;color:var(--muted);"><th>Budowa</th><th>Właściciel</th><th>Dni robocze</th>${isSettling(inst) ? `<th>${escapeHtml(userLabelById(inst.u1_id))}</th><th>${escapeHtml(userLabelById(inst.u2_id))}</th>` : ""}<th>Wpisów</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<div class="hint">Brak wpisów w wybranym okresie.</div>`;
       box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><b>Dni robocze na budowach</b>
             <span style="display:flex;gap:6px;align-items:center;">
@@ -917,7 +926,7 @@
         .filter((v, idx, arr) => v !== 0 && arr.indexOf(v) === idx);
 
       if (!candidates.length) {
-        sel.innerHTML = `<option value="0">Najpierw wskaż dwie osoby w konfiguracji</option>`;
+        sel.innerHTML = `<option value="0">Najpierw oznacz przynajmniej jedną osobę w konfiguracji</option>`;
         return;
       }
       sel.innerHTML = candidates
@@ -1044,7 +1053,7 @@
       document.getElementById("editEntryId").value = entry.id || "";
       document.getElementById("entryDate").value = entry.date || selectedDateStr;
       refreshTypeOptions();
-      document.getElementById("entryKind").value = entry.type === "solo" ? "alone" : (entry.type === "joint" ? "shared" : (entry.type || "together"));
+      document.getElementById("entryKind").value = entry.type === "solo" ? (isSettling(getActiveInstance()) ? "alone" : "solo") : (entry.type === "joint" ? "shared" : (entry.type || "together"));
       document.getElementById("entryStatus").value = entry.status || "active";
       populateActorSelect(entry.actor_id);
       document.getElementById("entryDays").value = Number(entry.days || 1);
@@ -1178,7 +1187,7 @@
         const code = (appState.diag || {}).pair_code;
         const hint = document.getElementById("adminHint");
         hint.innerHTML = appState.admin_id
-          ? `Administrator ${escapeHtml(userLabelById(appState.admin_id))} dodaje bota do grup i wybiera, kto się rozlicza. Nie musi być jedną z rozliczanych osób.`
+          ? `Administrator ${escapeHtml(userLabelById(appState.admin_id))} dodaje bota do grup i oznacza osoby w grupach. Nie musi być jedną z oznaczonych osób.`
           : `<b>Jak sparować administratora:</b><br>1. Otwórz na Telegramie czat prywatny z botem ${appState.diag && appState.diag.tg_bot ? "@" + escapeHtml(appState.diag.tg_bot) : "(najpierw wpisz token)"}.<br>2. Wyślij mu wiadomość: <b>/start ${code ? escapeHtml(code) : "KOD"}</b><br>Kod (6 cyfr) jest ważny do czasu sparowania ${code ? `— tym razem to: <b style="font-size:1.1rem;letter-spacing:0.1em;">${escapeHtml(code)}</b>` : "i pojawi się tu po uruchomieniu bota"}; widać go też w zakładce System i w logu portu szeregowego.`;
       }
 
@@ -1272,10 +1281,51 @@
       if (inst) inst._open = isOpen;
     }
 
-    function onInstPersonChanged(idx) {
+    // Osoby grupy: wszystkie znane (członkowie grupy i już oznaczone); oznaczyć można jedną albo dwie.
+    function instPeople(inst) {
+      const mem = new Set((inst.members || []).map(Number));
+      const all = (appState.users || []).filter((u) => Number(u.user_id) > 0 && Number(u.user_id) < 9000000000);
+      const ids = all.filter((u) => !mem.size || mem.has(Number(u.user_id))).map((u) => Number(u.user_id));
+      for (const u of [inst.u1_id, inst.u2_id]) if (u && !ids.includes(Number(u))) ids.push(Number(u));
+      return ids;
+    }
+
+    // Ustawienia pracowników są przypisane do miejsca 1/2 — zapisz je z formularza, zanim osoby zmienią miejsca.
+    function syncCrewFromDom(idx) {
       const inst = appState.instances[idx];
-      inst.u1_id = Number(document.getElementById(`inst_${idx}_u1`).value || 0);
-      inst.u2_id = Number(document.getElementById(`inst_${idx}_u2`).value || 0);
+      for (const n of [1, 2]) {
+        const on = document.getElementById(`inst_${idx}_crewon${n}`), def = document.getElementById(`inst_${idx}_cd${n}`);
+        if (on) inst[`crew_on_u${n}`] = on.checked;
+        if (def) inst[`crew_def_u${n}`] = Number(def.value || 0);
+      }
+    }
+    function swapCrewSlots(inst) {
+      [inst.crew_on_u1, inst.crew_on_u2] = [inst.crew_on_u2, inst.crew_on_u1];
+      [inst.crew_def_u1, inst.crew_def_u2] = [inst.crew_def_u2, inst.crew_def_u1];
+    }
+
+    function onInstPersonMarked(idx, uid, on) {
+      const inst = appState.instances[idx];
+      uid = Number(uid);
+      syncCrewFromDom(idx);
+      if (on) {
+        if (!Number(inst.u1_id)) inst.u1_id = uid;
+        else if (!Number(inst.u2_id)) inst.u2_id = uid;
+        else showToast("Można oznaczyć najwyżej dwie osoby. Odznacz inną.");
+      } else if (Number(inst.u1_id) === uid) {
+        inst.u1_id = Number(inst.u2_id) || 0; inst.u2_id = 0; // jedyna osoba zawsze jest pierwsza
+        swapCrewSlots(inst);
+      } else if (Number(inst.u2_id) === uid) {
+        inst.u2_id = 0;
+      }
+      renderInstancesEditor();
+    }
+
+    function onInstPeopleSwap(idx) {
+      const inst = appState.instances[idx];
+      syncCrewFromDom(idx);
+      [inst.u1_id, inst.u2_id] = [inst.u2_id, inst.u1_id];
+      swapCrewSlots(inst);
       renderInstancesEditor();
     }
 
@@ -1316,7 +1366,7 @@
         const usedIds = new Set(insts.filter((i) => i.group_id).map((i) => Number(i.group_id)));
         const free = (appState.groups || []).filter((g) => !usedIds.has(Number(g.id)));
         const hint = document.getElementById("instancesHint");
-        if (hint) hint.innerHTML = `<b>Jak dodać kolejną grupę?</b> 1) Dodaj bota do nowej grupy na Telegramie. 2) Napisz w niej <b>/start</b>. 3) Naciśnij „🔄 Odśwież z Telegramu” — pojawi się tu nowa karta do skonfigurowania (wybierz grupę i dwie osoby, potem „Zapisz”). Obecnie: ${usedIds.size} z ${Math.min(20, usedIds.size + free.length)} znanych grup skonfigurowanych` +
+        if (hint) hint.innerHTML = `<b>Jak dodać kolejną grupę?</b> 1) Dodaj bota do nowej grupy na Telegramie. 2) Napisz w niej <b>/start</b>. 3) Naciśnij „🔄 Odśwież z Telegramu” — pojawi się tu nowa karta do skonfigurowania (wybierz grupę i oznacz osoby, potem „Zapisz”). Obecnie: ${usedIds.size} z ${Math.min(20, usedIds.size + free.length)} znanych grup skonfigurowanych` +
           (free.length ? `; czeka na konfigurację: ${free.map((g) => escapeHtml(g.title || String(g.id))).join(", ")}.` : ".") + ` Maksymalnie 20 grup.`;
       }
       if (instSlots() === 0) {
@@ -1331,14 +1381,27 @@
           return `<label class="day-toggle"><input type="checkbox" id="inst_${idx}_day_${dl.d}" ${checked} />${dl.name}</label>`;
         }).join("");
         const title = inst.group_id ? (groupTitleById(inst.group_id) || inst.name || "Grupa") : "Nowa grupa";
-        const ready = inst.group_id && inst.u1_id && inst.u2_id;
+        const ready = inst.group_id && inst.u1_id;
+        const settling = isSettling(inst);
         const hint = !inst.group_id
           ? "Wybierz grupę, do której należy bot. Jeśli jej nie widać – dodaj bota do grupy i napisz tam /start."
-          : (ready ? "Rozliczają się dwie osoby."
-                   : `Wskaż dwie osoby z grupy (bot zna ich: ${(inst.members || []).length}). Kolejne pojawią się, gdy się odezwą.`);
+          : (settling ? "Rozliczają się dwie osoby."
+            : (ready ? "Oznaczona jedna osoba: wpisy, budowy i statystyki działają bez rozliczania."
+                     : `Oznacz osobę z grupy (bot zna ich: ${(inst.members || []).length}). Kolejne pojawią się, gdy się odezwą.`));
         const dis = inst.group_id ? "" : "disabled";
         const open = inst._open === undefined ? !ready : inst._open;
-        const pairTxt = ready ? `${escapeHtml(userLabelById(inst.u1_id) || "?")} + ${escapeHtml(userLabelById(inst.u2_id) || "?")} · ${escapeHtml(inst.prompt_time || "20:00")}` : "";
+        const pairTxt = ready ? `${[inst.u1_id, inst.u2_id].filter(Boolean).map((u) => escapeHtml(userLabelById(u) || "?")).join(" + ")} · ${escapeHtml(inst.prompt_time || "20:00")}` : "";
+        const peopleRows = instPeople(inst).map((uid) => {
+          const slot = Number(inst.u1_id) === uid ? 1 : (Number(inst.u2_id) === uid ? 2 : 0);
+          const limit = !slot && settling; // dwie osoby już oznaczone: kolejnej nie da się zaznaczyć
+          return `<label class="person-row ${slot ? "marked" : ""}">${avImg(uid, 30)}<span class="pr-name">${escapeHtml(userLabelById(uid) || "ID " + uid)}</span>${slot && settling ? `<span class="inst-badge ok">${slot}</span>` : ""}<input type="checkbox" ${slot ? "checked" : ""} ${limit || !inst.group_id ? "disabled" : ""} onchange="onInstPersonMarked(${idx}, ${uid}, this.checked)" /><span class="pr-mark">Oznacz</span></label>`;
+        }).join("") || `<div class="hint">Bot nie zna jeszcze nikogo z tej grupy. Niech każdy napisze tam cokolwiek (np. /id).</div>`;
+        const crewCol = (n, uid) => !uid ? "" : `
+                  <div class="person-col">
+                    <b>${avImg(uid, 24)} ${escapeHtml(userLabelById(uid))}</b>
+                    <label class="check"><input type="checkbox" id="inst_${idx}_crewon${n}" ${inst[`crew_on_u${n}`] ? "checked" : ""} ${dis} /><span>Pytaj o pracowników przy wpisie</span></label>
+                    <div class="field" style="margin:0;"><label for="inst_${idx}_cd${n}">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd${n}" value="${Number(inst[`crew_def_u${n}`] || 0)}" ${dis} /></div>
+                  </div>`;
         return `
           <details class="instance-card" ${open ? "open" : ""} ontoggle="onInstToggle(${idx}, this.open)">
             <summary class="inst-sum">
@@ -1360,21 +1423,12 @@
               </section>
 
               <section class="isec">
-                <h4>Osoby rozliczane</h4>
-                <div class="pair-cols">
-                  <div class="person-col">
-                    <label for="inst_${idx}_u1">Osoba rozliczana nr 1</label>
-                    <div class="person-pick">${avImg(inst.u1_id, 30)}<select id="inst_${idx}_u1" ${dis} onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u1_id, inst.members)}</select></div>
-                    <label class="check"><input type="checkbox" id="inst_${idx}_crewon1" ${inst.crew_on_u1 ? "checked" : ""} ${dis} /><span>Pytaj o pracowników przy wpisie</span></label>
-                    <div class="field" style="margin:0;"><label for="inst_${idx}_cd1">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd1" value="${Number(inst.crew_def_u1 || 0)}" ${dis} /></div>
-                  </div>
-                  <div class="person-col">
-                    <label for="inst_${idx}_u2">Osoba rozliczana nr 2</label>
-                    <div class="person-pick">${avImg(inst.u2_id, 30)}<select id="inst_${idx}_u2" ${dis} onchange="onInstPersonChanged(${idx})">${buildUserOptionsHtml(inst.u2_id, inst.members)}</select></div>
-                    <label class="check"><input type="checkbox" id="inst_${idx}_crewon2" ${inst.crew_on_u2 ? "checked" : ""} ${dis} /><span>Pytaj o pracowników przy wpisie</span></label>
-                    <div class="field" style="margin:0;"><label for="inst_${idx}_cd2">Domyślnie pracowników</label><input type="number" min="0" max="9" step="1" id="inst_${idx}_cd2" value="${Number(inst.crew_def_u2 || 0)}" ${dis} /></div>
-                  </div>
-                </div>
+                <h4>Osoby w grupie</h4>
+                <div class="hint" style="margin:0 0 8px;">Oznacz jedną osobę (wpisy i statystyki bez rozliczania) albo dwie (dodatkowo bilans i rozliczanie). Najwyżej dwie.</div>
+                <input type="hidden" id="inst_${idx}_u1" value="${Number(inst.u1_id || 0)}" /><input type="hidden" id="inst_${idx}_u2" value="${Number(inst.u2_id || 0)}" />
+                <div class="people-list">${peopleRows}</div>
+                ${settling ? `<div style="margin-top:8px;"><button type="button" onclick="onInstPeopleSwap(${idx})" title="Zmienia znak bilansu: dodatni = osoba 1 ma do odpracowania">⇄ Zamień kolejność (osoba 1 ↔ 2)</button></div>` : ""}
+                <div class="pair-cols" style="margin-top:10px;">${crewCol(1, inst.u1_id)}${crewCol(2, inst.u2_id)}</div>
               </section>
 
               <section class="isec">
@@ -1382,14 +1436,16 @@
                 <div class="row2">
                   <div class="field" style="margin:0;">
                     <label for="inst_${idx}_init">Bilans początkowy (dni)</label>
-                    <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis} />
+                    <input type="number" step="1" min="-999" max="999" id="inst_${idx}_init" value="${Number(inst.initial_balance || 0)}" ${dis || (settling ? "" : "disabled")} />
                   </div>
                   <div class="field" style="margin:0;">
                     <label for="inst_${idx}_ba">Powiadom grupę przy bilansie (dni)</label>
-                    <input type="number" min="0" max="999" step="1" id="inst_${idx}_ba" value="${Number(inst.balance_alert || 0)}" ${dis} />
+                    <input type="number" min="0" max="999" step="1" id="inst_${idx}_ba" value="${Number(inst.balance_alert || 0)}" ${dis || (settling ? "" : "disabled")} />
                   </div>
                 </div>
-                <div class="hint" style="margin:6px 0 0;">Bilans dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje${forW("o")}${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}. Powiadomienie: 0 = wyłączone.</div>
+                ${settling
+                  ? `<div class="hint" style="margin:6px 0 0;">Bilans dodatni: ${escapeHtml(userLabelById(inst.u1_id) || "osoba 1")} odpracowuje${forW("o")}${escapeHtml(userLabelById(inst.u2_id) || "osoba 2")}. Powiadomienie: 0 = wyłączone.</div>`
+                  : `<div class="hint" style="margin:6px 0 0;">Rozliczanie włączy się po oznaczeniu drugiej osoby. Do tego czasu bilansu nie ma, a wpisy, budowy i statystyki działają normalnie.</div>`}
               </section>
 
               <section class="isec">

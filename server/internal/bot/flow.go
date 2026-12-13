@@ -16,7 +16,10 @@ func inlineOf(pairs [][2]string) tg.Inline {
 	return tg.Inline{row}
 }
 
-func (b *Bot) typeKb() tg.Inline {
+func (b *Bot) typeKb(st *core.Instance) tg.Inline {
+	if !st.Settling() { // jedna osoba: bez „Razem”, „Sam, dla …” i wspólnej budowy — od razu zwykły wpis
+		return tg.Inline{{{Text: "➕ Dodaj wpis", Data: "e:i"}}}
+	}
 	return tg.Inline{
 		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla …", Data: "e:o"}},
 		{{Text: "🤝 Wspólna budowa", Data: "e:j"}},
@@ -24,8 +27,8 @@ func (b *Bot) typeKb() tg.Inline {
 }
 
 // menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innego dnia.
-func (b *Bot) menuKb() tg.Inline {
-	return append(b.typeKb(), []tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inny dzień", Data: "e:d"}})
+func (b *Bot) menuKb(st *core.Instance) tg.Inline {
+	return append(b.typeKb(st), []tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inny dzień", Data: "e:d"}})
 }
 
 // maxBackDays — jak daleko wstecz można dopisać wpis z poziomu bota.
@@ -48,16 +51,16 @@ func (b *Bot) dayPickerKb(st *core.Instance) tg.Inline {
 }
 
 // reminderKb — menu z przypomnienia: jak zwykłe menu plus „Dziś bez pracy” (wyłącza dalsze przypomnienia i wpis automatyczny na dziś).
-func (b *Bot) reminderKb() tg.Inline {
-	return append(b.menuKb(), []tg.Button{{Text: "🚫 Dziś bez pracy", Data: "e:x"}})
+func (b *Bot) reminderKb(st *core.Instance) tg.Inline {
+	return append(b.menuKb(st), []tg.Button{{Text: "🚫 Dziś bez pracy", Data: "e:x"}})
 }
 
 func (b *Bot) sendReminder(st *core.Instance, text string) {
-	b.send(st.GroupID, text, b.reminderKb())
+	b.send(st.GroupID, text, b.reminderKb(st))
 }
 
 func (b *Bot) sendMenu(st *core.Instance, text string) {
-	b.send(st.GroupID, text, b.menuKb())
+	b.send(st.GroupID, text, b.menuKb(st))
 }
 
 func (b *Bot) crewDefault(st *core.Instance, uid int64) uint8 {
@@ -293,11 +296,15 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID string) {
 	a := b.awFor(st, from)
 	if a == nil {
-		b.answer(cbID, "Wpisy dodają tylko osoby rozliczane w tej grupie.")
+		b.answer(cbID, "Wpisy dodają tylko oznaczone osoby w tej grupie.")
 		return
 	}
-	if st.U1ID == 0 || st.U2ID == 0 {
-		b.answer(cbID, "Najpierw trzeba wskazać dwie osoby rozliczane.")
+	if !st.HasPeople() {
+		b.answer(cbID, "Najpierw oznacz przynajmniej jedną osobę.")
+		return
+	}
+	if !st.Settling() && (kind == 's' || kind == 'o' || kind == 'j') {
+		b.answer(cbID, "To działa dopiero, gdy oznaczone są dwie osoby.")
 		return
 	}
 	today := b.today()
@@ -341,8 +348,8 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 // (typ, osoba, budowa, pracownicy), bez dalszych pytań.
 func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid int64) {
 	a := b.awFor(st, from)
-	if a == nil || st.U1ID == 0 || st.U2ID == 0 {
-		b.answer(cbID, "Wpisy dodają tylko osoby rozliczane w tej grupie.")
+	if a == nil || !st.HasPeople() {
+		b.answer(cbID, "Wpisy dodają tylko oznaczone osoby w tej grupie.")
 		return
 	}
 	if a.active && (a.fixingYesterday || a.customDate) { // trwa poprawka wpisu z innego dnia — nie nadpisuj jej
@@ -353,7 +360,7 @@ func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid in
 	for i := len(st.Entries) - 1; i >= 0; i-- {
 		e := &st.Entries[i]
 		if e.ActorID == from && e.Status == core.StatusActive && !e.AutoPending &&
-			(e.Type == core.TypeTogether || e.Type == core.TypeAlone || e.Type == core.TypeSolo || e.Type == core.TypeJoint) {
+			(e.Type == core.TypeSolo || (st.Settling() && (e.Type == core.TypeTogether || e.Type == core.TypeAlone || e.Type == core.TypeJoint))) {
 			last = e
 			break
 		}
@@ -407,8 +414,8 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 
 	if data == "e:d" { // wpis za inny dzień
 		a := b.awFor(st, from)
-		if a == nil || st.U1ID == 0 || st.U2ID == 0 {
-			b.answer(cq.ID, "Wpisy dodają tylko osoby rozliczane w tej grupie.")
+		if a == nil || !st.HasPeople() {
+			b.answer(cq.ID, "Wpisy dodają tylko oznaczone osoby w tej grupie.")
 			return
 		}
 		kb := b.dayPickerKb(st)
@@ -422,8 +429,8 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 	if data == "e:x" { // dziś bez pracy: koniec przypomnień i bez wpisu automatycznego
-		if st.U1ID == 0 || st.U2ID == 0 || !st.IsParticipant(from) {
-			b.answer(cq.ID, "Tylko osoby rozliczane w tej grupie.")
+		if !st.HasPeople() || !st.IsParticipant(from) {
+			b.answer(cq.ID, "Tylko oznaczone osoby w tej grupie.")
 			return
 		}
 		st.RemindedT, st.RemindedT1, st.AutoT2Done = true, true, true
@@ -530,18 +537,21 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 				st.U2ID = pick
 			}
 		}
-		if st.U1ID != 0 && st.U2ID != 0 {
-			b.recalc(st)
-		}
+		done := st.U1ID != 0 && (st.U2ID != 0 || arg == "g") // jedna osoba wystarczy: przycisk „Gotowe”
+		b.recalc(st)
 		b.save(st)
-		b.goBg(b.SyncCommands) // menu „/” zależy od wybranej pary
+		b.goBg(b.SyncCommands) // menu „/” zależy od liczby oznaczonych osób
 		var txt string
 		var kb tg.Inline
-		if st.U1ID != 0 && st.U2ID != 0 {
+		switch {
+		case st.Settling():
 			txt = "✅ Rozliczają się: " + b.name(st.U1ID) + " i " + b.name(st.U2ID) + ".\nPrzypomnienia przychodzą o " + st.PromptTime + " w dni robocze — godzinę i dni zmienisz w panelu: " + b.PanelURL
 			kb = tg.Inline{{{Text: "Zmień wybór", Data: "p:r"}}}
-		} else {
-			txt = "Kto się rozlicza? Wybierz dwie osoby (najpierw pierwszą, potem drugą)."
+		case done:
+			txt = "✅ Oznaczona osoba: " + b.name(st.U1ID) + ". Wpisy, budowy i statystyki działają bez rozliczania; bilans włączy się, gdy oznaczysz drugą osobę.\nPrzypomnienia przychodzą o " + st.PromptTime + " w dni robocze — godzinę i dni zmienisz w panelu: " + b.PanelURL
+			kb = tg.Inline{{{Text: "Zmień wybór", Data: "p:r"}}}
+		default:
+			txt = "Kogo oznaczyć? Wybierz jedną osobę (praca bez rozliczania) albo dwie (z rozliczaniem; najpierw pierwszą, potem drugą)."
 			if st.U1ID != 0 {
 				txt += "\nPierwsza: " + b.name(st.U1ID)
 			}
@@ -550,9 +560,12 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 					kb = append(kb, []tg.Button{{Text: b.name(m), Data: "p:" + strconv.FormatInt(m, 10)}})
 				}
 			}
+			if st.U1ID != 0 {
+				kb = append(kb, []tg.Button{{Text: "✅ Gotowe (tylko " + b.name(st.U1ID) + ")", Data: "p:g"}})
+			}
 		}
 		b.answer(cq.ID, "")
-		if arg == "r" || (st.U1ID != 0 && st.U2ID != 0) { // klawiatura pod polem wpisywania zależy od wybranej pary
+		if arg == "r" || done { // klawiatura pod polem wpisywania zależy od liczby oznaczonych osób
 			b.sendWithReplyKb(st, "📋 Menu Brygadzisty zaktualizowane.")
 		}
 		b.edit(chat, mid, txt, kb)
@@ -569,7 +582,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			core.ApprovePendingAutos(st, today)
 			b.save(st)
 			b.answer(cq.ID, "")
-			b.edit(chat, mid, "Zatwierdziłem wczorajsze wpisy automatyczne. Co wpisać za dziś?", b.menuKb())
+			b.edit(chat, mid, "Zatwierdziłem wczorajsze wpisy automatyczne. Co wpisać za dziś?", b.menuKb(st))
 			return
 		}
 		var pe *core.Entry
@@ -586,7 +599,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		*a = await{active: true, step: awType, fixingYesterday: true, actor: from, targetEntryID: pe.ID, targetDate: pe.Date, promptMsg: mid}
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", b.typeKb())
+		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", b.typeKb(st))
 		return
 	}
 
@@ -630,7 +643,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		a.targetDate, a.customDate, a.step = d, true, awType
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", b.typeKb())
+		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", b.typeKb(st))
 		return
 	case strings.HasPrefix(data, "o:") && a.step == awForWhom:
 		if data == "o:o" {

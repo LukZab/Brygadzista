@@ -26,7 +26,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	case "/nowa_budowa":
 		a := b.awFor(st, uid)
 		if a == nil {
-			b.send(st.GroupID, "Budowy dodają tylko osoby rozliczane w tej grupie.", nil)
+			b.send(st.GroupID, "Budowy dodają tylko oznaczone osoby w tej grupie.", nil)
 			return
 		}
 		*a = await{active: true, step: awNewSite, actor: uid}
@@ -45,24 +45,33 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			b.send(st.GroupID, "Uczestników rozliczenia wybiera administrator.", nil)
 			return
 		}
-		if len(st.Members) < 2 {
-			b.send(st.GroupID, "Widzę na razie: "+b.membersText(st)+". Niech każda osoba z tej grupy napisze tu cokolwiek (np. /id), żebym ją poznał, i spróbuj ponownie.", nil)
+		if len(st.Members) < 1 {
+			b.send(st.GroupID, "Nie widzę jeszcze nikogo. Niech każda osoba z tej grupy napisze tu cokolwiek (np. /id), żebym ją poznał, i spróbuj ponownie.", nil)
 			return
 		}
 		st.U1ID, st.U2ID = 0, 0
-		b.goBg(b.SyncCommands) // bez pary menu „/” jest krótsze
+		b.recalc(st)
+		b.save(st)
+		b.goBg(b.SyncCommands) // bez oznaczonych osób menu „/” jest krótsze
 		var kb tg.Inline
 		for _, m := range st.Members {
 			kb = append(kb, []tg.Button{{Text: b.name(m), Data: "p:" + strconv.FormatInt(m, 10)}})
 		}
-		b.send(st.GroupID, "Kto się rozlicza? Wybierz dwie osoby (najpierw pierwszą, potem drugą).", kb)
+		b.send(st.GroupID, "Kogo oznaczyć? Wybierz jedną osobę (praca bez rozliczania) albo dwie (z rozliczaniem; najpierw pierwszą, potem drugą).", kb)
 		return
 	}
 
-	if st.U1ID == 0 || st.U2ID == 0 {
+	if !st.HasPeople() {
 		switch cmd {
 		case "/bilans", "/rozlicz", "/nowy_wpis", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki":
-			b.send(st.GroupID, "Nie wiem jeszcze, które dwie osoby się rozliczają. Widzę tu: "+b.membersText(st)+".\nAdministrator może to ustawić komendą /wybierz_osoby albo w panelu: "+b.PanelURL, nil)
+			b.send(st.GroupID, "Nie wiem jeszcze, kogo oznaczyć. Widzę tu: "+b.membersText(st)+".\nAdministrator może oznaczyć jedną lub dwie osoby komendą /wybierz_osoby albo w panelu: "+b.PanelURL, nil)
+			return
+		}
+	}
+	if !st.Settling() {
+		switch cmd {
+		case "/bilans", "/rozlicz", "/bilans_poczatkowy":
+			b.send(st.GroupID, "Rozliczanie włączy się, gdy administrator oznaczy drugą osobę (/wybierz_osoby albo panel: "+b.PanelURL+"). Do tego czasu działają wpisy, budowy i statystyki bez bilansu.", nil)
 			return
 		}
 	}
@@ -70,7 +79,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	switch cmd {
 	case "/nowy_wpis":
 		if !participant {
-			b.send(st.GroupID, "Wpisy dodają tylko osoby rozliczane w tej grupie ("+b.name(st.U1ID)+" i "+b.name(st.U2ID)+").", nil)
+			b.send(st.GroupID, "Wpisy dodają tylko oznaczone osoby w tej grupie ("+b.peopleText(st)+").", nil)
 			return
 		}
 		b.sendMenu(st, b.name(uid)+", co wpisać za dzisiaj?")
@@ -114,20 +123,24 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	case "/lista_budow":
 		t := "🏗 Budowy"
 		owners := []int64{0} // 0 = budowy wspólne; osoby tylko wybrane (gdy ich nie ma, nie powtarzamy sekcji wspólnych)
-		for _, o := range []int64{st.U1ID, st.U2ID} {
-			if o != 0 {
-				owners = append(owners, o)
-			}
+		for _, o := range st.Participants() {
+			owners = append(owners, o)
+		}
+		if st.HasPeople() && !st.Settling() { // jedna osoba: jedna lista, bez podziału na właścicieli i budowy wspólne
+			owners = []int64{-1}
 		}
 		for _, o := range owners {
-			if o == 0 {
+			switch {
+			case o == -1:
+				t += "\n"
+			case o == 0:
 				t += "\n\n🤝 Wspólne:"
-			} else {
+			default:
 				t += "\n\n" + b.name(o) + ":"
 			}
 			any := false
 			for _, s := range st.Sites {
-				if (o == 0 && s.Shared) || (o != 0 && !s.Shared && s.OwnerID == o) {
+				if o == -1 || (o == 0 && s.Shared) || (o > 0 && !s.Shared && s.OwnerID == o) {
 					t += "\n• " + s.Name + noteSiteSuffix(st, s.ID)
 					any = true
 				}
@@ -136,8 +149,8 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 				t += "\n(brak)"
 			}
 		}
-		if st.U1ID == 0 || st.U2ID == 0 {
-			t += "\n\n(Budowy poszczególnych osób pojawią się po wybraniu osób rozliczanych: /wybierz_osoby.)"
+		if !st.HasPeople() {
+			t += "\n\n(Budowy poszczególnych osób pojawią się po oznaczeniu osoby: /wybierz_osoby.)"
 		}
 		b.send(st.GroupID, t+"\n\nNową budowę dodasz komendą /nowa_budowa (przycisk 🏗 Budowy → ➕ Nowa) albo przy dodawaniu wpisu.", nil)
 	case "/ostatni_wpis":
@@ -301,6 +314,17 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 			b.send(st.GroupID, "Napisz nazwę budowy albo /anuluj.", nil)
 			return
 		}
+		if !st.Settling() { // jedna osoba: budowa zawsze jej, bez pytania „czyja”
+			s := st.GetOrCreateSite(a.actor, name)
+			*a = await{}
+			if s == nil {
+				b.send(st.GroupID, "Nie udało się dodać budowy (pusta nazwa albo osiągnięto limit).", nil)
+				return
+			}
+			b.save(st)
+			b.send(st.GroupID, "✅ Dodano budowę: "+s.Name+". Będzie dostępna przy kolejnych wpisach.", nil)
+			return
+		}
 		a.pendingNewSite, a.step = name, awNewSiteKind
 		b.prompt(st, a, "Budowa „"+name+"” — czyja?", tg.Inline{
 			{{Text: "👤 Moja (" + b.name(a.actor) + ")", Data: "b:m"}, {Text: "🤝 Wspólna", Data: "b:w"}},
@@ -317,10 +341,13 @@ func (b *Bot) adminOverview() string {
 	for _, st := range b.sortedInstances() {
 		any = true
 		s += "• " + b.groupLabel(st) + "\n"
-		if st.U1ID != 0 && st.U2ID != 0 {
+		switch {
+		case st.Settling():
 			s += "  rozliczają się: " + b.name(st.U1ID) + " i " + b.name(st.U2ID) + ", bilans: " + b.balanceText(st) + "\n"
-		} else {
-			s += "  nie wybrano jeszcze osób rozliczanych (w grupie: /wybierz_osoby)\n"
+		case st.HasPeople():
+			s += "  oznaczona osoba: " + b.name(st.U1ID) + " (bez rozliczania)\n"
+		default:
+			s += "  nie oznaczono jeszcze osób (w grupie: /wybierz_osoby)\n"
 		}
 	}
 	if !any {
