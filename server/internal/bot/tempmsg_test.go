@@ -121,3 +121,14 @@ func TestMenuMessageKept(t *testing.T) {
 		t.Fatal("poprzednia wiadomość z klawiaturą powinna zostać skasowana po wysłaniu nowej")
 	}
 }
+
+// Każda odpowiedź na komendę bez własnych przycisków ma „Zamknij”, który kasuje wiadomość.
+func TestCommandReplyHasClose(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.say(annaI, "/lista_budow")
+	id := e.api.last().id
+	e.clickLast(annaI, "✖ Zamknij")
+	if !wasDeleted(e, id) {
+		t.Fatal("lista budów powinna mieć działające „Zamknij”")
+	}
+}

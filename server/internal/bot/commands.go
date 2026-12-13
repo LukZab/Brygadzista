@@ -13,6 +13,10 @@ import (
 )
 
 func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) {
+	// Każda odpowiedź na komendę bez własnych przycisków dostaje „✖ Zamknij” (kasuje wiadomość z czatu).
+	prev := b.closeChat
+	b.closeChat = st.GroupID
+	defer func() { b.closeChat = prev }()
 	participant := st.IsParticipant(uid)
 	admin := uid == b.cfg.AdminID
 

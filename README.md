@@ -341,6 +341,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.17.2
+Każda odpowiedź bota na komendę, która nie ma własnych przycisków (lista budów, bilans, wyniki, komunikaty), ma „✖ Zamknij”, który kasuje wiadomość z czatu.
+
 ### 2.17.1
 Menu: przyciski w „⋯ Więcej” i „🏗 Budowy” są w osobnych wierszach (tekst się nie obcina); wiadomość z klawiaturą (`/menu`) nie jest już kasowana (skasowana mogła zabrać klawiaturę — kasowana jest dopiero poprzednia); „📍 Nawiguj do budowy” zadaje pytanie „Dokąd nawigować?” z „Anuluj”, a po wyborze edytuje je w odpowiedź z adresem i linkiem, która zostaje w czacie (przy jednej budowie z adresem od razu odpowiedź); pod zapisanym wpisem nie ma już przycisku „↩️ Cofnij” (cofanie: „⋯ Więcej” albo `/cofnij_wpis`). Teksty bota nie podpowiadają już komend tam, gdzie są przyciski (puste listy, błędy kroków, zduplikowany wpis, dzień wolny, próg bilansu).
 
