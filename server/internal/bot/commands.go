@@ -104,7 +104,13 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.send(st.GroupID, fmt.Sprintf("Ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
 	case "/lista_budow":
 		t := "🏗 Budowy"
-		for _, o := range []int64{0, st.U1ID, st.U2ID} {
+		owners := []int64{0} // 0 = budowy wspólne; osoby tylko wybrane (gdy ich nie ma, nie powtarzamy sekcji wspólnych)
+		for _, o := range []int64{st.U1ID, st.U2ID} {
+			if o != 0 {
+				owners = append(owners, o)
+			}
+		}
+		for _, o := range owners {
 			if o == 0 {
 				t += "\n\n🤝 Wspólne:"
 			} else {
@@ -120,6 +126,9 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			if !any {
 				t += "\n(brak)"
 			}
+		}
+		if st.U1ID == 0 || st.U2ID == 0 {
+			t += "\n\n(Budowy poszczególnych osób pojawią się po wybraniu osób rozliczanych: /wybierz_osoby.)"
 		}
 		b.send(st.GroupID, t+"\n\nNową budowę dodasz komendą /nowa_budowa (przycisk 🏗 Budowy → ➕ Nowa) albo przy dodawaniu wpisu.", nil)
 	case "/ostatni_wpis":
