@@ -52,7 +52,7 @@ func (b *Bot) apiSkipToday(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if st.U1ID == 0 || st.U2ID == 0 {
-		fail(w, 409, pairNeededMsg)
+		fail(w, 409, "najpierw wybierz dwie osoby rozliczane")
 		return
 	}
 	st.RemindedT, st.RemindedT1, st.AutoT2Done = true, true, true

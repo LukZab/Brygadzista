@@ -450,7 +450,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if all := names("all_group_chats:0:0"); all != "anuluj,id" {
+	if all := names("all_group_chats:0:0"); all != "zaplanuj_dzien,plan_dni,anuluj,id" {
 		t.Fatalf("menu domyślne grupy (obcy): %s", all)
 	}
 	group := names(fmt.Sprintf("chat_member:%d:%d", gid, annaI))
@@ -489,7 +489,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 		adm = append(adm, c.Command)
 	}
 	e.api.mu.Unlock()
-	if got := strings.Join(adm, ","); got != "pomoc,menu,anuluj,id,wybierz_osoby,bilans_poczatkowy,odswiez_dane" {
+	if got := strings.Join(adm, ","); got != "zaplanuj_dzien,plan_dni,pomoc,menu,anuluj,id,wybierz_osoby,bilans_poczatkowy,odswiez_dane" {
 		t.Fatalf("menu admina bez pary: %s", got)
 	}
 	if strings.Contains(strings.Join(adm, ","), "nowy_wpis") {

@@ -61,7 +61,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 
 	if st.U1ID == 0 || st.U2ID == 0 {
 		switch cmd {
-		case "/bilans", "/rozlicz", "/nowy_wpis", "/zaplanuj_dzien", "/plan_dni", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki":
+		case "/bilans", "/rozlicz", "/nowy_wpis", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki":
 			b.send(st.GroupID, "Nie wiem jeszcze, które dwie osoby się rozliczają. Widzę tu: "+b.membersText(st)+".\nAdministrator może to ustawić komendą /wybierz_osoby albo w panelu: "+b.PanelURL, nil)
 			return
 		}

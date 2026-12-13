@@ -172,21 +172,40 @@ func TestPlanDayReminderRetriedAfterFailedSend(t *testing.T) {
 	}
 }
 
-func TestPlanDayPanelNeedsPair(t *testing.T) {
+func TestPlanDayWorksWithoutPair(t *testing.T) {
 	e := newEnv(t)
 	e.priv(admin, "/start 123456")
 	e.say(admin, "/start")
-	code, _, _ := e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-17", "title": "X"})
-	if code != 409 {
-		t.Fatalf("bez pary: %d", code)
+	st := e.b.inst[gid]
+	if st.U1ID != 0 || st.U2ID != 0 {
+		t.Fatal("grupa bez pary")
 	}
-	if code, _, _ = e.http("GET", "/api/event/preview?group_id="+strconv.FormatInt(gid, 10)+"&date=2026-12-17", nil); code != 409 {
+	// panel: dodanie i podgląd bez wybranej pary
+	if code, _, _ := e.http("GET", "/api/event/preview?group_id="+strconv.FormatInt(gid, 10)+"&date=2026-12-17", nil); code != 200 {
 		t.Fatalf("podgląd bez pary: %d", code)
 	}
-	st := e.b.inst[gid]
-	st.Events = []core.Event{{ID: 1, Date: "2026-12-17", Title: "Stare"}}
-	if code, _, _ = e.http("POST", "/api/event", map[string]any{"group_id": gid, "id": 1, "date": "2026-12-18", "title": "Nowe"}); code != 200 {
-		t.Fatalf("edycja istniejącego bez pary: %d", code)
+	if code, _, _ := e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-17", "title": "Odbiór"}); code != 200 || len(st.Events) != 1 {
+		t.Fatalf("dodanie bez pary: %d", code)
+	}
+	// bot: przypomnienie wychodzi mimo braku pary, a pytania o wpis nie ma
+	e.now = time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	found := false
+	for _, l := range e.api.log {
+		if strings.Contains(l.text, "Przypomnienie — za 3 dni robocze") {
+			found = true
+		}
+		if strings.Contains(l.text, "Jak minął") {
+			t.Fatal("bez pary bot nie pyta o wpis")
+		}
+	}
+	if !found {
+		t.Fatal("brak przypomnienia o wydarzeniu w grupie bez pary")
+	}
+	// komendy planu dni działają bez pary
+	e.say(admin, "/plan_dni")
+	if !strings.Contains(e.api.lastText(), "Odbiór") {
+		t.Fatalf("/plan_dni bez pary: %q", e.api.lastText())
 	}
 }
 
