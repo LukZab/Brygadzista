@@ -107,7 +107,7 @@ func TestNotebookFlow(t *testing.T) {
 }
 
 func TestNotebookMenuAndKeyboard(t *testing.T) {
-	for _, c := range commandsFor(scopeMember, false, true) {
+	for _, c := range commandsFor(scopeMember, 0, true) {
 		if c.Command == "nowa_notatka" {
 			goto ok
 		}

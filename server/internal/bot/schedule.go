@@ -38,7 +38,7 @@ func (b *Bot) CheckSchedule() {
 		if nowMin >= parseHM(st.PromptTime) {
 			b.sendEventReminders(st, today)
 		}
-		if st.U1ID == 0 || st.U2ID == 0 {
+		if !st.HasPeople() { // wystarczy jedna oznaczona osoba; rozliczanie nie jest potrzebne do pytania o dzień
 			continue
 		}
 		if st.LastSchedDate != today {
@@ -78,7 +78,7 @@ func (b *Bot) CheckSchedule() {
 		t1 := min(tMin+60, 1437)
 		tAuto := min(tMin+120, 1439)
 		m1 := !core.UserCovered(st, today, st.U1ID)
-		m2 := !core.UserCovered(st, today, st.U2ID)
+		m2 := st.U2ID != 0 && !core.UserCovered(st, today, st.U2ID)
 
 		switch {
 		case !st.AutoT2Done && nowMin >= tAuto:

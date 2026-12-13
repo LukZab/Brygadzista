@@ -44,8 +44,13 @@ func (b *Bot) periodSummary(st *core.Instance, from, to string) (text string, ok
 	if total == 0 {
 		return "", false
 	}
-	txt := fmt.Sprintf("Wpisów: %d (razem: %d, wspólna budowa: %d, sam dla drugiego: %d, solo: %d)\nZmiana bilansu w okresie: %s\nBilans teraz: %s",
-		total, together, joint, alone, solo, plusMinus(delta), b.balanceText(st))
+	var txt string
+	if st.Settling() {
+		txt = fmt.Sprintf("Wpisów: %d (razem: %d, wspólna budowa: %d, sam dla drugiego: %d, solo: %d)\nZmiana bilansu w okresie: %s\nBilans teraz: %s",
+			total, together, joint, alone, solo, plusMinus(delta), b.balanceText(st))
+	} else {
+		txt = fmt.Sprintf("Wpisów: %d", total)
+	}
 	if rows := core.StatsRange(st, from, to); len(rows) > 0 {
 		txt += "\n\n🏗 Dni robocze na budowach:"
 		all := 0
@@ -55,7 +60,11 @@ func (b *Bot) periodSummary(st *core.Instance, from, to string) (text string, ok
 			if s := st.FindSite(r.SiteID); s != nil {
 				name = s.Name
 			}
-			txt += fmt.Sprintf("\n• %s — %d (%s: %d, %s: %d)", name, r.Total, b.name(st.U1ID), r.P1, b.name(st.U2ID), r.P2)
+			if st.Settling() {
+				txt += fmt.Sprintf("\n• %s — %d (%s: %d, %s: %d)", name, r.Total, b.name(st.U1ID), r.P1, b.name(st.U2ID), r.P2)
+			} else {
+				txt += fmt.Sprintf("\n• %s — %d", name, r.Total)
+			}
 		}
 		txt += fmt.Sprintf("\nRazem: %d", all)
 	}

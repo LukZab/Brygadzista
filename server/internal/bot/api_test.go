@@ -140,7 +140,7 @@ func TestAPIConfigInstances(t *testing.T) {
 	e := newEnv(t)
 	e.setup()
 	cfg := map[string]any{"instances": []any{map[string]any{
-		"group_id": gid, "user1_id": annaI, "user2_id": bartI, "initial_balance": 3, "crew_on": true, "crew_def_u1": 2,
+		"group_id": gid, "u1_id": annaI, "u2_id": bartI, "initial_balance": 3, "crew_on": true, "crew_def_u1": 2,
 	}}}
 	code, m, _ := e.http("POST", "/api/config", cfg)
 	if code != 200 {

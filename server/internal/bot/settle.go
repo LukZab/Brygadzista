@@ -30,7 +30,7 @@ func (b *Bot) actionText(act string, days int) string {
 // cmdSettle: /rozlicz bez liczby pyta o rozliczenie na 0; /rozlicz X rozlicza X dni.
 func (b *Bot) cmdSettle(st *core.Instance, uid int64, arg string, participant bool) {
 	if !participant {
-		b.send(st.GroupID, "Rozliczenie zatwierdzają tylko osoby rozliczane ("+b.name(st.U1ID)+" i "+b.name(st.U2ID)+").", nil)
+		b.send(st.GroupID, "Rozliczenie zatwierdzają tylko osoby rozliczane ("+b.peopleText(st)+").", nil)
 		return
 	}
 	if st.Balance == 0 {
@@ -77,10 +77,17 @@ func (b *Bot) askSettleDays(st *core.Instance, uid int64) {
 // startTwoPerson zbiera zgody obu osób; druga osoba potwierdza przyciskiem albo tą samą komendą.
 func (b *Bot) startTwoPerson(st *core.Instance, uid int64, act string, days int, participant bool) {
 	if !participant {
-		b.send(st.GroupID, "Tę operację zatwierdzają tylko osoby rozliczane ("+b.name(st.U1ID)+" i "+b.name(st.U2ID)+").", nil)
+		b.send(st.GroupID, "Tę operację zatwierdzają tylko oznaczone osoby ("+b.peopleText(st)+").", nil)
 		return
 	}
 	now := b.Now()
+	if !st.Settling() { // jedna oznaczona osoba: zgoda tylko jej, potwierdzana przyciskiem
+		p := &pendingAction{action: act, days: days, initiator: uid, expires: now.Add(15 * time.Minute)}
+		b.pending[st.GroupID] = p
+		p.msg = b.send(st.GroupID, b.actionText(act, days)+" — potwierdź przyciskiem. (masz 15 minut)",
+			tg.Inline{{{Text: "✅ Zgoda", Data: "q:y"}, {Text: "Odmowa", Data: "q:n"}}})
+		return
+	}
 	p := b.pending[st.GroupID]
 	if p == nil || p.action != act || p.days != days || now.After(p.expires) {
 		p = &pendingAction{action: act, days: days, initiator: uid, expires: now.Add(15 * time.Minute)}
@@ -104,13 +111,16 @@ func (b *Bot) confirmTwoPerson(st *core.Instance, uid int64) {
 	if uid == st.U2ID {
 		p.confirm2 = true
 	}
+	if !st.Settling() { // jedna osoba: jej zgoda wystarcza
+		p.confirmedA, p.confirm2 = true, true
+	}
 	if !(p.confirmedA && p.confirm2) {
 		b.send(st.GroupID, "Zgoda od "+b.name(uid)+" odnotowana. Czekam jeszcze na "+b.name(st.OtherUser(uid))+".", nil)
 		return
 	}
 	delete(b.pending, st.GroupID)
 	if p.msg > 0 {
-		b.edit(st.GroupID, p.msg, b.actionText(p.action, p.days)+" — obie osoby się zgodziły.", nil)
+		b.edit(st.GroupID, p.msg, b.actionText(p.action, p.days)+" — zgoda odnotowana.", nil)
 	}
 	now := b.Now()
 	switch p.action {
@@ -136,7 +146,7 @@ func (b *Bot) confirmTwoPerson(st *core.Instance, uid int64) {
 		b.send(st.GroupID, "✅ Rozliczono "+core.PlDays(p.days)+": "+b.name(debtor)+" dla "+b.name(creditor)+".\nBilans: "+b.balanceText(st), nil)
 	default:
 		_, ev, nt := st.ClearHistory(b.today())
-		b.audit("telegram", uid, st.GroupID, "wyczyszczenie historii", "za zgodą obu osób, wydarzeń: "+itoa(ev)+", notatek: "+itoa(nt))
+		b.audit("telegram", uid, st.GroupID, "wyczyszczenie historii", "za zgodą osób oznaczonych, wydarzeń: "+itoa(ev)+", notatek: "+itoa(nt))
 		b.send(st.GroupID, "🧹 Historia usunięta. Zaczynamy od nowa, od "+st.CycleStartDate+".", nil)
 	}
 	b.save(st)

@@ -263,6 +263,15 @@ func (b *Bot) membersText(st *core.Instance) string {
 	return strings.Join(p, ", ")
 }
 
+// peopleText — imiona oznaczonych osób („A i B”, „A” albo pusty tekst).
+func (b *Bot) peopleText(st *core.Instance) string {
+	var n []string
+	for _, u := range st.Participants() {
+		n = append(n, b.name(u))
+	}
+	return strings.Join(n, " i ")
+}
+
 func (b *Bot) balanceText(st *core.Instance) string { return core.BalanceText(st, b.name) }
 func (b *Bot) entryDesc(e *core.Entry, st *core.Instance) string {
 	return core.EntryDesc(e, st, b.name)
