@@ -346,7 +346,8 @@
     @media (max-width: 720px) { .fab:not(.hidden) { display: inline-flex; align-items: center; justify-content: center; } }
 
     .fold > summary { cursor: pointer; list-style: none; }
-    .fold > summary h2 { display: inline; }
+    .fold > summary::-webkit-details-marker { display: none; }
+    .fold > .fold-title, .fold > summary.fold-title { font-size: 1.1rem; font-weight: 700; }
     .fold > summary::before { content: "▸ "; color: var(--muted); }
     .fold[open] > summary::before { content: "▾ "; }
     .fold[open] > summary { margin-bottom: 10px; }

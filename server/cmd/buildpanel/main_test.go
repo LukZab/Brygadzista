@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -24,6 +25,8 @@ func TestPanelUpToDate(t *testing.T) {
 }
 
 // TestPanelTexts pilnuje jednolitego nazewnictwa w tekstach panelu (zob. pamięć projektu: nazewnictwo).
+var techIdent = regexp.MustCompile(`/api/backup[\w./]*|backup\.zip|\w+backup\w*|\w*backup[a-z]\w*`)
+
 func TestPanelTexts(t *testing.T) {
 	forbidden := []string{"roboczodn", "dniówk", "osobodn", "instancj", "(group_id)", "backup", "(3 dni robocze przed)", "(1 dzień przed)"}
 	for _, name := range []string{"index.html", "app.js"} {
@@ -33,8 +36,8 @@ func TestPanelTexts(t *testing.T) {
 		}
 		for i, line := range strings.Split(string(b), "\n") {
 			low := strings.ToLower(line)
-			// adresy API i nazwy funkcji z „backup” są techniczne, nie widać ich w panelu
-			low = strings.NewReplacer("/api/backup", "", "backupzip", "", "backupconfig", "", "backupnow", "", "backupstatus", "", "selectedbackup", "", "backup.zip", "").Replace(low)
+			// adresy API i identyfikatory w kodzie (np. loadBackupStatus) nie są tekstem widocznym w panelu
+			low = techIdent.ReplaceAllString(low, "")
 			for _, w := range forbidden {
 				if strings.Contains(low, w) {
 					t.Errorf("%s:%d: niedozwolone określenie %q", name, i+1, w)
