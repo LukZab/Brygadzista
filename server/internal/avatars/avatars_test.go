@@ -6,7 +6,7 @@ type photos struct{ person, group string }
 
 func (p photos) UserPhotoFileID(int64) (string, error) { return p.person, nil }
 func (p photos) ChatPhotoFileID(int64) (string, error) { return p.group, nil }
-func (p photos) Download(id string) ([]byte, error)   { return []byte("img:" + id), nil }
+func (p photos) Download(id string) ([]byte, error)    { return []byte("img:" + id), nil }
 
 func TestFetchAndRead(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
