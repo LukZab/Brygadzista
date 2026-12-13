@@ -16,7 +16,7 @@ func TestNotebookFlow(t *testing.T) {
 
 	// dodanie notatki do budowy (osoba z pary)
 	e.say(annaI, "/nowa_notatka")
-	if !strings.Contains(e.api.lastText(), "do której budowy") {
+	if !strings.Contains(e.api.lastText(), "Do której budowy?") {
 		t.Fatalf("pytanie o budowę: %q", e.api.lastText())
 	}
 	e.clickLast(annaI, "Hala X")
@@ -70,7 +70,7 @@ func TestNotebookFlow(t *testing.T) {
 
 	// edycja cudzej notatki
 	e.clickLast(bartI, "✏️ 2") // 2. = starsza, Zamówić beton
-	if !strings.Contains(e.api.lastText(), "nową treść") {
+	if !strings.Contains(e.api.lastText(), "Nowa treść") {
 		t.Fatalf("edycja: %q", e.api.lastText())
 	}
 	e.say(bartI, "Zamówić beton B25")
@@ -143,7 +143,7 @@ func TestPanelNotes(t *testing.T) {
 	if code != 200 || len(st.Notes) != 1 || st.Notes[0].SiteID != site.ID {
 		t.Fatalf("dodanie: %d %v %+v", code, m, st.Notes)
 	}
-	if !strings.Contains(e.api.lastText(), "Panel WWW — notatka (Hala X) Odebrać klucze") {
+	if !strings.Contains(e.api.lastText(), "WebUI: notatka (Hala X) Odebrać klucze") {
 		t.Fatalf("ogłoszenie: %q", e.api.lastText())
 	}
 	id := st.Notes[0].ID

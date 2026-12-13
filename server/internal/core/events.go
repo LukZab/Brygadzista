@@ -278,13 +278,13 @@ func ReminderPlanText(st *Instance, e *Event, today string) string {
 	d3, d1 := ReminderDates(st, e.Date)
 	var parts []string
 	if !e.Remind3Sent && d3 != "" {
-		parts = append(parts, PlDate(d3)+" (3 dni robocze przed)")
+		parts = append(parts, PlDate(d3))
 	}
 	if !e.Remind1Sent && d1 != "" {
-		parts = append(parts, PlDate(d1)+" (1 dzień przed)")
+		parts = append(parts, PlDate(d1))
 	}
 	if len(parts) == 0 {
-		return "Przypomnienia już nie zdążą wyjść (termin za blisko)."
+		return "Przypomnienia nie zdążą wyjść."
 	}
 	return "Przypomnę: " + strings.Join(parts, " i ") + " o " + st.EventHM() + "."
 }

@@ -13,7 +13,7 @@ import (
 func (b *Bot) audit(source string, actor int64, gid int64, action, detail string) {
 	name := ""
 	if actor != 0 {
-		name = b.name(actor)
+		name = b.fullName(actor)
 	}
 	_ = b.store.AddAudit(core.AuditRow{TS: b.Now().Format("2006-01-02 15:04:05"), Source: source, Actor: name, GroupID: gid, Action: action, Detail: detail})
 }

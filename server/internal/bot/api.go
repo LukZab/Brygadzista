@@ -33,7 +33,7 @@ func fail(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]any{"ok": false, "err": msg})
 }
 
-// Handler zwraca obsługę HTTP panelu WWW (API zgodne z firmware ESP32).
+// Handler zwraca obsługę HTTP WebUI (API zgodne z firmware ESP32).
 func (b *Bot) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", b.serveIndex)
@@ -101,7 +101,7 @@ func (b *Bot) serveIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	data, err := os.ReadFile(b.WebIndex)
 	if err != nil {
-		http.Error(w, "Brak pliku panelu WWW: "+b.WebIndex, 500)
+		http.Error(w, "Brak pliku WebUI: "+b.WebIndex, 500)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -413,10 +413,10 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 				b.audit("panel", 0, st.GroupID, "ustawienia", diff)
 			}
 			if wasSettling && !st.Settling() {
-				b.send(st.GroupID, fmt.Sprintf("🖥 Panel WWW — rozliczanie wyłączone (oznaczona jest mniej niż dwie osoby). Bilans %d zostaje zapamiętany; wpisy, budowy i statystyki działają dalej.", prevBalance), nil)
+				b.send(st.GroupID, fmt.Sprintf("🖥 WebUI: rozliczanie wyłączone (oznaczona jest mniej niż dwie osoby). Bilans %d zostaje zapamiętany; wpisy, budowy i statystyki działają dalej.", prevBalance), nil)
 			}
 			if st.InitialBalance != prevInitial && st.Settling() {
-				b.send(st.GroupID, fmt.Sprintf("🖥 Panel WWW — ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
+				b.send(st.GroupID, fmt.Sprintf("🖥 WebUI: ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
 			}
 		}
 		for g := range b.inst {
@@ -462,7 +462,7 @@ func (b *Bot) apiDeleteEntry(w http.ResponseWriter, r *http.Request) {
 		desc := b.entryDesc(&e, st)
 		st.Entries = append(st.Entries[:i], st.Entries[i+1:]...)
 		b.recalc(st)
-		b.send(st.GroupID, "🖥 Panel WWW — usunięto wpis ("+e.Date+"): "+desc+b.balanceLine(st), nil)
+		b.send(st.GroupID, "🖥 WebUI: usunięto wpis ("+e.Date+"): "+desc+b.balanceLine(st), nil)
 		b.audit("panel", 0, st.GroupID, "usunięcie wpisu", e.Date+": "+desc)
 		b.save(st)
 		writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance, "cycle_start_date": st.CycleStartDate})
@@ -512,7 +512,7 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 			}
 			where := "wspólne"
 			if !s.Shared {
-				where = b.name(s.OwnerID)
+				where = b.fullName(s.OwnerID)
 			}
 			b.audit("panel", 0, st.GroupID, "przeniesienie budowy", s.Name+" → "+where)
 		}
@@ -599,6 +599,8 @@ func (b *Bot) apiExportCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="brygadzista_%d.csv"`, gid))
+	b.fullNames = true // plik z panelu: imię i nazwisko
+	defer func() { b.fullNames = false }()
 	_, _ = io.WriteString(w, b.csvReport(st, cutoff, "cały okres"))
 }
 
@@ -660,7 +662,7 @@ func (b *Bot) cfgFields(st *core.Instance) []core.Field {
 		if id == 0 {
 			return ""
 		}
-		return b.name(id)
+		return b.fullName(id)
 	}
 	return append(core.SettingsFields(nm(st.U1ID), nm(st.U2ID), st.PromptTime, st.ActiveDaysMask, st.InitialBalance,
 		st.CrewAsks(st.U1ID), st.CrewAsks(st.U2ID), st.CrewDefU1, st.CrewDefU2, st.AskOnHolidays, st.DaysOff, st.BalanceAlert, !st.MonthlyOff),

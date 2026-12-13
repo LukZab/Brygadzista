@@ -44,7 +44,7 @@ func (b *Bot) apiPostEvent(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, msg)
 			return
 		}
-		b.send(st.GroupID, "🖥 Panel WWW — zaplanowano: "+b.eventLine(st, e)+"\n"+core.ReminderPlanText(st, e, b.today()), nil)
+		b.send(st.GroupID, "🖥 WebUI: zaplanowano: "+b.eventLine(st, e)+"\n"+core.ReminderPlanText(st, e, b.today()), nil)
 		b.audit("panel", 0, st.GroupID, "plan dnia", "dodano: "+b.eventLine(st, e))
 	} else {
 		before := ""
@@ -56,7 +56,7 @@ func (b *Bot) apiPostEvent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		e = st.FindEvent(in.ID)
-		b.send(st.GroupID, "🖥 Panel WWW — zmieniono wydarzenie: "+b.eventLine(st, e)+"\nByło: "+before+"\n"+core.ReminderPlanText(st, e, b.today()), nil)
+		b.send(st.GroupID, "🖥 WebUI: zmieniono wydarzenie: "+b.eventLine(st, e)+"\nByło: "+before+"\n"+core.ReminderPlanText(st, e, b.today()), nil)
 		b.audit("panel", 0, st.GroupID, "plan dnia", "zmieniono: "+b.eventLine(st, e)+" (było: "+before+")")
 	}
 	b.save(st)
@@ -87,7 +87,7 @@ func (b *Bot) apiDeleteEvent(w http.ResponseWriter, r *http.Request) {
 	line := b.eventLine(st, e)
 	st.DeleteEvent(in.ID)
 	b.save(st)
-	b.send(st.GroupID, "🖥 Panel WWW — usunięto z planu: "+line, nil)
+	b.send(st.GroupID, "🖥 WebUI: usunięto z planu: "+line, nil)
 	b.audit("panel", 0, st.GroupID, "plan dnia", "usunięto: "+line)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

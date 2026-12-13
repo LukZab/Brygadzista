@@ -194,7 +194,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		if kind == 1 && cmd == "/start" {
 			switch {
 			case b.cfg.AdminID == 0:
-				b.send(chat.ID, "Najpierw trzeba mnie sparować: administrator niech napisze do mnie prywatnie /start KOD (kod jest w panelu WWW lub w logu usługi).", nil)
+				b.send(chat.ID, "Najpierw trzeba mnie sparować: administrator niech napisze do mnie prywatnie /start KOD (kod jest w WebUI lub w logu usługi).", nil)
 			case fromID == b.cfg.AdminID:
 				ni := b.adoptGroup(chat.ID, chat.Title)
 				if ni == nil {
@@ -256,7 +256,7 @@ func (b *Bot) processMyChatMember(m *tg.ChatMemberUpdated) {
 	}
 	b.rememberGroup(m.Chat.ID, m.Chat.Title)
 	if b.cfg.AdminID == 0 {
-		b.send(m.Chat.ID, "Cześć! Jestem Brygadzista 👷. Zanim zacznę, administrator musi mnie sparować: prywatnie /start KOD (kod w panelu WWW lub w logu usługi). Potem niech napisze tu /start.", nil)
+		b.send(m.Chat.ID, "Cześć! Jestem Brygadzista 👷. Zanim zacznę, administrator musi mnie sparować: prywatnie /start KOD (kod w WebUI lub w logu usługi). Potem niech napisze tu /start.", nil)
 		return
 	}
 	if m.From.ID != b.cfg.AdminID {

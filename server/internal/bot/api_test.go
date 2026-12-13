@@ -54,7 +54,7 @@ func TestAPIStateAndEntries(t *testing.T) {
 	if m["balance"].(float64) != -2 {
 		t.Errorf("bilans po wpisie z pracownikiem: %v", m["balance"])
 	}
-	if !strings.Contains(e.api.lastText(), "Panel WWW") {
+	if !strings.Contains(e.api.lastText(), "WebUI") {
 		t.Errorf("brak ogłoszenia: %q", e.api.lastText())
 	}
 	// konflikt tego samego dnia

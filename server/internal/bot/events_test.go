@@ -15,7 +15,7 @@ func TestPlanDayFlowAndReminders(t *testing.T) {
 	st.EventTime = "20:00" // mechanika przypomnień o ustalonej godzinie
 	e.say(annaI, "📝 Wpisy")
 	e.clickLast(annaI, "📅 Zaplanuj dzień")
-	if !strings.Contains(e.api.lastText(), "na który dzień") {
+	if !strings.Contains(e.api.lastText(), "Który dzień?") {
 		t.Fatalf("pytanie o dzień: %q", e.api.lastText())
 	}
 	e.say(annaI, "jutro-ish")
@@ -79,7 +79,7 @@ func TestPlanDayReminderOnDayOff(t *testing.T) {
 	st.AddEvent("2026-12-21", "Start budowy", 0, annaI, e.now) // poniedziałek; 1 dzień wcześniej = niedziela 20.12
 	e.now = time.Date(2026, 12, 20, 20, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if !strings.Contains(e.api.lastText(), "Przypomnienie — jutro:\npon. 21.12.2026 — Start budowy — dotyczy: Anna Kowalska") {
+	if !strings.Contains(e.api.lastText(), "Przypomnienie — jutro:\npon. 21.12.2026 — Start budowy — dotyczy: Anna") {
 		t.Fatalf("niedzielne przypomnienie: %q", e.api.lastText())
 	}
 	for _, l := range e.api.log {
@@ -96,7 +96,7 @@ func TestPlanDayButtonsSiteAndDelete(t *testing.T) {
 	e.say(bartI, "/zaplanuj_dzien")
 	e.clickLast(bartI, "pt. 11.12")
 	e.say(bartI, "Dostawa")
-	e.clickLast(bartI, "👤 Anna Kowalska") // dzień Anny, zaplanowany przez Bartka
+	e.clickLast(bartI, "👤 Anna") // dzień Anny, zaplanowany przez Bartka
 	e.clickLast(bartI, "Hala X")
 	if len(st.Events) != 1 || st.Events[0].CreatedBy != annaI || st.Events[0].SiteID == 0 || !strings.Contains(e.api.lastText(), "budowa: Hala X") {
 		t.Fatalf("wydarzenie z budową: %+v / %q", st.Events, e.api.lastText())
@@ -224,12 +224,12 @@ func TestPlanDayForPersonOutsidePair(t *testing.T) {
 		t.Fatalf("menu planu dla osoby spoza pary: %q", e.api.lastText())
 	}
 	e.clickLast(celiI, "📅 Zaplanuj dzień")
-	if !strings.Contains(e.api.lastText(), "na który dzień") {
+	if !strings.Contains(e.api.lastText(), "Który dzień?") {
 		t.Fatalf("planowanie dla osoby spoza pary: %q", e.api.lastText())
 	}
 	e.clickLast(celiI, "pt. 11.12")
 	e.say(celiI, "Wizyta geodety")
-	e.clickLast(celiI, "👤 Ja (Celina Wiśniewska)")
+	e.clickLast(celiI, "👤 Ja (Celina)")
 	if len(st.Events) != 1 || st.Events[0].CreatedBy != celiI {
 		t.Fatalf("wydarzenie osoby spoza pary: %+v", st.Events)
 	}

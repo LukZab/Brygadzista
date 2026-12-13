@@ -30,7 +30,7 @@ func (b *Bot) actionText(act string, days int) string {
 // cmdSettle: /rozlicz bez liczby pyta o rozliczenie na 0; /rozlicz X rozlicza X dni.
 func (b *Bot) cmdSettle(st *core.Instance, uid int64, arg string, participant bool) {
 	if !participant {
-		b.sendTemp(st.GroupID, "Rozliczenie zatwierdzają tylko osoby rozliczane ("+b.peopleText(st)+").", nil)
+		b.sendTemp(st.GroupID, "Tylko oznaczone osoby.", nil)
 		return
 	}
 	if st.Balance == 0 {
@@ -62,7 +62,7 @@ func abs(n int) int {
 func (b *Bot) askSettleDays(st *core.Instance, uid int64) {
 	a := b.awFor(st, uid)
 	if a == nil {
-		b.sendTemp(st.GroupID, "Rozliczenie zatwierdzają tylko osoby rozliczane w tej grupie.", nil)
+		b.sendTemp(st.GroupID, "Tylko oznaczone osoby.", nil)
 		return
 	}
 	if st.Balance == 0 {
@@ -77,14 +77,14 @@ func (b *Bot) askSettleDays(st *core.Instance, uid int64) {
 // startTwoPerson zbiera zgody obu osób; druga osoba potwierdza przyciskiem albo tą samą komendą.
 func (b *Bot) startTwoPerson(st *core.Instance, uid int64, act string, days int, participant bool) {
 	if !participant {
-		b.sendTemp(st.GroupID, "Tę operację zatwierdzają tylko oznaczone osoby ("+b.peopleText(st)+").", nil)
+		b.sendTemp(st.GroupID, "Tylko oznaczone osoby.", nil)
 		return
 	}
 	now := b.Now()
 	if !st.Settling() { // jedna oznaczona osoba: zgoda tylko jej, potwierdzana przyciskiem
 		p := &pendingAction{action: act, days: days, initiator: uid, expires: now.Add(15 * time.Minute)}
 		b.pending[st.GroupID] = p
-		p.msg = b.send(st.GroupID, b.actionText(act, days)+" — potwierdź przyciskiem. (masz 15 minut)",
+		p.msg = b.send(st.GroupID, b.actionText(act, days)+" — potwierdź (15 min).",
 			tg.Inline{{{Text: "✅ Zgoda", Data: "q:y"}, {Text: "Odmowa", Data: "q:n"}}})
 		return
 	}
@@ -95,7 +95,7 @@ func (b *Bot) startTwoPerson(st *core.Instance, uid int64, act string, days int,
 		p.confirm2 = uid == st.U2ID
 		b.pending[st.GroupID] = p
 		other := st.OtherUser(uid)
-		p.msg = b.send(st.GroupID, b.actionText(act, days)+" wymaga zgody obu osób. Zgoda od: "+b.name(uid)+".\n"+b.name(other)+", zgadzasz się? (masz 15 minut)",
+		p.msg = b.send(st.GroupID, b.actionText(act, days)+" — "+b.name(uid)+" się zgadza. "+b.name(other)+", zgoda? (15 min)",
 			tg.Inline{{{Text: "✅ Zgoda", Data: "q:y"}, {Text: "Odmowa", Data: "q:n"}}})
 		return
 	}
@@ -115,7 +115,7 @@ func (b *Bot) confirmTwoPerson(st *core.Instance, uid int64) {
 		p.confirmedA, p.confirm2 = true, true
 	}
 	if !(p.confirmedA && p.confirm2) {
-		b.send(st.GroupID, "Zgoda od "+b.name(uid)+" odnotowana. Czekam jeszcze na "+b.name(st.OtherUser(uid))+".", nil)
+		b.send(st.GroupID, "✓ "+b.name(uid)+". Czeka "+b.name(st.OtherUser(uid))+".", nil)
 		return
 	}
 	delete(b.pending, st.GroupID)

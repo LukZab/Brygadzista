@@ -13,12 +13,12 @@ func soloEnv(t *testing.T) (*env, *core.Instance) {
 	e := newEnv(t)
 	st := e.setup()
 	e.say(admin, "/wybierz_osoby")
-	e.clickLast(admin, "Anna Kowalska")
-	e.clickLast(admin, "✅ Gotowe (tylko Anna Kowalska)")
+	e.clickLast(admin, "Anna")
+	e.clickLast(admin, "✅ Gotowe (tylko Anna)")
 	if st.U1ID != annaI || st.U2ID != 0 || st.Settling() || !st.HasPeople() {
 		t.Fatalf("jedna osoba: %+v", st)
 	}
-	if !strings.Contains(e.api.lastText(), "Oznaczona osoba: Anna Kowalska") {
+	if !strings.Contains(e.api.lastText(), "Oznaczona osoba: Anna") {
 		t.Fatalf("potwierdzenie: %q", e.api.lastText())
 	}
 	return e, st
@@ -71,7 +71,7 @@ func TestSoloScheduleAsksOnePerson(t *testing.T) {
 	e, st := soloEnv(t)
 	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
-	if !strings.Contains(e.api.lastText(), "jak minął Twój dzień") {
+	if !strings.Contains(e.api.lastText(), "jak minął dzień") {
 		t.Fatalf("pytanie: %q", e.api.lastText())
 	}
 	e.now = time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)
@@ -149,19 +149,19 @@ func TestSoloTextsHaveNoPartnerOrBalance(t *testing.T) {
 	e.now = time.Date(2026, 12, 10, 21, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
 	rem := e.api.lastText()
-	if !strings.Contains(rem, "nic nie zgłosisz") || strings.Contains(rem, "zgłosicie") || strings.Contains(rem, "solo") {
+	if !strings.Contains(rem, "dopiszę dzień wolny") || strings.Contains(rem, "zgłosicie") || strings.Contains(rem, "solo") {
 		t.Fatalf("przypomnienie: %q", rem)
 	}
 	e.now = time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)
 	e.b.CheckSchedule()
 	auto := e.api.lastText()
-	if !strings.Contains(auto, "chcesz go poprawić") || strings.Contains(auto, "bilans") || strings.Contains(auto, "chcecie") {
+	if !strings.Contains(auto, "Dopisałem dzień wolny") || strings.Contains(auto, "bilans") || strings.Contains(auto, "chcecie") {
 		t.Fatalf("wpis automatyczny: %q", auto)
 	}
 	e.now = time.Date(2026, 12, 11, 8, 5, 0, 0, time.UTC)
 	e.b.CheckSchedule()
 	morning := e.api.lastText()
-	if !strings.Contains(morning, "Chcesz go poprawić") || strings.Contains(morning, "bilans") || strings.Contains(morning, "Chcecie") {
+	if !strings.Contains(morning, "Poprawić?") || strings.Contains(morning, "bilans") || strings.Contains(morning, "Chcecie") {
 		t.Fatalf("poranne pytanie: %q", morning)
 	}
 	// potwierdzenie wpisu i /pomoc
