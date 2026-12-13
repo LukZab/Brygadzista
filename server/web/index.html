@@ -1755,6 +1755,7 @@
 
     // ---- dziennik zmian ----
     let auditLimit = 200;
+    let auditSeq = 0;
     let auditRowsData = [];
 
     function auditGroupId() { return Number(document.getElementById("auditGroup").value || 0); }
@@ -1769,10 +1770,13 @@
           `<option value="${i.group_id}">${escapeHtml(i.name || String(i.group_id))}</option>`).join("");
         sel.value = keep || "0";
       }
+      const seq = ++auditSeq; // odpowiedzi mogą wracać w innej kolejności — liczy się tylko ostatnie zapytanie
       try {
         const res = await fetch(`/api/audit?limit=${auditLimit}&group_id=${encodeURIComponent(sel.value || 0)}`);
         if (!res.ok) return;
-        auditRowsData = (await res.json()).rows || [];
+        const rowsNow = (await res.json()).rows || [];
+        if (seq !== auditSeq) return;
+        auditRowsData = rowsNow;
         renderAudit(reset === true);
       } catch {}
     }

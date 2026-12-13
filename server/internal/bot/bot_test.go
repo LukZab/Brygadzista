@@ -811,8 +811,8 @@ func TestUndoButtonUnderEntry(t *testing.T) {
 	if st.Entries[0].Status != core.StatusCancelled || st.Balance != 0 || !strings.Contains(e.api.lastText(), "↩️ Cofnięte") {
 		t.Fatalf("po cofnięciu: %+v bilans %d %q", st.Entries[0], st.Balance, e.api.lastText())
 	}
-	e.click(bartI, data, mid) // drugi raz: już cofnięty
-	if !strings.Contains(e.api.lastText(), "już cofnięty") {
+	e.click(bartI, data, mid) // drugi raz: już cofnięty, bilans bez zmian
+	if st.Balance != 0 || !strings.Contains(e.api.lastText(), "już cofnięty") {
 		t.Fatalf("podwójne cofnięcie: %q", e.api.lastText())
 	}
 }
