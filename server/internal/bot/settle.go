@@ -45,7 +45,7 @@ func (b *Bot) cmdSettle(st *core.Instance, uid int64, arg string, participant bo
 	}
 	n, err := strconv.Atoi(strings.Fields(arg)[0])
 	if lim := abs(st.Balance); err != nil || n < 1 || n > lim {
-		b.sendTemp(st.GroupID, fmt.Sprintf("Podaj liczbę dni od 1 do %d, np. /rozlicz %d.\nTeraz: %s", lim, min(2, lim), b.balanceText(st)), nil)
+		b.sendTemp(st.GroupID, fmt.Sprintf("Podaj liczbę dni od 1 do %d.\nTeraz: %s", lim, b.balanceText(st)), nil)
 		return
 	}
 	b.startTwoPerson(st, uid, actPart, n, participant)

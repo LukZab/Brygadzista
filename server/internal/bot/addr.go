@@ -39,7 +39,7 @@ func (b *Bot) cmdAddrStart(st *core.Instance, uid int64) {
 	}
 	sites := recentSites(st, uid) // adres zmienia tylko właściciel budowy
 	if len(sites) == 0 {
-		b.sendTemp(st.GroupID, "Nie masz budów. Dodaj ją: /nowa_budowa.", nil)
+		b.sendTemp(st.GroupID, "Nie masz budów.", nil)
 		return
 	}
 	*a = await{active: true, step: awAddrSite, actor: uid}
@@ -127,7 +127,17 @@ func (b *Bot) saveAddr(st *core.Instance, a *await, raw, src string) {
 	b.edit(st.GroupID, pid, "✅ "+s.Name+siteAddrLines(s), nil)
 }
 
-// cmdNavigate (/nawiguj) — przyciski z linkami Google Maps do budów z adresem.
+// navAnswer — odpowiedź na „Nawiguj”: nazwa, adres i link do trasy w Google Maps (zostaje w czacie, bez przycisków).
+func navAnswer(s *core.Site) string {
+	t := "📍 " + s.Name
+	if !core.IsAddrLink(s.Addr) {
+		t += "\n" + s.Addr
+	}
+	return t + "\n" + core.MapsNavURL(s.Addr)
+}
+
+// cmdNavigate (/nawiguj) — pytanie „Dokąd?” z budowami, które mają adres; wybór zamienia pytanie w odpowiedź z linkiem.
+// Przy jednej budowie z adresem od razu odpowiedź.
 func (b *Bot) cmdNavigate(st *core.Instance) {
 	var sites []core.Site
 	for _, s := range recentSites(st, 0) {
@@ -137,7 +147,10 @@ func (b *Bot) cmdNavigate(st *core.Instance) {
 	}
 	switch len(sites) {
 	case 0:
-		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu. Ustaw go: /edytuj_adres.", nil)
+		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu.", nil)
+		return
+	case 1:
+		b.send(st.GroupID, navAnswer(&sites[0]), nil)
 		return
 	}
 	var kb tg.Inline
@@ -145,7 +158,19 @@ func (b *Bot) cmdNavigate(st *core.Instance) {
 		if i >= addrSiteButtons*2 {
 			break
 		}
-		kb = append(kb, []tg.Button{{Text: "📍 " + s.Name, URL: core.MapsNavURL(s.Addr)}})
+		kb = append(kb, []tg.Button{{Text: "📍 " + s.Name, Data: "g:" + strconv.Itoa(int(s.ID))}})
 	}
-	b.sendTemp(st.GroupID, "📍 Dokąd nawigować?", kb)
+	b.send(st.GroupID, "📍 Dokąd nawigować?", append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}}))
+}
+
+// handleNavCallback — wybór budowy w pytaniu „Dokąd nawigować?”: pytanie zostaje odpowiedzią (edycja wiadomości).
+func (b *Bot) handleNavCallback(st *core.Instance, cq *tg.CallbackQuery) {
+	id, _ := strconv.Atoi(strings.TrimPrefix(cq.Data, "g:"))
+	s := st.FindSite(uint16(id))
+	if s == nil || s.Addr == "" {
+		b.answer(cq.ID, "Ta budowa nie ma adresu.")
+		return
+	}
+	b.answer(cq.ID, "")
+	b.edit(cq.Message.Chat.ID, cq.Message.MessageID, navAnswer(s), nil)
 }

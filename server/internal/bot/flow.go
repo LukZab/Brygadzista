@@ -308,7 +308,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	*a = await{}
 	b.save(st)
 	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+b.auditBalance(st))
-	b.edit(st.GroupID, pid, done, tg.Inline{{{Text: "↩️ Cofnij", Data: "k:u:" + eid}}})
+	b.edit(st.GroupID, pid, done, nil) // bez przycisku „Cofnij” pod wpisem (łatwo kliknąć przez pomyłkę); cofanie: „⋯ Więcej” albo /cofnij_wpis
 }
 
 func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID string) {
@@ -410,7 +410,7 @@ func (b *Bot) duplicateReason(st *core.Instance, date string, actor int64, kind 
 		typ = core.TypeSolo
 	}
 	if r := core.EntryConflict(st, date, typ, actor, "", b.name); r != "" {
-		return r + "\nJeśli to pomyłka, użyj /cofnij_wpis."
+		return r
 	}
 	return ""
 }
@@ -475,7 +475,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			b.send(chat, "🚫 "+b.name(from)+": dzień wolny ("+date+").", nil)
 			return
 		}
-		b.send(chat, "🚫 "+b.name(from)+": dzień wolny. Jeśli jednak pracowałeś(-aś), dodaj wpis z menu /menu — zastąpi dzień wolny.", nil)
+		b.send(chat, "🚫 "+b.name(from)+": dzień wolny.", nil)
 		if mid != b.remind[chat] {
 			b.deleteMsg(chat, mid) // pytanie z przycisku „Dodaj wpis” już niepotrzebne
 		} else if left := b.missingToday(st, date); left == "" { // wszyscy odpowiedzieli: przyciski pod pytaniem już niepotrzebne
@@ -489,6 +489,10 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	if len(data) == 3 && strings.HasPrefix(data, "e:") {
 		b.handleMenuChoice(st, from, data[2], cq.ID)
+		return
+	}
+	if strings.HasPrefix(data, "g:") { // wybór budowy w pytaniu „Dokąd nawigować?”
+		b.handleNavCallback(st, cq)
 		return
 	}
 	if strings.HasPrefix(data, "m:") { // przycisk czynności z wiadomości menu: wiadomość znika, czynność zadaje własne pytanie
@@ -659,7 +663,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	a := b.awAny(st, from)
 	if a == nil || !a.active || a.promptMsg != mid {
-		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /nowy_wpis.")
+		b.answer(cq.ID, "To pytanie jest nieaktualne.")
 		return
 	}
 	if strings.HasPrefix(data, "v:") {

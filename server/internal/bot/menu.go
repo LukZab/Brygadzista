@@ -285,23 +285,25 @@ func withCancel(kb tg.Inline) tg.Inline {
 
 // morePanel, sitesPanel, balancePanel, statsPanel — pojedyncze wiadomości inline otwierane z klawiatury.
 func morePanel(st *core.Instance) (string, tg.Inline) {
-	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
+	btn := func(text, data string) []tg.Button { return []tg.Button{{Text: text, Data: data}} } // jeden przycisk w wierszu: tekst się nie obcina
 	var kb tg.Inline
 	if st.HasPeople() {
 		kb = tg.Inline{
-			{btn("📈 Statystyki", "m:menu_statystyki")},
-			{btn("🕘 Pokaż ostatni wpis", "m:ostatni_wpis"), btn("↩️ Cofnij ostatni wpis", "m:cofnij_wpis")},
-			{btn("🧹 Usuń historię grupy", "m:usun_historie")},
+			btn("📈 Statystyki", "m:menu_statystyki"),
+			btn("🕘 Pokaż ostatni wpis", "m:ostatni_wpis"),
+			btn("↩️ Cofnij ostatni wpis", "m:cofnij_wpis"),
+			btn("🧹 Usuń historię grupy", "m:usun_historie"),
 		}
 	}
-	kb = append(kb, []tg.Button{btn("❓ Pomoc", "m:pomoc")}, closeRow())
+	kb = append(kb, btn("❓ Pomoc", "m:pomoc"), closeRow())
 	return "⋯ Więcej — co zrobić?", kb
 }
 
 func sitesPanel() (string, tg.Inline) {
 	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
 	return "🏗 Budowy — co zrobić?", tg.Inline{
-		{btn("📋 Pokaż listę budów", "m:lista_budow"), btn("➕ Dodaj budowę", "m:nowa_budowa")},
+		{btn("📋 Pokaż listę budów", "m:lista_budow")},
+		{btn("➕ Dodaj budowę", "m:nowa_budowa")},
 		{btn("✏️ Edytuj adres budowy", "m:edytuj_adres")},
 		{{Text: "Anuluj", Data: "c"}},
 	}
@@ -361,16 +363,16 @@ func menuItemForLabel(text string) *tg.Button {
 	return nil
 }
 
-// swapMenuMsg zapamiętuje wiadomość niosącą bieżącą klawiaturę grupy i kasuje poprzednią, żeby w czacie nie zostawało menu.
+// swapMenuMsg zapamiętuje wiadomość niosącą bieżącą klawiaturę i kasuje poprzednią. Samej wiadomości z klawiaturą
+// nie kasujemy: skasowana potrafi zabrać ze sobą klawiaturę (/menu znikało razem z nią).
 func (b *Bot) swapMenuMsg(chat, mid int64) {
 	if mid == 0 {
 		return
 	}
-	b.deleteMsg(chat, b.kbMsg[chat])
-	delete(b.kbMsg, chat)
-	// Klawiatura pod polem zostaje po skasowaniu wiadomości, która ją ustawiła, więc wiadomość znika
-	// (Telegram nie pozwala zmienić klawiatury bez wiadomości) — z krótkim opóźnieniem, żeby klawiatura zdążyła dotrzeć.
-	b.deleteMsgAfter(chat, mid, kbDeleteDelay)
+	if old := b.kbMsg[chat]; old != 0 && old != mid {
+		b.deleteMsgAfter(chat, old, kbDeleteDelay)
+	}
+	b.kbMsg[chat] = mid
 }
 
 // menuAction wykonuje czynność z menu grupy: dane jak w przyciskach „m:<komenda>” i „s:<okres>”.

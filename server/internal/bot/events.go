@@ -203,7 +203,7 @@ func (b *Bot) handlePlanCallback(st *core.Instance, a *await, cq *tg.CallbackQue
 func (b *Bot) cmdPlanList(st *core.Instance) {
 	ev := st.UpcomingEvents(b.today())
 	if len(ev) == 0 {
-		b.send(st.GroupID, "📅 Plan dni jest pusty. Dodasz wydarzenie komendą /zaplanuj_dzien (przycisk 📝 Wpisy → 📅 Zaplanuj dzień).", nil)
+		b.send(st.GroupID, "📅 Plan dni jest pusty.", nil)
 		return
 	}
 	t := "📅 Plan dni — nadchodzące wydarzenia:"
@@ -280,7 +280,7 @@ func (b *Bot) eventsDayNote(st *core.Instance, today string) string {
 // planOnly — czy osoba spoza pary i administratora może to wysłać: planowanie dnia i notatnik są dla każdej osoby w grupie.
 func planOnly(kind int, cmd, data string, callback bool) bool {
 	if callback {
-		return data == "c" || strings.HasPrefix(data, "v:") || strings.HasPrefix(data, "t:") ||
+		return data == "c" || strings.HasPrefix(data, "v:") || strings.HasPrefix(data, "t:") || strings.HasPrefix(data, "g:") ||
 			data == "m:zaplanuj_dzien" || data == "m:plan_dni" || data == "m:notatnik" || data == "m:nowa_notatka" || data == "m:lista_budow" || data == "m:nawiguj"
 	}
 	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/nowa_notatka" || cmd == "/notatnik" || cmd == "/lista_budow" || cmd == "/nawiguj" || cmd == "/anuluj")

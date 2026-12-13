@@ -123,7 +123,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		} else if code := statsPeriodCode(arg); code != "" {
 			from, label = b.statsPeriod(code)
 		} else {
-			b.sendTemp(st.GroupID, "Za jaki okres pokazać statystyki? (albo /statystyki X — ostatnie X dni)", statsPeriodKb())
+			b.sendTemp(st.GroupID, "Za jaki okres pokazać statystyki?", statsPeriodKb())
 			return
 		}
 		b.send(st.GroupID, b.statsText(st, from, b.today(), label), nil)
@@ -175,7 +175,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		if !st.HasPeople() {
 			t += "\n\n(Budowy poszczególnych osób pojawią się po oznaczeniu osoby: /wybierz_osoby.)"
 		}
-		b.send(st.GroupID, t+"\n\nNową budowę dodasz komendą /nowa_budowa (przycisk 🏗 Budowy → ➕ Nowa) albo przy dodawaniu wpisu.", nil)
+		b.send(st.GroupID, t, nil)
 	case "/ostatni_wpis":
 		if len(st.Entries) == 0 {
 			b.sendTemp(st.GroupID, "Nie ma jeszcze żadnych wpisów.", nil)
@@ -604,14 +604,11 @@ func (b *Bot) sortedInstances() []*core.Instance {
 	return out
 }
 
-// lastSettleLine — dopisek pod /bilans: data ostatniego rozliczenia i podpowiedź, jak rozliczyć.
+// lastSettleLine — dopisek pod /bilans: data ostatniego rozliczenia.
 func (b *Bot) lastSettleLine(st *core.Instance) string {
 	line := ""
 	if ls := core.LastSettlementDate(st); ls != "" {
 		line = "\nOstatnie rozliczenie: " + ls
-	}
-	if st.Balance != 0 {
-		line += "\nRozlicz: /rozlicz (na 0) albo /rozlicz X (X dni)."
 	}
 	return line
 }

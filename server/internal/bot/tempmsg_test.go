@@ -107,3 +107,17 @@ func TestTypedCommandDeleted(t *testing.T) {
 		t.Fatal("komenda powinna zostać skasowana po wykonaniu")
 	}
 }
+
+// Wiadomość niosąca klawiaturę (/menu) nie jest kasowana — skasowana mogła zabrać klawiaturę; kasowana jest dopiero poprzednia.
+func TestMenuMessageKept(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.say(annaI, "/menu")
+	first := e.api.last().id
+	if wasDeleted(e, first) {
+		t.Fatal("wiadomość z klawiaturą nie powinna zostać skasowana")
+	}
+	e.say(annaI, "/menu")
+	if !wasDeleted(e, first) {
+		t.Fatal("poprzednia wiadomość z klawiaturą powinna zostać skasowana po wysłaniu nowej")
+	}
+}

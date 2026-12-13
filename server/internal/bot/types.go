@@ -250,7 +250,7 @@ func (b *Bot) checkBalanceAlert(st *core.Instance) {
 		st.AlertSent = false
 	case !st.AlertSent:
 		st.AlertSent = true
-		b.send(st.GroupID, fmt.Sprintf("⚖️ Bilans osiągnął próg %s: %s.\nMoże czas się rozliczyć? (/rozlicz — za zgodą obu osób)", core.PlDays(st.BalanceAlert), b.balanceText(st)), nil)
+		b.send(st.GroupID, fmt.Sprintf("⚖️ Bilans osiągnął próg %s: %s.\nMoże czas się rozliczyć?", core.PlDays(st.BalanceAlert), b.balanceText(st)), nil)
 	}
 }
 
