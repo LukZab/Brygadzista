@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"log"
 	"sort"
 	"strconv"
 	"strings"
@@ -215,6 +216,8 @@ func (b *Bot) sendEventReminders(st *core.Instance, today string) {
 		if b.send(st.GroupID, "📅 Przypomnienie — "+when+": "+b.eventLine(st, r.Event)+"\nDodał(a): "+b.name(r.Event.CreatedBy), nil) > 0 {
 			r.MarkReminded()
 			changed = true
+		} else {
+			log.Println("plan dni: nie udało się wysłać przypomnienia o wydarzeniu", r.Event.ID, "— ponowię przy następnym sprawdzeniu")
 		}
 	}
 	if changed {

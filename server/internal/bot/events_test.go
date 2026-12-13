@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"brygadzista/internal/core"
 )
 
 func TestPlanDayFlowAndReminders(t *testing.T) {
@@ -157,7 +159,7 @@ func TestPlanDayReminderRetriedAfterFailedSend(t *testing.T) {
 	}
 	e.api.failSend = false
 	e.b.CheckSchedule()
-	if !st.Events[0].Remind3Sent || !strings.Contains(e.api.lastText(), "za 3 dni robocze") && !strings.Contains(e.api.log[len(e.api.log)-2].text, "za 3 dni robocze") {
+	if !st.Events[0].Remind3Sent || !strings.Contains(e.api.lastText(), "Przypomnienie — za 3 dni robocze") {
 		t.Fatalf("ponowna próba: %+v", st.Events[0])
 	}
 }
@@ -169,5 +171,13 @@ func TestPlanDayPanelNeedsPair(t *testing.T) {
 	code, _, _ := e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-17", "title": "X"})
 	if code != 409 {
 		t.Fatalf("bez pary: %d", code)
+	}
+	if code, _, _ = e.http("GET", "/api/event/preview?group_id="+strconv.FormatInt(gid, 10)+"&date=2026-12-17", nil); code != 409 {
+		t.Fatalf("podgląd bez pary: %d", code)
+	}
+	st := e.b.inst[gid]
+	st.Events = []core.Event{{ID: 1, Date: "2026-12-17", Title: "Stare"}}
+	if code, _, _ = e.http("POST", "/api/event", map[string]any{"group_id": gid, "id": 1, "date": "2026-12-18", "title": "Nowe"}); code != 200 {
+		t.Fatalf("edycja istniejącego bez pary: %d", code)
 	}
 }

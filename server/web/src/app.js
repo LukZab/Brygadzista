@@ -202,8 +202,7 @@
 
     function renderAll() {
       renderInstanceSelector();
-      renderCalendar();
-      renderPlan();
+      renderCalendar(); // rysuje też plan dni (onInstanceChanged)
     }
 
     // ---- Plan dni („Zaplanuj dzień”): te same wydarzenia i te same przypomnienia co w bocie ----
@@ -231,6 +230,7 @@
     }
 
     let planPreviewSeq = 0;
+    let planFormGroup = null;
     async function previewPlan() {
       const inst = getActiveInstance();
       const date = document.getElementById("planDate").value;
@@ -246,6 +246,7 @@
     }
 
     function resetPlanForm() {
+      planPreviewSeq++; // spóźniona odpowiedź podglądu nie wypełni wyczyszczonego formularza
       document.getElementById("planDate").value = "";
       document.getElementById("planTitle").value = "";
       document.getElementById("planSite").value = "0";
@@ -299,7 +300,7 @@
         const res = await fetch("/api/event/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), id: Number(id) }) });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.err || "Błąd usuwania");
-        if (document.getElementById("planSave").dataset.id === String(id)) resetPlanForm(); // usunięto wydarzenie otwarte w formularzu
+        if (document.getElementById("planSave").dataset.id === String(id)) resetPlanForm(); // usunięto wydarzenie otwarte w formularzu (renderAll go nie czyści)
         await loadState("data").catch(() => {});
         renderAll();
         showToast("Usunięto wydarzenie");
@@ -329,7 +330,7 @@
 
     function onInstanceChanged() {
       const inst = getActiveInstance() || {};
-      resetPlanForm(); // formularz planu dotyczył poprzedniej instancji
+      if (planFormGroup !== inst.group_id) { planFormGroup = inst.group_id; resetPlanForm(); } // formularz dotyczył poprzedniej instancji
       renderPlan();
       {
         const bal = Number(inst.balance ?? 0);
