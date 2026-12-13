@@ -331,24 +331,24 @@ func TestTogetherNoCrewQuestion(t *testing.T) {
 func TestUndoNeedsAuthorConsent(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
-	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: e.b.today(), Time: "10:00", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
+	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: e.b.today(), Time: "10:00", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	e.say(bartI, "/cofnij_wpis")
 	if !strings.Contains(e.api.lastText(), "czy się zgadzasz") {
 		t.Fatalf("prośba o zgodę: %q", e.api.lastText())
 	}
 	e.click(bartI, "k:y:x1", e.api.last().id) // nie autor
-	if st.Entries[0].Status == core.StatusCancelled {
+	if st.FindEntry("x1") == nil {
 		t.Fatal("tylko autor (lub admin) decyduje")
 	}
 	e.click(annaI, "k:y:x1", e.api.last().id)
-	if st.Entries[0].Status != core.StatusCancelled || st.Balance != 0 {
-		t.Fatalf("po zgodzie autora: %+v bilans %d", st.Entries[0], st.Balance)
+	if st.FindEntry("x1") != nil || st.Balance != 0 {
+		t.Fatalf("po zgodzie autora: %+v bilans %d", st.Entries, st.Balance)
 	}
 	// admin cofa cudzy wpis od razu
-	st.Entries = append(st.Entries, core.Entry{ID: "x2", Date: e.b.today(), Type: core.TypeSolo, ActorID: annaI, Status: core.StatusActive})
+	st.Entries = append(st.Entries, core.Entry{ID: "x2", Date: e.b.today(), Type: core.TypeSolo, ActorID: annaI, Status: core.StatusTelegram})
 	e.say(admin, "/cofnij_wpis")
-	if st.Entries[1].Status != core.StatusCancelled {
+	if st.FindEntry("x2") != nil {
 		t.Fatal("admin cofa od razu")
 	}
 }
@@ -356,7 +356,7 @@ func TestUndoNeedsAuthorConsent(t *testing.T) {
 func TestTwoPersonZero(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
-	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: "2026-12-09", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
+	st.Entries = append(st.Entries, core.Entry{ID: "x1", Date: "2026-12-09", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	e.say(annaI, "/rozlicz")
 	if !strings.Contains(e.api.lastText(), "Rozliczyć bilans na 0?") {
@@ -381,7 +381,7 @@ func TestPartialSettlement(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
 	for i, d := range []string{"2026-12-07", "2026-12-08", "2026-12-09"} {
-		st.Entries = append(st.Entries, core.Entry{ID: fmt.Sprint("p", i), Date: d, Type: core.TypeAlone, ActorID: bartI, TargetID: annaI, Status: core.StatusActive})
+		st.Entries = append(st.Entries, core.Entry{ID: fmt.Sprint("p", i), Date: d, Type: core.TypeAlone, ActorID: bartI, TargetID: annaI, Status: core.StatusTelegram})
 	}
 	e.b.recalc(st)
 	if st.Balance != 3 { // Anna (u1) ma do odpracowania 3 dni dla Bartka
@@ -416,7 +416,7 @@ func TestPartialSettlement(t *testing.T) {
 		t.Fatalf("pusty bilans: %q", e.api.lastText())
 	}
 	// odmowa
-	st.Entries = append(st.Entries, core.Entry{ID: "p9", Date: "2026-12-10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusActive})
+	st.Entries = append(st.Entries, core.Entry{ID: "p9", Date: "2026-12-10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	e.say(annaI, "/rozlicz 1")
 	e.clickLast(bartI, "Odmowa")
@@ -568,9 +568,10 @@ func TestNoWorkToday(t *testing.T) {
 	if r := core.EntryConflict(st, st.Entries[0].Date, core.TypeSolo, annaI, "", e.b.name); r != "" {
 		t.Fatalf("dzień wolny nie powinien blokować zwykłego wpisu: %q", r)
 	}
-	core.DropOff(st, st.Entries[0].Date, annaI)
-	if st.Entries[0].Status != core.StatusCancelled || core.UserCovered(st, st.Entries[0].Date, annaI) {
-		t.Fatalf("DropOff: %+v", st.Entries[0])
+	offDate := st.Entries[0].Date
+	core.DropOff(st, offDate, annaI)
+	if len(st.Entries) != 1 || core.UserCovered(st, offDate, annaI) {
+		t.Fatalf("DropOff: %+v", st.Entries)
 	}
 }
 
@@ -619,7 +620,7 @@ func TestSchedule(t *testing.T) {
 	e.clickLast(annaI, "👤 Siebie (solo)")
 	e.say(annaI, "Hala X")
 	fixed := st.FindEntry("auto_2026-12-10_" + fmt.Sprint(annaI))
-	if fixed == nil || fixed.Status != core.StatusActive || fixed.Note != "Hala X" || fixed.AutoPending {
+	if fixed == nil || fixed.Status != core.StatusTelegram || fixed.Note != "Hala X" || fixed.AutoPending {
 		t.Fatalf("poprawiony wpis: %+v", fixed)
 	}
 	// weekend: brak pytań (sobota 12.12); najpierw zatwierdzamy pozostałe automaty
@@ -774,7 +775,7 @@ func TestBackdatedEntry(t *testing.T) {
 		}
 	}
 	// po rozliczeniu nie można cofnąć się przed jego datę
-	st.Entries = append(st.Entries, core.Entry{ID: "s1", Date: e.b.Now().AddDate(0, 0, -1).Format("2006-01-02"), Type: core.TypeSettlement, Status: core.StatusActive})
+	st.Entries = append(st.Entries, core.Entry{ID: "s1", Date: e.b.Now().AddDate(0, 0, -1).Format("2006-01-02"), Type: core.TypeSettlement, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	kb := e.b.dayPickerKb(st)
 	if len(kb) != 2 {
@@ -830,7 +831,7 @@ func TestRepeatLastEntry(t *testing.T) {
 		t.Fatalf("bez historii: %q %v", e.api.lastText(), e.api.answer)
 	}
 	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	st.Entries = append(st.Entries, core.Entry{ID: "y1", Date: yday, Time: "10:00", Type: core.TypeTogether, ActorID: bartI, TargetID: annaI, Note: "Dom", Status: core.StatusActive, Crew: 1})
+	st.Entries = append(st.Entries, core.Entry{ID: "y1", Date: yday, Time: "10:00", Type: core.TypeTogether, ActorID: bartI, TargetID: annaI, Note: "Dom", Status: core.StatusTelegram, Crew: 1})
 	e.b.recalc(st)
 	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "🔁 Jak ostatnio")
@@ -860,8 +861,8 @@ func TestRepeatLastEntryRespectsRules(t *testing.T) {
 	today := e.b.today()
 	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
 	st.Entries = append(st.Entries,
-		core.Entry{ID: "j1", Date: yday, Time: "10:00", Type: core.TypeJoint, ActorID: bartI, Note: "Wspólna", Status: core.StatusActive},
-		core.Entry{ID: "a1", Date: today, Time: "09:00", Type: core.TypeSolo, ActorID: annaI, Note: "Inna", Status: core.StatusActive})
+		core.Entry{ID: "j1", Date: yday, Time: "10:00", Type: core.TypeJoint, ActorID: bartI, Note: "Wspólna", Status: core.StatusTelegram},
+		core.Entry{ID: "a1", Date: today, Time: "09:00", Type: core.TypeSolo, ActorID: annaI, Note: "Inna", Status: core.StatusTelegram})
 	e.b.recalc(st)
 	e.say(bartI, "/nowy_wpis")
 	e.clickLast(bartI, "🔁 Jak ostatnio")
@@ -905,15 +906,15 @@ func TestUndoButtonUnderEntry(t *testing.T) {
 	mid := e.api.last().id
 	data := e.api.buttons()["↩️ Cofnij"]
 	e.click(annaI, data, mid) // nie autor
-	if st.Entries[0].Status == core.StatusCancelled {
+	if len(st.Entries) != 1 {
 		t.Fatal("cudzy wpis nie cofa się przyciskiem")
 	}
 	e.click(bartI, data, mid)
-	if st.Entries[0].Status != core.StatusCancelled || st.Balance != 0 || !strings.Contains(e.api.lastText(), "↩️ Cofnięte") {
+	if len(st.Entries) != 0 || st.Balance != 0 || !strings.Contains(e.api.lastText(), "↩️ Cofnięte") {
 		t.Fatalf("po cofnięciu: %+v bilans %d %q", st.Entries[0], st.Balance, e.api.lastText())
 	}
 	e.click(bartI, data, mid) // drugi raz: już cofnięty, bilans bez zmian
-	if st.Balance != 0 || !strings.Contains(e.api.lastText(), "już cofnięty") {
+	if st.Balance != 0 || !strings.Contains(e.api.lastText(), "już nie ma") {
 		t.Fatalf("podwójne cofnięcie: %q", e.api.lastText())
 	}
 }

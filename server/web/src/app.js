@@ -246,6 +246,7 @@
       const ev = document.getElementById("entryMode").value === "event";
       document.getElementById("workBlock").classList.toggle("hidden", ev);
       document.getElementById("workActorField").classList.toggle("hidden", ev);
+      document.getElementById("workWriterField").classList.toggle("hidden", ev);
       document.getElementById("eventBlock").classList.toggle("hidden", !ev);
       document.getElementById("repeatLastBtn").classList.toggle("hidden", ev);
       document.getElementById("formEntryHeading").textContent = ev ? (document.getElementById("editEventId").value ? "Edycja wydarzenia" : "Nowe wydarzenie") : (document.getElementById("editEntryId").value ? document.getElementById("formEntryHeading").textContent : "Nowy wpis");
@@ -483,7 +484,7 @@
       refreshTypeOptions();
       const ia = document.getElementById("instAvatar"); if (ia) ia.innerHTML = avImg(inst.group_id, 30, false);
       document.getElementById("kpiSchedule").textContent =
-        `pytam o ${inst.prompt_time || "20:00"}`;
+        `pytam o ${inst.prompt_time || "20:00"}, powiadamiam o ${inst.event_time || "07:00"}`;
       renderCalendar();
     }
 
@@ -547,8 +548,7 @@
           const cls = [
             "entry-chip",
             item.type === "solo" ? "solo" : "",
-            item.status === "auto" || item.auto_pending ? "auto" : "",
-            item.status === "cancelled" ? "cancelled" : ""
+            item.status === "auto" || item.auto_pending ? "auto" : ""
           ].filter(Boolean).join(" ");
           const shortType = typeShortLabel(item);
           return `<div class="${cls}"><div style="font-weight:700;">${escapeHtml(item.note || "(bez nazwy budowy)")}</div><div style="font-size:0.72rem;opacity:0.8;">${escapeHtml(shortType)}</div></div>`;
@@ -615,7 +615,7 @@
     // Rozliczanie (bilans, „Razem”, wspólna budowa) działa dopiero przy dwóch oznaczonych osobach; przy jednej zostaje zwykły wpis.
     const isSettling = (inst) => !!(inst && Number(inst.u1_id) && Number(inst.u2_id));
     const ENTRY_KINDS_PAIR = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["shared", "🤝 Wspólna budowa"], ["off", "🚫 Dzień wolny"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
-    const ENTRY_KINDS_SOLO = [["solo", "👤 Wpis"], ["off", "🚫 Dzień wolny"]];
+    const ENTRY_KINDS_SOLO = [["solo", "👤 Sam dla siebie (solo)"], ["off", "🚫 Dzień wolny"]];
     // Rodzaje bez budowy i pracowników (rozliczenia i dzień wolny).
     const noSiteType = (t) => t === "settlement" || t === "partial" || t === "off";
     const entryKinds = () => (isSettling(getActiveInstance()) ? ENTRY_KINDS_PAIR : ENTRY_KINDS_SOLO);
@@ -860,7 +860,7 @@
       const { from, to } = statsPeriodBounds(range, lastDays);
       const stats = {};
       for (const e of (inst.entries || [])) {
-        if (e.status === "cancelled" || e.status === "auto" || e.type === "settlement" || e.type === "partial" || !Number(e.site_id || 0)) continue;   // wpisy bez budowy nie wchodzą do statystyk
+        if (e.status === "auto" || e.type === "settlement" || e.type === "partial" || !Number(e.site_id || 0)) continue;   // wpisy bez budowy nie wchodzą do statystyk
         if ((from && String(e.date) < from) || (to && String(e.date) > to)) continue;
         const key = Number(e.site_id || 0);
         const s = stats[key] || (stats[key] = { total: 0, per: {}, entries: 0 });
@@ -923,6 +923,8 @@
 
     function populateActorSelect(selectedUid) {
       const sel = document.getElementById("entryActor");
+      // W panelu wpisuje zawsze administrator; pole tylko informuje, kto jest autorem zapisu.
+      document.getElementById("entryWriter").value = appState.admin_id ? userLabelById(appState.admin_id) : "Administrator";
       const inst = getActiveInstance() || {};
       const candidates = [inst.u1_id, inst.u2_id]
         .map((x) => Number(x || 0))
@@ -987,7 +989,7 @@
         <div class="day-entry-row">
           <div>
             <div style="font-weight:700;">${escapeHtml(e.note || "(bez nazwy budowy)")}</div>
-            <div style="color:var(--muted);">${escapeHtml(typeShortLabel(e))} · dodał(a): ${escapeHtml(userLabelById(e.actor_id))} · ${escapeHtml(({ active: "aktywny", auto: "automatyczny", cancelled: "cofnięty" })[e.status || "active"] || e.status)}</div>
+            <div style="color:var(--muted);">${escapeHtml(typeShortLabel(e))} · dodał(a): ${escapeHtml(userLabelById(e.actor_id))} · ${escapeHtml(({ webui: "webui", telegram: "telegram", auto: "automat" })[e.status || "telegram"] || e.status)}</div>
           </div>
           <div style="display:flex; gap:6px; flex-shrink:0;">
             <button type="button" onclick='startEditEntry(${JSON.stringify(e)})'>Edytuj</button>
@@ -1034,14 +1036,13 @@
       const inst = getActiveInstance() || {};
       const actor = Number(document.getElementById("entryActor").value || 0);
       const kinds = ["together", "alone", "solo", "joint"];
-      const last = [...(inst.entries || [])].reverse().find((e) => Number(e.actor_id) === actor && (e.status || "active") === "active" && !e.auto_pending && kinds.includes(e.type));
+      const last = [...(inst.entries || [])].reverse().find((e) => Number(e.actor_id) === actor && e.status !== "auto" && !e.auto_pending && kinds.includes(e.type));
       if (!last) { showToast("Ta osoba nie ma jeszcze wpisu do powtórzenia"); return; }
       const date = document.getElementById("entryDate").value;
       startEditEntry(last);
       document.getElementById("editEntryId").value = "";
       document.getElementById("formEntryHeading").textContent = "Nowy wpis (jak ostatnio)";
       document.getElementById("entryDate").value = date;
-      document.getElementById("entryStatus").value = "active";
     }
 
     function startEditEntry(entry) {
@@ -1053,7 +1054,6 @@
       document.getElementById("entryDate").value = entry.date || selectedDateStr;
       refreshTypeOptions();
       document.getElementById("entryKind").value = entry.type === "solo" ? (isSettling(getActiveInstance()) ? "alone" : "solo") : (entry.type === "joint" ? "shared" : (entry.type || "together"));
-      document.getElementById("entryStatus").value = entry.status || "active";
       populateActorSelect(entry.actor_id);
       document.getElementById("entryDays").value = Number(entry.days || 1);
       refreshForOptions(entry.type === "together" ? entry.target_id : (entry.type === "alone" ? "other" : (entry.type === "joint" ? "both" : "self")));
@@ -1069,7 +1069,6 @@
       document.getElementById("editEntryId").value = "";
       document.getElementById("entryDate").value = selectedDateStr;
       refreshTypeOptions();
-      document.getElementById("entryStatus").value = "active";
       populateActorSelect();
       renderSiteSelect(0);
       const inst0 = getActiveInstance() || {};
@@ -1094,7 +1093,6 @@
           id: document.getElementById("editEntryId").value.trim(),
           date: document.getElementById("entryDate").value,
           type: tv.type,
-          status: document.getElementById("entryStatus").value,
           actor_id: tv.actor,
           target_id: tv.target,
           crew: noSiteType(tv.type) ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),

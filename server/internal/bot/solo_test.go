@@ -113,7 +113,7 @@ func TestSoloMenusByPeopleCount(t *testing.T) {
 
 func TestSoloDeleteHistoryNeedsOnlyOneConsent(t *testing.T) {
 	e, st := soloEnv(t)
-	st.Entries = append(st.Entries, core.Entry{ID: "e1", Date: "2026-12-09", Type: core.TypeSolo, ActorID: annaI, Status: core.StatusActive})
+	st.Entries = append(st.Entries, core.Entry{ID: "e1", Date: "2026-12-09", Type: core.TypeSolo, ActorID: annaI, Status: core.StatusTelegram})
 	e.say(annaI, "/usun_historie")
 	e.clickLast(annaI, "✅ Zgoda")
 	if len(st.Entries) != 0 {
@@ -126,7 +126,7 @@ func TestPairBalanceKeptAcrossSoloPeriod(t *testing.T) {
 	st := e.setup()
 	e.b.mu.Lock() // SyncCommands działa w tle i czyta instancję
 	defer e.b.mu.Unlock()
-	st.Entries = append(st.Entries, core.Entry{ID: "t1", Date: "2026-12-09", Type: core.TypeTogether, ActorID: bartI, TargetID: annaI, Status: core.StatusActive})
+	st.Entries = append(st.Entries, core.Entry{ID: "t1", Date: "2026-12-09", Type: core.TypeTogether, ActorID: bartI, TargetID: annaI, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	if st.Balance != 1 {
 		t.Fatalf("bilans pary: %d", st.Balance)

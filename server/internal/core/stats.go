@@ -21,7 +21,7 @@ func StatsRange(st *Instance, cutoff, to string) []SiteStat {
 	var order []uint16
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial || e.SiteID == 0 {
+		if e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial || e.SiteID == 0 {
 			continue
 		}
 		if cutoff != "" && e.Date < cutoff || to != "" && e.Date > to {
@@ -49,7 +49,7 @@ func StatsRange(st *Instance, cutoff, to string) []SiteStat {
 
 // CountsInStats — czy wpis liczy się do statystyk dni roboczych (nie cofnięty, nie automatyczny, nie rozliczenie, z budową).
 func CountsInStats(e *Entry) bool {
-	return !(e.Status == StatusCancelled || e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial || e.SiteID == 0)
+	return !(e.Status == StatusAuto || e.Type == TypeSettlement || e.Type == TypePartial || e.SiteID == 0)
 }
 
 // EntryDays — dni robocze wpisu przypadające na osobę 1 i osobę 2 (z ich pracownikami).

@@ -115,7 +115,7 @@ func (st *Instance) GetOrCreateSiteIn(v SiteView, rawName string) *Site {
 func (st *Instance) SharedSiteUsed(id uint16) bool {
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.SiteID == id && e.Type == TypeJoint && e.Status != StatusCancelled {
+		if e.SiteID == id && e.Type == TypeJoint {
 			return true
 		}
 	}

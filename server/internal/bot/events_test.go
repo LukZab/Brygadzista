@@ -252,7 +252,7 @@ func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
 	if _, ok := e.api.buttons()["💸 Rozlicz"]; ok {
 		t.Fatalf("przy bilansie 0 nie ma „Rozlicz”: %v", e.api.buttons())
 	}
-	st.Entries = append(st.Entries, core.Entry{ID: "x", Date: "2026-12-09", Type: core.TypeAlone, Status: core.StatusActive, ActorID: annaI, TargetID: bartI})
+	st.Entries = append(st.Entries, core.Entry{ID: "x", Date: "2026-12-09", Type: core.TypeAlone, Status: core.StatusTelegram, ActorID: annaI, TargetID: bartI})
 	e.b.mu.Lock()
 	e.b.recalc(st)
 	e.b.mu.Unlock()

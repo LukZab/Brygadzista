@@ -126,7 +126,7 @@ func (b *Bot) confirmTwoPerson(st *core.Instance, uid int64) {
 	switch p.action {
 	case actZero:
 		st.Entries = append(st.Entries, core.Entry{ID: "z_" + core.NewEntryID(now, uid)[2:], Date: b.today(), Time: now.Format("15:04"), Type: core.TypeSettlement,
-			ActorID: uid, Note: "Rozliczenie — bilans wyzerowany za zgodą obu osób", Status: core.StatusActive})
+			ActorID: uid, Note: "Rozliczenie — bilans wyzerowany za zgodą obu osób", Status: core.StatusTelegram})
 		b.recalc(st)
 		b.audit("telegram", uid, st.GroupID, "rozliczenie", "bilans wyzerowany za zgodą obu osób")
 		b.send(st.GroupID, "✅ Bilans rozliczony na 0. Nowy cykl liczymy od "+st.CycleStartDate+".", nil)
@@ -140,7 +140,7 @@ func (b *Bot) confirmTwoPerson(st *core.Instance, uid int64) {
 			debtor, creditor = st.U2ID, st.U1ID
 		}
 		st.Entries = append(st.Entries, core.Entry{ID: "z_" + core.NewEntryID(now, uid)[2:], Date: b.today(), Time: now.Format("15:04"), Type: core.TypePartial,
-			ActorID: debtor, TargetID: creditor, Days: p.days, Note: "Rozliczenie częściowe za zgodą obu osób", Status: core.StatusActive})
+			ActorID: debtor, TargetID: creditor, Days: p.days, Note: "Rozliczenie częściowe za zgodą obu osób", Status: core.StatusTelegram})
 		b.recalc(st)
 		b.audit("telegram", uid, st.GroupID, "rozliczenie częściowe", fmt.Sprintf("%s: %s dla %s", core.PlDays(p.days), b.name(debtor), b.name(creditor)))
 		b.send(st.GroupID, "✅ Rozliczono "+core.PlDays(p.days)+": "+b.name(debtor)+" dla "+b.name(creditor)+".\nBilans: "+b.balanceText(st), nil)

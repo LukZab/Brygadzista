@@ -34,7 +34,7 @@ func inst() *Instance {
 
 func add(st *Instance, e Entry) {
 	if e.Status == "" {
-		e.Status = StatusActive
+		e.Status = StatusTelegram
 	}
 	if e.ID == "" {
 		e.ID = NewEntryID(now, e.ActorID)
@@ -71,7 +71,6 @@ func TestRecalculateAndSettlement(t *testing.T) {
 	st.InitialBalance = 3
 	add(st, Entry{Date: "2026-12-01", Type: TypeAlone, ActorID: A, TargetID: B, Crew: 1})    // -2 → 1
 	add(st, Entry{Date: "2026-12-02", Type: TypeTogether, ActorID: A, TargetID: A, Crew: 2}) // +3 → 4
-	add(st, Entry{Date: "2026-12-03", Type: TypeAlone, ActorID: A, TargetID: B, Status: StatusCancelled})
 	Recalculate(st, now)
 	if st.Balance != 4 {
 		t.Fatalf("bilans %d, oczekiwano 4", st.Balance)
@@ -145,7 +144,6 @@ func TestDayRules(t *testing.T) {
 	// wpisy auto i cofnięte nie liczą się
 	st3 := inst()
 	add(st3, Entry{Date: d, Type: TypeSolo, ActorID: A, Status: StatusAuto})
-	add(st3, Entry{Date: d, Type: TypeSolo, ActorID: B, Status: StatusCancelled})
 	if c := EntryConflict(st3, d, TypeTogether, A, "", name); c != "" {
 		t.Errorf("auto/cofnięte nie powinny blokować: %s", c)
 	}
@@ -204,7 +202,6 @@ func TestStats(t *testing.T) {
 	add(st, Entry{Date: "2026-12-03", Type: TypeSolo, ActorID: A, SiteID: s.ID})                                        // A:1
 	add(st, Entry{Date: "2026-12-04", Type: TypeSolo, ActorID: A})                                                      // bez budowy
 	add(st, Entry{Date: "2026-12-05", Type: TypeSolo, ActorID: A, SiteID: s.ID, Status: StatusAuto})
-	add(st, Entry{Date: "2026-12-06", Type: TypeSolo, ActorID: A, SiteID: s.ID, Status: StatusCancelled})
 	r := Stats(st, "")
 	if len(r) != 1 || r[0].Total != 8 || r[0].P1 != 4 || r[0].P2 != 4 || r[0].Entries != 3 {
 		t.Fatalf("statystyki: %+v", r)
@@ -225,7 +222,7 @@ func TestAutoEntries(t *testing.T) {
 		t.Fatal("dziś jeszcze nie zatwierdzamy")
 	}
 	ApprovePendingAutos(st, "2026-12-10")
-	if st.Entries[0].Status != StatusActive || st.Entries[0].AutoPending {
+	if st.Entries[0].Status != StatusTelegram || st.Entries[0].AutoPending {
 		t.Fatalf("po dniu: %+v", st.Entries[0])
 	}
 	if !UserCovered(st, "2026-12-09", A) || UserCovered(st, "2026-12-09", B) {
@@ -316,9 +313,9 @@ func TestPartialSettlementDelta(t *testing.T) {
 	st := NewInstance(1)
 	st.U1ID, st.U2ID = 10, 20
 	st.Entries = []Entry{
-		{ID: "a", Date: "2026-12-01", Type: TypeAlone, ActorID: 20, TargetID: 10, Status: StatusActive},
-		{ID: "b", Date: "2026-12-02", Type: TypeAlone, ActorID: 20, TargetID: 10, Crew: 2, Status: StatusActive},
-		{ID: "c", Date: "2026-12-03", Type: TypePartial, ActorID: 10, TargetID: 20, Days: 3, Status: StatusActive},
+		{ID: "a", Date: "2026-12-01", Type: TypeAlone, ActorID: 20, TargetID: 10, Status: StatusTelegram},
+		{ID: "b", Date: "2026-12-02", Type: TypeAlone, ActorID: 20, TargetID: 10, Crew: 2, Status: StatusTelegram},
+		{ID: "c", Date: "2026-12-03", Type: TypePartial, ActorID: 10, TargetID: 20, Days: 3, Status: StatusTelegram},
 	}
 	Recalculate(st, time.Time{})
 	if st.Balance != 1 || st.Entries[2].Delta != -3 {
@@ -327,7 +324,7 @@ func TestPartialSettlementDelta(t *testing.T) {
 	if c := EntryConflict(st, "2026-12-03", TypeSolo, 10, "", func(int64) string { return "x" }); c != "" {
 		t.Fatalf("rozliczenie częściowe nie blokuje wpisów dnia: %s", c)
 	}
-	st.Entries[2].Status = StatusCancelled
+	st.RemoveEntry(st.Entries[2].ID)
 	Recalculate(st, time.Time{})
 	if st.Balance != 4 {
 		t.Fatalf("po cofnięciu: %d", st.Balance)
@@ -359,7 +356,6 @@ func TestBuildCharts(t *testing.T) {
 		{ID: "a", Date: "2026-12-07", Type: TypeTogether, ActorID: 10, TargetID: 10, SiteID: 1, Crew: 1},
 		{ID: "b", Date: "2026-12-09", Type: TypeSolo, ActorID: 20, SiteID: 1},
 		{ID: "c", Date: "2026-12-14", Type: TypeJoint, ActorID: 10, SiteID: 2},
-		{ID: "d", Date: "2026-12-15", Type: TypeAlone, ActorID: 10, TargetID: 20, SiteID: 1, Status: StatusCancelled},
 	}
 	Recalculate(st, time.Time{})
 	c := BuildCharts(st, "", "", "week")
@@ -410,7 +406,7 @@ func TestValidateHelpers(t *testing.T) {
 	if d, msg := CheckPartialDays(st, old, 0); d != 5 || msg != "" {
 		t.Errorf("edycja bez zmiany: %d %q", d, msg)
 	}
-	st.Entries = []Entry{{ID: "s", Date: "2026-12-05", Type: TypeSettlement, Status: StatusActive}}
+	st.Entries = []Entry{{ID: "s", Date: "2026-12-05", Type: TypeSettlement, Status: StatusTelegram}}
 	if CheckBeforeSettlement(st, nil, "2026-12-04") == "" {
 		t.Error("data sprzed rozliczenia")
 	}
@@ -419,5 +415,21 @@ func TestValidateHelpers(t *testing.T) {
 	}
 	if CheckBeforeSettlement(st, nil, "2026-12-05") != "" {
 		t.Error("dzień rozliczenia jest dozwolony")
+	}
+}
+
+func TestMigrateStatuses(t *testing.T) {
+	st := inst()
+	st.Entries = []Entry{
+		{ID: "a", Status: "active"}, {ID: "b", Status: "cancelled"}, {ID: "c"}, {ID: "d", Status: StatusAuto}, {ID: "e", Status: StatusWeb},
+	}
+	if n := st.MigrateStatuses(); n != 1 || len(st.Entries) != 4 {
+		t.Fatalf("usunięte %d, wpisów %d", n, len(st.Entries))
+	}
+	want := []string{StatusTelegram, StatusTelegram, StatusAuto, StatusWeb}
+	for i, e := range st.Entries {
+		if e.Status != want[i] {
+			t.Errorf("wpis %s: status %q, oczekiwano %q", e.ID, e.Status, want[i])
+		}
 	}
 }

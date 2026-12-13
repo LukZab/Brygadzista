@@ -43,7 +43,7 @@ func Recalculate(st *Instance, now time.Time) {
 			if st.PairA != 0 && st.PairB != 0 && len(st.Entries) > 0 && !now.IsZero() {
 				st.Entries = append(st.Entries, Entry{
 					ID: NewEntryID(now, 0), Date: now.Format("2006-01-02"), Time: now.Format("15:04"),
-					Type: TypeSettlement, Status: StatusActive, Note: "Zmiana osób rozliczanych — nowy cykl",
+					Type: TypeSettlement, Status: StatusTelegram, Note: "Zmiana osób rozliczanych — nowy cykl",
 				})
 			}
 			st.PairA, st.PairB = st.U1ID, st.U2ID
@@ -58,10 +58,6 @@ func Recalculate(st *Instance, now time.Time) {
 	}
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.Status == StatusCancelled {
-			e.Delta = 0
-			continue
-		}
 		if e.Type == TypeSettlement {
 			e.Delta = 0
 			st.Balance = 0
