@@ -343,6 +343,15 @@
       .toast { left: 10px; right: 10px; bottom: 10px; }
       .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     }
+    @media (max-width: 720px) {
+      nav { gap: 2px; padding: 3px; }
+      nav button { padding: 9px 2px; font-size: 0.7rem; }
+      .kpi-strip { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .kpi-strip .kpi:first-child { grid-column: 1 / -1; }
+      .kpi .k-val { font-size: 1.1rem !important; }
+      .kpi-strip .kpi:first-child .k-val { font-size: 2.2rem !important; }
+      .day-cell .entry-chip { font-size: 0; padding: 0; height: 6px; min-height: 0; margin-top: 3px; overflow: hidden; }
+    }
     @media (max-width: 420px) {
       .brand .tagline { display: none; }
       .day-cell { min-height: 54px; font-size: 0.68rem; }
@@ -354,11 +363,10 @@
 
     .fold > summary { cursor: pointer; list-style: none; }
     .fold > summary::-webkit-details-marker { display: none; }
-    .fold > .fold-title, .fold > summary.fold-title { font-size: 1.1rem; font-weight: 700; }
+    .fold > summary.fold-title { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
     .fold > summary::before { content: "▸ "; color: var(--muted); }
     .fold[open] > summary::before { content: "▾ "; }
     .fold[open] > summary { margin-bottom: 10px; }
-    @media (max-width: 720px) { .bar-new { display: none; } }
     .hint-top { margin: -4px 0 12px; }
     .row-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   </style>
@@ -478,7 +486,7 @@
 
       <div class="card">
         <h2>Osoby i administrator</h2>
-        <div class="hint hint-top">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu. Administrator dodaje bota do grup i wybiera, kto się rozlicza; nie musi być jedną z rozliczanych osób.</div>
+        <div class="hint hint-top">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu.</div>
         <div id="adminHint" class="hint" style="margin:0 0 10px;"></div>
         <div class="field" id="adminChangeRow" style="margin-bottom:14px;">
           <label for="adminSelect">Administrator</label>
@@ -2343,7 +2351,7 @@
       document.getElementById("diagFw").textContent = d.fw || "-";
       document.getElementById("diagMode").textContent = d.mode || "-";
       document.getElementById("diagHeap").textContent =
-        typeof d.free_heap === "number" ? `${d.free_heap} B` : "-";
+        typeof d.free_heap === "number" ? `${(d.free_heap / 1048576).toFixed(1)} MB` : "-";
       document.getElementById("diagNtp").textContent = d.ntp_time || "-";
       const tgTxt = d.tg_bot ? `@${d.tg_bot}, ostatnia udana wymiana: ${d.tg_ok_ago_s >= 0 ? d.tg_ok_ago_s + " s temu" : "brak"}${d.tg_sees_all === false ? " (tryb prywatności: widzi tylko komendy i odpowiedzi)" : ""}` : "brak połączenia z Telegramem";
       document.getElementById("diagTg").textContent = tgTxt;

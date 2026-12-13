@@ -1621,7 +1621,7 @@
       document.getElementById("diagFw").textContent = d.fw || "-";
       document.getElementById("diagMode").textContent = d.mode || "-";
       document.getElementById("diagHeap").textContent =
-        typeof d.free_heap === "number" ? `${d.free_heap} B` : "-";
+        typeof d.free_heap === "number" ? `${(d.free_heap / 1048576).toFixed(1)} MB` : "-";
       document.getElementById("diagNtp").textContent = d.ntp_time || "-";
       const tgTxt = d.tg_bot ? `@${d.tg_bot}, ostatnia udana wymiana: ${d.tg_ok_ago_s >= 0 ? d.tg_ok_ago_s + " s temu" : "brak"}${d.tg_sees_all === false ? " (tryb prywatności: widzi tylko komendy i odpowiedzi)" : ""}` : "brak połączenia z Telegramem";
       document.getElementById("diagTg").textContent = tgTxt;

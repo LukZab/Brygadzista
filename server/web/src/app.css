@@ -336,6 +336,15 @@
       .toast { left: 10px; right: 10px; bottom: 10px; }
       .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     }
+    @media (max-width: 720px) {
+      nav { gap: 2px; padding: 3px; }
+      nav button { padding: 9px 2px; font-size: 0.7rem; }
+      .kpi-strip { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .kpi-strip .kpi:first-child { grid-column: 1 / -1; }
+      .kpi .k-val { font-size: 1.1rem !important; }
+      .kpi-strip .kpi:first-child .k-val { font-size: 2.2rem !important; }
+      .day-cell .entry-chip { font-size: 0; padding: 0; height: 6px; min-height: 0; margin-top: 3px; overflow: hidden; }
+    }
     @media (max-width: 420px) {
       .brand .tagline { display: none; }
       .day-cell { min-height: 54px; font-size: 0.68rem; }
@@ -347,10 +356,9 @@
 
     .fold > summary { cursor: pointer; list-style: none; }
     .fold > summary::-webkit-details-marker { display: none; }
-    .fold > .fold-title, .fold > summary.fold-title { font-size: 1.1rem; font-weight: 700; }
+    .fold > summary.fold-title { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
     .fold > summary::before { content: "▸ "; color: var(--muted); }
     .fold[open] > summary::before { content: "▾ "; }
     .fold[open] > summary { margin-bottom: 10px; }
-    @media (max-width: 720px) { .bar-new { display: none; } }
     .hint-top { margin: -4px 0 12px; }
     .row-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
