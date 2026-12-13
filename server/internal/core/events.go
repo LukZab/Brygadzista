@@ -25,7 +25,7 @@ type Event struct {
 	Date        string `json:"date"` // RRRR-MM-DD
 	Title       string `json:"title"`
 	SiteID      uint16 `json:"site_id"`      // opcjonalna budowa (0 = brak)
-	CreatedBy   int64  `json:"created_by"`   // czyj to dzień (osoba, która zaplanowała; 0 = cała grupa)
+	CreatedBy   int64  `json:"created_by"`   // kogo dotyczy (0 = cała grupa)
 	Remind3Sent bool   `json:"remind3_sent"` // przypomnienie „3 dni robocze przed” już wysłane (lub pominięte)
 	Remind1Sent bool   `json:"remind1_sent"` // przypomnienie „1 dzień przed” już wysłane (lub pominięte)
 }
@@ -104,7 +104,7 @@ func checkCal(t time.Time, d, m int) (string, error) {
 	return t.Format(dateLayout), nil
 }
 
-// ValidateEventDate sprawdza, czy datę da się zaplanować: nie wcześniej niż dziś i nie dalej niż MaxEventAheadDays.
+// ValidateEventDate sprawdza, czy datę da się zaplanować: od jutra i nie dalej niż MaxEventAheadDays.
 func ValidateEventDate(date, today string) string {
 	d, err := time.Parse(dateLayout, date)
 	if err != nil {
@@ -112,8 +112,8 @@ func ValidateEventDate(date, today string) string {
 	}
 	t, _ := time.Parse(dateLayout, today)
 	switch {
-	case d.Before(t):
-		return "Ta data już minęła — wydarzenie planuje się od dziś naprzód."
+	case !d.After(t):
+		return "Wydarzenie można zaplanować najwcześniej na jutro."
 	case d.After(t.AddDate(0, 0, MaxEventAheadDays)):
 		return "Planować można najwyżej ok. 4 lat naprzód."
 	}

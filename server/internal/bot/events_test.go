@@ -27,7 +27,7 @@ func TestPlanDayFlowAndReminders(t *testing.T) {
 		t.Fatalf("pytanie o nazwę: %q", e.api.lastText())
 	}
 	e.say(annaI, "Odbiór u Kowalskich")
-	if !strings.Contains(e.api.lastText(), "czyj to dzień") {
+	if !strings.Contains(e.api.lastText(), "kogo dotyczy") {
 		t.Fatalf("pytanie o osobę: %q", e.api.lastText())
 	}
 	e.clickLast(annaI, "👥 Wszyscy")

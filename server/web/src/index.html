@@ -318,7 +318,7 @@
       <div class="row-2">
         <div class="field">
           <label for="entryDate">Data</label>
-          <input type="date" id="entryDate" onchange="previewPlan()" />
+          <input type="date" id="entryDate" onchange="refreshEventOption(); previewPlan()" />
         </div>
         <div class="field" id="workWriterField">
           <label for="entryWriter">Kto wpisuje</label>
@@ -333,7 +333,7 @@
       <div id="eventBlock" class="hidden">
         <div class="field"><label for="planTitle">Co planujecie</label><input type="text" id="planTitle" maxlength="100" placeholder="np. odbiór budowy u Kowalskich" /></div>
         <div class="row-2">
-          <div class="field"><label for="planPerson">Czyj dzień (kogo dotyczy)</label><select id="planPerson"></select></div>
+          <div class="field"><label for="planPerson">Kogo dotyczy?</label><select id="planPerson"></select></div>
           <div class="field"><label for="planSite">Budowa</label><select id="planSite"></select></div>
         </div>
         <div class="hint mb-8" id="planPreview"></div>

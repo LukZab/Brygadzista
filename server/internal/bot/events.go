@@ -85,7 +85,7 @@ func (b *Bot) planTitlePrompt(st *core.Instance, a *await) {
 	b.prompt(st, a, txt, tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 }
 
-// planWhoPrompt — czyj dzień: ja, druga osoba z pary (jeśli to osoba rozliczana), dowolna znana osoba albo wszyscy.
+// planWhoPrompt — kogo dotyczy: ja, druga osoba z pary (jeśli to osoba rozliczana), dowolna znana osoba albo wszyscy.
 func (b *Bot) planWhoPrompt(st *core.Instance, a *await) {
 	a.step = awEventWho
 	kb := tg.Inline{{{Text: "👤 Ja (" + b.name(a.actor) + ")", Data: "v:w:" + strconv.FormatInt(a.actor, 10)}}}
@@ -98,7 +98,7 @@ func (b *Bot) planWhoPrompt(st *core.Instance, a *await) {
 		kb = append(kb, []tg.Button{{Text: "👤 " + b.name(u), Data: "v:w:" + strconv.FormatInt(u, 10)}})
 	}
 	kb = append(kb, []tg.Button{{Text: "👥 Wszyscy", Data: "v:w:0"}}, []tg.Button{{Text: "Anuluj", Data: "c"}})
-	b.prompt(st, a, "„"+a.eventTitle+"” ("+core.PlDate(a.targetDate)+") — czyj to dzień? Przypomnienie powie, kogo dotyczy.", kb)
+	b.prompt(st, a, "„"+a.eventTitle+"” ("+core.PlDate(a.targetDate)+") — kogo dotyczy? Przypomnienie to powie.", kb)
 }
 
 // planSitePrompt — opcjonalny wybór budowy (ostatnio używane); bez żadnej budowy pytanie jest pomijane.

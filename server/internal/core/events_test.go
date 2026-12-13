@@ -157,3 +157,15 @@ func TestEventTimeSeparateFromPrompt(t *testing.T) {
 		t.Fatal("własna godzina")
 	}
 }
+
+func TestValidateEventDateFromTomorrow(t *testing.T) {
+	if msg := ValidateEventDate("2026-12-13", "2026-12-13"); msg == "" {
+		t.Error("dzisiejsza data nie powinna przejść")
+	}
+	if msg := ValidateEventDate("2026-12-12", "2026-12-13"); msg == "" {
+		t.Error("data z przeszłości nie powinna przejść")
+	}
+	if msg := ValidateEventDate("2026-12-14", "2026-12-13"); msg != "" {
+		t.Errorf("jutro powinno przejść: %s", msg)
+	}
+}
