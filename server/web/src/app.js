@@ -213,7 +213,7 @@
 
     function eventsOfDay(inst, ymd) { return (inst.events || []).filter((e) => e.date === ymd); }
 
-    // Listy „Czyj dzień” i „Budowa” w formularzu wydarzenia (dla aktywnej instancji).
+    // Listy „Czyj dzień” i „Budowa” w formularzu wydarzenia (dla aktywnej grupy).
     function fillEventSelects() {
       const inst = getActiveInstance() || {};
       const psel = document.getElementById("planPerson"), ssel = document.getElementById("planSite");
@@ -296,7 +296,7 @@
       try {
         const res = await fetch("/api/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.err || "Błąd zapisu wydarzenia");
+        if (!res.ok || !data.ok) throw new Error(data.err || "Nie udało się zapisać wydarzenia");
         await loadState("data").catch(() => {});
         renderAll();
         renderModalDayEntries(body.date);
@@ -343,7 +343,7 @@
 
     function onInstanceChanged() {
       const inst = getActiveInstance() || {};
-      if (planFormGroup !== inst.group_id) { planFormGroup = inst.group_id; resetEventForm(); } // formularz wydarzenia dotyczył poprzedniej instancji
+      if (planFormGroup !== inst.group_id) { planFormGroup = inst.group_id; resetEventForm(); } // formularz wydarzenia dotyczył poprzedniej grupy
       fillEventSelects();
       {
         const bal = Number(inst.balance ?? 0);
@@ -615,7 +615,7 @@
       const box = document.getElementById("sitesBox");
       if (!box) return;
       const inst = getActiveInstance() || {};
-      if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz instancję.</div>`; return; }
+      if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz grupę.</div>`; return; }
       // Trzy kolumny: budowy osoby 1, osoby 2 i 🤝 wspólne (uid 0); budowę przenosi się listą „Przenieś do”.
       const people = [inst.u1_id, inst.u2_id].filter(Boolean);
       const moveSelect = (s, col) => `<select title="Przenieś do" style="width:auto;" onchange="moveSite(${s.id}, this.value)">
@@ -648,7 +648,7 @@
       const box = document.getElementById("chartsBox");
       const inst = getActiveInstance() || {};
       if (!box) return;
-      if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz instancję.</div>`; return; }
+      if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz grupę.</div>`; return; }
       const mode = document.getElementById("chartRange")?.value || "12w";
       const today = new Date(); today.setHours(0, 0, 0, 0);
       let bucket = "month", from = "";
@@ -720,7 +720,7 @@
       const box = document.getElementById("statsBox");
       if (!box) return;
       const inst = getActiveInstance() || {};
-      if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz instancję.</div>`; return; }
+      if (!inst.group_id) { box.innerHTML = `<div class="hint">Wybierz grupę.</div>`; return; }
       const range = document.getElementById("statsRange")?.value || "month";
       const daysInput = document.getElementById("statsDays");
       const lastDays = Math.min(3660, Math.max(1, parseInt(daysInput?.value || "30", 10) || 30));
@@ -759,7 +759,7 @@
       try {
         const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), ...body }) });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) { showToast(data.err ? `Błąd: ${data.err}` : "Błąd zapisu budowy"); return; }
+        if (!res.ok || !data.ok) { showToast(data.err ? `Błąd: ${data.err}` : "Nie udało się zapisać budowy"); return; }
         await loadState("data").catch(() => {});
         renderCalendar(); renderSitesCard();
         showToast(okMsg);
@@ -778,10 +778,10 @@
       const uid = Number(to);
       sitePost("/api/site", { id, name: s.name, owner_id: uid, shared: !uid }, uid ? `Przeniesiono do: ${userLabelById(uid)}` : "Budowa jest teraz wspólna");
     }
-    function renameSite(id) {
+    async function renameSite(id) {
       const inst = getActiveInstance() || {};
       const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
-      const name = prompt("Nowa nazwa budowy:", s ? s.name : "");
+      const name = await askText("Nowa nazwa budowy:", s ? s.name : "", "Zmień nazwę");
       if (name && name.trim()) sitePost("/api/site", { id, name: name.trim() }, "Zmieniono nazwę");
     }
     async function deleteSite(id) {
@@ -883,7 +883,7 @@
     }
 
     async function clearHistory() {
-      if (await askConfirm("Usunąć WSZYSTKIE wpisy tej grupy i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
+      if (await askConfirm("Usunąć WSZYSTKIE wpisy grupy „" + (groupTitleById((getActiveInstance() || {}).group_id) || (getActiveInstance() || {}).name || "wybranej") + "” i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
     }
 
     // „🔁 Jak ostatnio”: wypełnia formularz nowego wpisu parametrami ostatniego aktywnego wpisu wybranej osoby (data bez zmian).
@@ -941,7 +941,7 @@
       if (document.getElementById("entryMode").value === "event") return submitEventForm();
       const inst = getActiveInstance();
       const gid = inst ? Number(inst.group_id || 0) : 0;
-      if (!gid) { showToast("Najpierw skonfiguruj instancję (group_id)"); return; }
+      if (!gid) { showToast("Najpierw dodaj grupę w zakładce Konfiguracja"); return; }
 
       const tv = parseTypeValue();
       const siteSel = (tv.type === "settlement" || tv.type === "partial") ? "0" : document.getElementById("entrySite").value;
@@ -971,7 +971,7 @@
         });
         if (!res.ok) {
           const er = await res.json().catch(() => ({}));
-          showToast(er.err ? er.err : "Błąd zapisu wpisu");
+          showToast(er.err ? er.err : "Nie udało się zapisać wpisu");
           return;
         }
         await loadState("data").catch(() => {});
@@ -980,7 +980,7 @@
         resetEntryForm();
         showToast("Zapisano wpis i przeliczono bilans");
       } catch {
-        showToast("Błąd zapisu wpisu");
+        showToast("Nie udało się zapisać wpisu");
       }
     }
 
@@ -1010,7 +1010,7 @@
 
     async function exportSelectedInstanceCsv() {
       const groupId = document.getElementById("instanceSelect").value;
-      if (!groupId || groupId === "0") { showToast("Wybierz instancję (group_id)"); return; }
+      if (!groupId || groupId === "0") { showToast("Wybierz grupę"); return; }
       try {
         const res = await fetch(`/api/export.csv?group_id=${encodeURIComponent(groupId)}`);
         if (!res.ok) throw new Error();
@@ -1180,7 +1180,7 @@
         const usedIds = new Set(insts.filter((i) => i.group_id).map((i) => Number(i.group_id)));
         const free = (appState.groups || []).filter((g) => !usedIds.has(Number(g.id)));
         const hint = document.getElementById("instancesHint");
-        if (hint) hint.innerHTML = `<b>Jak dodać kolejną instancję (grupę)?</b> 1) Dodaj bota do nowej grupy na Telegramie. 2) Napisz w niej <b>/start</b>. 3) Naciśnij „🔄 Odśwież z Telegramu” — pojawi się tu nowa karta do skonfigurowania (wybierz grupę i dwie osoby, potem „Zapisz”). Obecnie: ${usedIds.size} z ${Math.min(20, usedIds.size + free.length)} znanych grup skonfigurowanych` +
+        if (hint) hint.innerHTML = `<b>Jak dodać kolejną grupę?</b> 1) Dodaj bota do nowej grupy na Telegramie. 2) Napisz w niej <b>/start</b>. 3) Naciśnij „🔄 Odśwież z Telegramu” — pojawi się tu nowa karta do skonfigurowania (wybierz grupę i dwie osoby, potem „Zapisz”). Obecnie: ${usedIds.size} z ${Math.min(20, usedIds.size + free.length)} znanych grup skonfigurowanych` +
           (free.length ? `; czeka na konfigurację: ${free.map((g) => escapeHtml(g.title || String(g.id))).join(", ")}.` : ".") + ` Maksymalnie 20 grup.`;
       }
       if (instSlots() === 0) {
@@ -1320,7 +1320,7 @@
         const old = (appState.instances || [])[i] || {};
         const oldGid = old._orig !== undefined ? old._orig : old.group_id;
         if (Number(oldGid || 0) !== 0 && Number(oldGid) !== instances[i].group_id && (old.entries || []).length > 0) {
-          if (!(await askConfirm(`Zmiana grupy w slocie #${i + 1} usunie wpisy poprzedniej grupy (${(old.entries || []).length}). Kontynuować?`, "Kontynuuj", true))) return;
+          if (!(await askConfirm(`Zmiana grupy nr ${i + 1} usunie wpisy poprzedniej grupy (${(old.entries || []).length}). Kontynuować?`, "Kontynuuj", true))) return;
         }
       }
 
@@ -1340,14 +1340,14 @@
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error();
         if (data.restarting) {
-          showToast("Zapisano konfigurację — usługa uruchamia się ponownie...");
+          showToast("Zapisano konfigurację. Usługa uruchamia się ponownie…");
         } else {
           await loadState("data").catch(() => {});
           renderConfigForm();
           showToast("Zapisano konfigurację");
         }
       } catch {
-        showToast("Błąd zapisu konfiguracji");
+        showToast("Nie udało się zapisać konfiguracji");
       }
     }
 
@@ -1435,7 +1435,7 @@
       a.href = `/api/audit.csv?group_id=${encodeURIComponent(auditGroupId())}&format=${fmt}`;
       a.download = "";
       document.body.appendChild(a); a.click(); a.remove();
-      showToast("Pobieranie dziennika (" + fmt.toUpperCase() + ")...");
+      showToast("Pobieram dziennik (" + fmt.toUpperCase() + ")…");
     }
 
     // ---- kopie dzienne ----
@@ -1459,13 +1459,13 @@
 
     async function saveBackupConfig() {
       const { res, data } = await postJson("/api/backup/config", { daily: document.getElementById("bkDaily").checked, keep_days: Number(document.getElementById("bkKeep").value || 0) });
-      showToast(res.ok ? "Zapisano ustawienia kopii" : (data.err || "Błąd zapisu"));
+      showToast(res.ok ? "Zapisano ustawienia kopii zapasowej" : (data.err || "Nie udało się zapisać ustawień"));
       loadBackupStatus();
     }
 
     async function runBackupNow() {
       const { res, data } = await postJson("/api/backup/run");
-      showToast(res.ok && data.ok ? "Kopia wykonana" : (data.err || (data.result && data.result.local) || "Błąd kopii"));
+      showToast(res.ok && data.ok ? "Kopia zapasowa gotowa" : (data.err || (data.result && data.result.local) || "Nie udało się wykonać kopii zapasowej"));
       loadBackupStatus();
     }
 
@@ -1536,7 +1536,7 @@
         } catch {}
         await new Promise((r) => setTimeout(r, 2000));
       }
-      showToast("Usługa nie odpowiada — sprawdź kontener w Proxmoxie");
+      showToast("Usługa nie odpowiada. Sprawdź, czy serwer działa (kontener w Proxmoxie)");
     }
 
     // Własne okienko potwierdzenia zamiast confirm() (nie blokuje strony, pasuje do reszty panelu).
@@ -1553,6 +1553,19 @@
         document.getElementById("confirmBackdrop").classList.remove("hidden");
         ok.focus();
       });
+    }
+
+    // Własne okienko z polem tekstowym zamiast prompt(); zwraca wpisany tekst albo null po anulowaniu.
+    async function askText(text, value = "", okLabel = "OK") {
+      const input = document.getElementById("confirmInput");
+      input.value = value;
+      input.classList.remove("hidden");
+      const p = askConfirm(text, okLabel);
+      input.focus(); input.select();
+      const ok = await p;
+      const v = input.value;
+      input.classList.add("hidden");
+      return ok ? v : null;
     }
 
     function closeConfirm(result) {
@@ -1608,7 +1621,7 @@
       document.getElementById("diagFw").textContent = d.fw || "-";
       document.getElementById("diagMode").textContent = d.mode || "-";
       document.getElementById("diagHeap").textContent =
-        typeof d.free_heap === "number" ? `${d.free_heap} B` : "-";
+        typeof d.free_heap === "number" ? `${(d.free_heap / 1048576).toFixed(1)} MB` : "-";
       document.getElementById("diagNtp").textContent = d.ntp_time || "-";
       const tgTxt = d.tg_bot ? `@${d.tg_bot}, ostatnia udana wymiana: ${d.tg_ok_ago_s >= 0 ? d.tg_ok_ago_s + " s temu" : "brak"}${d.tg_sees_all === false ? " (tryb prywatności: widzi tylko komendy i odpowiedzi)" : ""}` : "brak połączenia z Telegramem";
       document.getElementById("diagTg").textContent = tgTxt;
@@ -1649,7 +1662,7 @@
       a.href = "/api/backup.zip";
       a.download = "";
       document.body.appendChild(a); a.click(); a.remove();
-      showToast("Pobieranie backupu ZIP...");
+      showToast("Pobieram kopię zapasową…");
     }
 
     // Odczyt archiwum ZIP bez kompresji (metoda 0) — taki format tworzy serwer.
@@ -1678,8 +1691,8 @@
 
     async function restoreFromZip() {
       const file = document.getElementById("restoreZipFile")?.files?.[0];
-      if (!file) { showToast("Wybierz plik ZIP z backupem"); return; }
-      if (!(await askConfirm("Przywrócić konfigurację i wszystkie instancje z archiwum? Obecne dane zostaną nadpisane.", "Przywróć", true))) return;
+      if (!file) { showToast("Wybierz plik ZIP z kopią zapasową"); return; }
+      if (!(await askConfirm("Przywrócić konfigurację i wszystkie grupy z archiwum? Obecne dane zostaną nadpisane.", "Przywróć", true))) return;
       try {
         const files = readZipStore(await file.arrayBuffer());
         if (!files["config.json"]) throw new Error("W archiwum brak config.json");
@@ -1690,7 +1703,7 @@
           return d;
         };
         const cfg = await post("/api/config/restore", files["config.json"]);
-        if (cfg.restarting) { showToast("Przywrócono konfigurację — urządzenie restartuje się, wpisy wczytam za chwilę..."); await new Promise((r) => setTimeout(r, 15000)); }
+        if (cfg.restarting) { showToast("Przywrócono konfigurację. Urządzenie się restartuje, wpisy wczytam za chwilę…"); await new Promise((r) => setTimeout(r, 15000)); }
         let n = 0;
         for (const name of Object.keys(files)) {
           const m = name.match(/^inst_(-?\d+)\.json$/);
@@ -1700,7 +1713,7 @@
         }
         await loadInitialState();
         renderAll();
-        showToast(`Przywrócono konfigurację i ${n} instancji`);
+        showToast(`Przywrócono konfigurację i grupy: ${n}`);
       } catch (e) {
         showToast(e.message || "Błąd przywracania z ZIP");
       }

@@ -74,7 +74,13 @@ func (b *Bot) planTitlePrompt(st *core.Instance, a *await) {
 	d3, d1 := core.ReminderDates(st, a.targetDate)
 	txt := "📅 " + core.PlDate(a.targetDate) + ".\nNapisz, co planujecie (np. odbiór budowy u Kowalskich)."
 	if d3 != "" || d1 != "" {
-		txt += "\nPrzypomnę o " + st.PromptTime + ": " + core.PlDate(d3) + " (3 dni robocze przed) i " + core.PlDate(d1) + " (1 dzień przed)."
+		var days []string
+		for _, d := range []string{d3, d1} {
+			if d != "" {
+				days = append(days, core.PlDate(d))
+			}
+		}
+		txt += "\nPrzypomnę o " + st.PromptTime + ": " + strings.Join(days, " i ") + "."
 	}
 	b.prompt(st, a, txt, tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 }

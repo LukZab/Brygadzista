@@ -333,6 +333,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.9.5
+Porządki w panelu WWW: jedno nazewnictwo („grupa” zamiast „instancja”, „dni robocze”, „kopia zapasowa”), czytelniejsze komunikaty błędów, krótsza informacja o przypomnieniach przy planowaniu wydarzenia. Układ: „Usuń historię” w nowej karcie „Strefa ryzyka” w Konfiguracji, eksport CSV w Statystykach, zwijane karty Kopie zapasowe / Diagnostyka / Dziennik zmian w System, okienko zamiast `prompt()` przy zmianie nazwy budowy, lepszy widok na telefonie (zakładki, kafelki, kalendarz). Test `TestPanelTexts` pilnuje zakazanych określeń w tekstach panelu.
+
 ### 2.9.4
 Plan dni: wydarzenie można ustawić do ok. 4 lat naprzód (wcześniej limit 366 dni uniemożliwiał wpisanie 29.02 najbliższego roku przestępnego).
 
