@@ -128,7 +128,11 @@ func (m *memStore) SaveInstance(in *core.Instance) error {
 }
 func (m *memStore) DeleteInstance(id int64) error  { delete(m.kv, fmt.Sprint("inst", id)); return nil }
 func (m *memStore) GetKV(k string) (string, bool)  { v, ok := m.kv[k]; return v, ok }
-func (m *memStore) AddAudit(r core.AuditRow) error { m.audit = append(m.audit, r); return nil }
+func (m *memStore) AddAudit(r core.AuditRow) error {
+	r.ID = int64(len(m.audit) + 1)
+	m.audit = append(m.audit, r)
+	return nil
+}
 func (m *memStore) ListAudit(g int64, n int) ([]core.AuditRow, error) {
 	var out []core.AuditRow
 	for i := len(m.audit) - 1; i >= 0 && len(out) < n; i-- {

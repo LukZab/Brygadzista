@@ -48,6 +48,10 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("GET /api/export.csv", b.apiExportCSV)
 	mux.HandleFunc("GET /api/backup.zip", b.apiBackupZip)
 	mux.HandleFunc("GET /api/audit", b.apiAudit)
+	mux.HandleFunc("GET /api/audit.csv", b.apiAuditExport("csv"))
+	mux.HandleFunc("GET /api/audit.txt", b.apiAuditExport("txt"))
+	mux.HandleFunc("POST /api/token/reveal", b.apiRevealToken)
+	mux.HandleFunc("POST /api/admin", b.apiSetAdmin)
 	mux.HandleFunc("POST /api/config/restore", b.apiRestoreConfig)
 	mux.HandleFunc("POST /api/restore", b.apiRestoreInstance)
 	mux.HandleFunc("GET /api/diag", b.apiDiag)
@@ -247,7 +251,7 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 				st = b.adoptGroup(ic.GroupID, title)
 			}
 			prevInitial := st.InitialBalance
-			prevSnap := b.cfgSnap(st)
+			prev := b.cfgValuesOf(st)
 			st.U1ID, st.U2ID = ic.U1ID, ic.U2ID
 			if st.U2ID == st.U1ID {
 				st.U2ID = 0
@@ -307,8 +311,8 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			b.recalc(st)
 			b.save(st)
-			if snap := b.cfgSnap(st); snap != prevSnap {
-				b.audit("panel", 0, st.GroupID, "ustawienia", "było: "+prevSnap+" → jest: "+snap)
+			if diff := cfgDiff(prev, b.cfgValuesOf(st)); diff != "" {
+				b.audit("panel", 0, st.GroupID, "ustawienia", diff)
 			}
 			if st.InitialBalance != prevInitial {
 				b.send(st.GroupID, fmt.Sprintf("🖥 Panel WWW — ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
@@ -743,11 +747,4 @@ func (b *Bot) apiRestoreInstance(w http.ResponseWriter, r *http.Request) {
 	b.save(in)
 	b.audit("panel", 0, gid, "przywrócenie instancji", strconv.Itoa(len(in.Entries))+" wpisów z pliku ZIP")
 	writeJSON(w, 200, map[string]any{"ok": true})
-}
-
-// cfgSnap — czytelny skrót ustawień instancji (do dziennika zmian).
-func (b *Bot) cfgSnap(st *core.Instance) string {
-	return fmt.Sprintf("osoby %s/%s, godz. %s, dni %v, bilans pocz. %d, pracownicy %v/%v (dom. %d/%d), święta %v, wolne %v, próg %d, miesięczne %v",
-		b.name(st.U1ID), b.name(st.U2ID), st.PromptTime, st.ActiveDaysMask, st.InitialBalance,
-		st.CrewAsks(st.U1ID), st.CrewAsks(st.U2ID), st.CrewDefU1, st.CrewDefU2, st.AskOnHolidays, st.DaysOff, st.BalanceAlert, !st.MonthlyOff)
 }

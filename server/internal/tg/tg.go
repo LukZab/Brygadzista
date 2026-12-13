@@ -83,6 +83,9 @@ type Inline [][]Button
 // ReplyKB — stała klawiatura pod polem wpisywania.
 type ReplyKB [][]string
 
+// RemoveKB usuwa klawiaturę pod polem wpisywania.
+type RemoveKB struct{}
+
 type Command struct {
 	Command     string `json:"command"`
 	Description string `json:"description"`
@@ -140,6 +143,8 @@ func markupValue(m any) any {
 			}
 		}
 		return map[string]any{"keyboard": rows, "resize_keyboard": true, "is_persistent": true}
+	case RemoveKB:
+		return map[string]any{"remove_keyboard": true}
 	}
 	return m
 }
