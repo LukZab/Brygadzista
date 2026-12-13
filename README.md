@@ -321,6 +321,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
+### 2.6.0
+Kalendarz w panelu: niedziele i święta mają osobny kolor, a święta także nazwę.
+
 ### 2.5.1
 Panel: grupy w „Grupy i rozliczenia” układają się jedna pod drugą (a nie w dwóch kolumnach).
 

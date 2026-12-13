@@ -175,6 +175,9 @@
       transition: border-color 0.15s, transform 0.1s;
     }
     .day-cell:hover { border-color: rgba(255, 194, 26, 0.6); transform: translateY(-1px); }
+    .day-cell.free { background: rgba(255, 93, 93, 0.14); border-color: rgba(255, 93, 93, 0.45); }
+    .day-cell.free .day-head, .cal-weekdays div:last-child { color: #ff8a8a; }
+    .day-holiday { font-size: 0.68rem; color: #ff8a8a; line-height: 1.2; overflow-wrap: anywhere; }
     .day-cell.empty { background: transparent; border-style: dashed; opacity: 0.35; cursor: default; }
     .day-cell.empty:hover { transform: none; border-color: var(--border); }
     .day-cell.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px rgba(255, 194, 26, 0.12); }
@@ -862,6 +865,25 @@
       renderSitesCard();
     }
 
+    // Polskie dni ustawowo wolne — ta sama lista co w server/internal/core/holidays.go.
+    function holidays(year) {
+      const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
+      const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+      const l = (32 + 2 * e + 2 * Math.floor(c / 4) - h - (c % 4)) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31) - 1, day = ((h + l - 7 * m + 114) % 31) + 1;
+      const out = {
+        [`${year}-01-01`]: "Nowy Rok", [`${year}-01-06`]: "Święto Trzech Króli", [`${year}-05-01`]: "Święto Pracy",
+        [`${year}-05-03`]: "Święto Konstytucji 3 Maja", [`${year}-08-15`]: "Wniebowzięcie NMP",
+        [`${year}-11-01`]: "Wszystkich Świętych", [`${year}-11-11`]: "Święto Niepodległości",
+        [`${year}-12-25`]: "Boże Narodzenie", [`${year}-12-26`]: "Drugi dzień Bożego Narodzenia"
+      };
+      if (year >= 2025) out[`${year}-12-24`] = "Wigilia";
+      for (const [offset, name] of [[0, "Wielkanoc"], [1, "Poniedziałek Wielkanocny"], [49, "Zielone Świątki"], [60, "Boże Ciało"]]) {
+        out[formatDateYMD(new Date(year, month, day + offset))] = name;
+      }
+      return out;
+    }
+
     function renderCalendar() {
       const monthNames = [
         "Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
@@ -881,6 +903,7 @@
       const startOffset = (firstDay.getDay() + 6) % 7;
       const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
       const todayStr = formatDateYMD(new Date());
+      const holidayNames = holidays(currentYear);
 
       const grid = document.getElementById("calendarGrid");
       let html = "";
@@ -890,6 +913,8 @@
         const ymd = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
         const dayItems = byDate[ymd] || [];
         const isToday = ymd === todayStr ? "today" : "";
+        const holiday = holidayNames[ymd] || "";
+        const isFree = holiday || new Date(currentYear, currentMonth, d).getDay() === 0 ? "free" : "";
 
         const chips = dayItems.map((item) => {
           const cls = [
@@ -903,11 +928,12 @@
         }).join("");
 
         html += `
-          <div class="day-cell ${isToday}" onclick="openDayModal('${ymd}')">
+          <div class="day-cell ${isToday} ${isFree}" title="${holiday}" onclick="openDayModal('${ymd}')">
             <div class="day-head">
               <span>${d}</span>
               <span style="font-size:0.7rem; color:var(--muted);">${dayItems.length ? dayItems.length : ""}</span>
             </div>
+            ${holiday ? `<div class="day-holiday">${holiday}</div>` : ""}
             ${chips}
           </div>
         `;
