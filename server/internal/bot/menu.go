@@ -46,15 +46,15 @@ type cmdDef struct {
 var commandTable = []cmdDef{
 	{grpBilans, "bilans", "Pokaż aktualny bilans", "", "aktualny bilans i początek cyklu", scopeGroup, 2},
 	{grpBilans, "rozlicz", "Rozlicz bilans: na 0 albo podaną liczbę dni", "[X]", "bez liczby pyta, czy rozliczyć bilans na 0; z liczbą X rozlicza X dni (za zgodą)", scopeGroup, 2},
-	{grpWpisy, "nowy_wpis", "Dodaj nowy wpis", "", "dodaj wpis za dziś lub do 7 dni wstecz (razem, sam: dla siebie lub dla drugiej osoby, albo 🤝 wspólna budowa)", scopeGroup, 1},
+	{grpWpisy, "nowy_wpis", "Dodaj nowy wpis", "", "dodaj wpis za dziś lub do 7 dni wstecz (przy dwóch oznaczonych osobach także: razem, sam dla drugiej osoby, 🤝 wspólna budowa)", scopeGroup, 1},
 	{grpWpisy, "ostatni_wpis", "Pokaż ostatni wpis", "", "pokaż ostatni wpis", scopeGroup, 1},
 	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup, 1},
 	{grpWpisy, "zaplanuj_dzien", "Zaplanuj wydarzenie na wybrany dzień", "", "dodaj wydarzenie z wyprzedzeniem; przypomnę o nim 3 dni robocze i 1 dzień przed, o godzinie wieczornego pytania", scopeGroup | scopeMember, 0},
 	{grpWpisy, "plan_dni", "Pokaż zaplanowane wydarzenia", "", "lista nadchodzących wydarzeń z możliwością usunięcia", scopeGroup | scopeMember, 0},
-	{grpWpisy, "usun_historie", "Usuń wpisy, wydarzenia i notatki grupy (za zgodą)", "", "usuń wpisy, wydarzenia i notatki grupy (zgoda obu osób)", scopeGroup, 1},
+	{grpWpisy, "usun_historie", "Usuń wpisy, wydarzenia i notatki grupy (za zgodą)", "", "usuń wpisy, wydarzenia i notatki grupy (zgoda oznaczonych osób)", scopeGroup, 1},
 	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup, 1},
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, 1},
-	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów obu osób", scopeGroup, 1},
+	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów", scopeGroup, 1},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup, 1},
 	{grpBudowy, "nowa_notatka", "Dodaj notatkę do budowy", "", "dodaj notatkę do budowy (może każda osoba w grupie)", scopeGroup | scopeMember, 0},
 	{grpBudowy, "notatnik", "Pokaż notatki budów", "", "notatki budów: oznaczanie jako wykonane, edycja, usuwanie", scopeGroup | scopeMember, 0},
@@ -431,20 +431,23 @@ func (b *Bot) sendWithReplyKb(st *core.Instance, text string) {
 }
 
 // helpCommands — lista komend do /pomoc, pogrupowana w kolejności tabeli.
-func helpCommands() string {
+func helpCommands(people int) string {
 	var sb strings.Builder
-	group := ""
+	group, shown := "", ""
 	var admin []string
 	for _, c := range commandTable {
 		if c.Group == grpAdmin {
 			admin = append(admin, "/"+c.Name)
 			continue
 		}
-		if c.Group != group {
+		if c.Need > people { // np. rozliczanie i bilans przy jednej osobie
+			continue
+		}
+		if c.Group != shown {
 			if group != "" {
 				sb.WriteString("\n")
 			}
-			group = c.Group
+			group, shown = c.Group, c.Group
 			sb.WriteString(group + ":\n")
 		}
 		sb.WriteString("/" + c.Name)
@@ -461,8 +464,19 @@ func (b *Bot) sendHelp(st *core.Instance) {
 	if !b.kbSent[st.GroupID] {
 		b.sendWithReplyKb(st, "📋 Menu Brygadzisty")
 	}
-	b.send(st.GroupID, "Brygadzista — jestem Waszym rachmistrzem 👷\n"+
-		"Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dni robocze: pilnuję, ile dni każdy z Was ma jeszcze do odpracowania. Mogę też przygotować raporty.\n\n"+
-		"Codziennie o "+st.PromptTime+" zapytam, jak minął dzień. Wpis możesz też dodać sam w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"+
-		helpCommands(), nil)
+	var intro string
+	switch len(st.Participants()) {
+	case 2:
+		intro = "Brygadzista — jestem Waszym rachmistrzem 👷\n" +
+			"Zapisuję w dzienniku, gdzie pracowaliście, i rozliczam Wasze dni robocze: pilnuję, ile dni każdy z Was ma jeszcze do odpracowania. Mogę też przygotować raporty.\n\n" +
+			"Codziennie o " + st.PromptTime + " zapytam, jak minął dzień. Wpis możesz też dodać w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"
+	case 1:
+		intro = "Brygadzista — Twój dziennik budowy 👷\n" +
+			"Zapisuję, gdzie pracowałeś(-aś), i liczę dni robocze na budowach. Mogę też przygotować raporty.\n\n" +
+			"Codziennie o " + st.PromptTime + " zapytam, jak minął dzień. Wpis możesz też dodać w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"
+	default:
+		intro = "Brygadzista 👷 — dziennik, gdzie pracujecie, i liczenie dni roboczych na budowach.\n" +
+			"Zacznę działać, gdy administrator oznaczy osoby: /wybierz_osoby albo panel WWW.\n\n"
+	}
+	b.send(st.GroupID, intro+helpCommands(len(st.Participants())), nil)
 }

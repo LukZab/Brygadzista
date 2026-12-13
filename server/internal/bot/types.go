@@ -275,6 +275,38 @@ func (b *Bot) peopleText(st *core.Instance) string {
 }
 
 func (b *Bot) balanceText(st *core.Instance) string { return core.BalanceText(st, b.name) }
+
+// balanceLine — wiersz „Bilans: …” do dopisania pod komunikatem; bez rozliczania (jedna osoba) pusty.
+// balanceDot — dopisek „. Bilans: …” do podpisu pliku (tylko przy rozliczaniu).
+func (b *Bot) balanceDot(st *core.Instance) string {
+	if !st.Settling() {
+		return ""
+	}
+	return ". Bilans: " + b.balanceText(st)
+}
+
+// auditBalance — dopisek do dziennika zmian: bilans po zmianie (tylko przy rozliczaniu).
+func (b *Bot) auditBalance(st *core.Instance) string {
+	if !st.Settling() {
+		return ""
+	}
+	return " | bilans: " + b.balanceText(st)
+}
+
+func (b *Bot) balanceLine(st *core.Instance) string {
+	if !st.Settling() {
+		return ""
+	}
+	return "\nBilans: " + b.balanceText(st)
+}
+
+// noBalanceNote — dopisek „bez wpływu na bilans” (tylko tam, gdzie bilans w ogóle istnieje).
+func noBalanceNote(st *core.Instance) string {
+	if !st.Settling() {
+		return ""
+	}
+	return " (bez wpływu na bilans)"
+}
 func (b *Bot) entryDesc(e *core.Entry, st *core.Instance) string {
 	return core.EntryDesc(e, st, b.name)
 }

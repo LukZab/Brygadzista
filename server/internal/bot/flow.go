@@ -290,11 +290,11 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	}
 	b.recalc(st)
 	desc := core.Entry{Type: a.typ, ActorID: actor, TargetID: a.target, Note: note, Crew: a.crew, CrewHost: a.crewHost}
-	done := "✅ Zapisane (" + date + "): " + b.entryDesc(&desc, st) + "\nBilans: " + b.balanceText(st)
+	done := "✅ Zapisane (" + date + "): " + b.entryDesc(&desc, st) + b.balanceLine(st)
 	pid := a.promptMsg
 	*a = await{}
 	b.save(st)
-	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+" | bilans: "+b.balanceText(st))
+	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+b.auditBalance(st))
 	b.edit(st.GroupID, pid, done, tg.Inline{{{Text: "↩️ Cofnij", Data: "k:u:" + e.ID}}})
 }
 
@@ -526,11 +526,11 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.save(st)
 		if self {
 			b.audit("telegram", from, st.GroupID, "cofnięcie wpisu", what+" (przyciskiem pod wpisem)")
-			b.edit(chat, mid, "↩️ Cofnięte: "+what+"\nBilans: "+b.balanceText(st), nil)
+			b.edit(chat, mid, "↩️ Cofnięte: "+what+b.balanceLine(st), nil)
 			return
 		}
 		b.audit("telegram", from, st.GroupID, "cofnięcie wpisu", what+" (za zgodą autora)")
-		b.edit(chat, mid, "↩️ Cofnięte za zgodą autora: "+what+"\nBilans: "+b.balanceText(st), nil)
+		b.edit(chat, mid, "↩️ Cofnięte za zgodą autora: "+what+b.balanceLine(st), nil)
 		return
 	}
 	if strings.HasPrefix(data, "p:") { // wybór uczestników rozliczenia przez admina

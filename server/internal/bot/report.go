@@ -173,7 +173,7 @@ func (b *Bot) exportRows(st *core.Instance, cutoff string) []exportRow {
 			r.Note = e.Note
 		}
 		if e.Status == core.StatusAuto {
-			r.Note = "wpis automatyczny — bez wpływu na bilans"
+			r.Note = "wpis automatyczny" + noBalanceNote(st)
 			r.Site = ""
 		}
 		out = append(out, r)
@@ -182,12 +182,15 @@ func (b *Bot) exportRows(st *core.Instance, cutoff string) []exportRow {
 }
 
 func (b *Bot) exportHeader(st *core.Instance, label string) []string {
-	return []string{
-		"Brygadzista — zestawienie dniówek",
+	h := []string{
+		"Brygadzista — zestawienie dni roboczych",
 		"Grupa: " + b.groupLabel(st),
 		"Okres: " + label + " (wygenerowano " + b.Now().Format("2006-01-02 15:04") + ")",
-		"Bilans: " + b.balanceText(st) + " (liczony od " + st.CycleStartDate + ")",
 	}
+	if st.Settling() {
+		h = append(h, "Bilans: "+b.balanceText(st)+" (liczony od "+st.CycleStartDate+")")
+	}
+	return h
 }
 
 // csvReport — zestawienie do Excela (separator „;”, BOM, polskie nagłówki).
@@ -199,6 +202,9 @@ func (b *Bot) csvReport(st *core.Instance, cutoff, label string) string {
 	}
 	sb.WriteString("\r\n")
 	cols := []string{"Data", "Dzień tygodnia", "Godzina zapisu", "Rodzaj", "Kto pracował", "Dla kogo", "Budowa", "Dodatkowi pracownicy", "Zmiana bilansu", "Bilans po wpisie", "Uwagi"}
+	if !st.Settling() { // jedna osoba: bez kolumn bilansu i „Dla kogo”
+		cols = []string{"Data", "Dzień tygodnia", "Godzina zapisu", "Rodzaj", "Kto pracował", "Budowa", "Dodatkowi pracownicy", "Uwagi"}
+	}
 	for i, c := range cols {
 		if i > 0 {
 			sb.WriteString(";")
@@ -208,6 +214,9 @@ func (b *Bot) csvReport(st *core.Instance, cutoff, label string) string {
 	sb.WriteString("\r\n")
 	for _, r := range b.exportRows(st, cutoff) {
 		f := []string{r.Date, r.Day, r.Time, r.Kind, r.Who, r.For, r.Site, r.Crew, r.Delta, r.Balance, r.Note}
+		if !st.Settling() {
+			f = []string{r.Date, r.Day, r.Time, r.Kind, r.Who, r.Site, r.Crew, r.Note}
+		}
 		for i, v := range f {
 			if i > 0 {
 				sb.WriteString(";")
@@ -247,7 +256,9 @@ func (b *Bot) txtReport(st *core.Instance, cutoff, label string) string {
 		if r.Note != "" {
 			sb.WriteString("  Uwagi: " + r.Note + "\r\n")
 		}
-		fmt.Fprintf(&sb, "  Zmiana bilansu: %s, bilans po wpisie: %s\r\n", r.Delta, r.Balance)
+		if st.Settling() {
+			fmt.Fprintf(&sb, "  Zmiana bilansu: %s, bilans po wpisie: %s\r\n", r.Delta, r.Balance)
+		}
 	}
 	return sb.String()
 }

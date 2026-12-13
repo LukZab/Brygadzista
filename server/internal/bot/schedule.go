@@ -2,6 +2,14 @@ package bot
 
 import "brygadzista/internal/core"
 
+// pickYou wybiera formę mnogą (zwrot do dwóch osób) albo pojedynczą.
+func pickYou(plural bool, many, one string) string {
+	if plural {
+		return many
+	}
+	return one
+}
+
 func (b *Bot) missingNames(st *core.Instance, m1, m2 bool) string {
 	if m1 && m2 {
 		return b.name(st.U1ID) + " i " + b.name(st.U2ID)
@@ -72,8 +80,9 @@ func (b *Bot) CheckSchedule() {
 			}
 			st.YesterdayPrompted = true
 			if a1 || a2 {
-				b.send(st.GroupID, "Wczoraj nikt nie zgłosił dnia, więc dopisałem wpis solo dla: "+b.missingNames(st, a1, a2)+" (bez wpływu na bilans).\n"+
-					"Chcesz go poprawić? Jeśli zaczniesz nowy wpis, wczorajszy automat zostanie zatwierdzony bez zmian.",
+				b.send(st.GroupID, "Wczoraj brakowało wpisu: "+b.missingNames(st, a1, a2)+" — dopisałem wpis automatyczny"+noBalanceNote(st)+".\n"+
+					pickYou(a1 && a2, "Chcecie go poprawić? Jeśli zaczniecie nowy wpis, wczorajszy automat zostanie zatwierdzony bez zmian.",
+						"Chcesz go poprawić? Jeśli zaczniesz nowy wpis, wczorajszy automat zostanie zatwierdzony bez zmian."),
 					inlineOf([][2]string{{"✏️ Popraw wczorajszy wpis", "f:y"}, {"➕ Nowy wpis na dziś", "f:n"}}))
 			}
 			b.save(st)
@@ -100,13 +109,15 @@ func (b *Bot) CheckSchedule() {
 				if m2 {
 					b.addAutoSolo(st, today, st.U2ID)
 				}
-				b.send(st.GroupID, "Minęły dwie godziny bez wpisu, więc dopisałem dzień solo dla: "+b.missingNames(st, m1, m2)+" (bez wpływu na bilans). Jutro zapytam, czy chcecie to poprawić.", nil)
+				b.send(st.GroupID, "Minęły dwie godziny bez wpisu, więc dopisałem wpis automatyczny: "+b.missingNames(st, m1, m2)+noBalanceNote(st)+". "+
+					pickYou(m1 && m2, "Jutro zapytam, czy chcecie go poprawić.", "Jutro zapytam, czy chcesz go poprawić."), nil)
 			}
 			b.save(st)
 		case !st.RemindedT1 && nowMin >= t1:
 			st.RemindedT1, st.RemindedT = true, true
 			if m1 || m2 {
-				b.sendReminder(st, "Przypominam jeszcze raz — brak wpisu za dziś: "+b.missingNames(st, m1, m2)+".\nJeśli do "+minToHHMM(tAuto)+" nic nie zgłosicie, dopiszę dzień solo automatycznie.")
+				b.sendReminder(st, "Przypominam jeszcze raz — brak wpisu za dziś: "+b.missingNames(st, m1, m2)+".\n"+
+					pickYou(m1 && m2, "Jeśli do "+minToHHMM(tAuto)+" nic nie zgłosicie, dopiszę wpis automatyczny.", "Jeśli do "+minToHHMM(tAuto)+" nic nie zgłosisz, dopiszę wpis automatyczny."))
 			}
 			b.save(st)
 		case !st.RemindedT && nowMin >= tMin:

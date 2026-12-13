@@ -40,8 +40,8 @@ func (b *Bot) announcePanelEntry(st *core.Instance, in entryIn, curID string, is
 		default:
 			msg = "🖥 Panel WWW — zmieniono wpis (" + in.Date + "): " + b.entryDesc(cur, st) + "\nByło: " + beforeDesc
 		}
-		b.send(st.GroupID, msg+"\nBilans: "+b.balanceText(st), nil)
-		b.audit("panel", 0, st.GroupID, "wpis", strings.TrimPrefix(msg, "🖥 Panel WWW — ")+" | bilans: "+b.balanceText(st))
+		b.send(st.GroupID, msg+b.balanceLine(st), nil)
+		b.audit("panel", 0, st.GroupID, "wpis", strings.TrimPrefix(msg, "🖥 Panel WWW — ")+b.auditBalance(st))
 	}
 }
 

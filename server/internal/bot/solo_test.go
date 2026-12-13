@@ -142,3 +142,47 @@ func TestPairBalanceKeptAcrossSoloPeriod(t *testing.T) {
 		t.Fatalf("powrót tej samej pary przywraca bilans bez nowego cyklu: %d, %d wpisów", st.Balance, len(st.Entries))
 	}
 }
+
+func TestSoloTextsHaveNoPartnerOrBalance(t *testing.T) {
+	e, st := soloEnv(t)
+	// przypomnienie o 21:00, automat o 22:00, pytanie następnego ranka — wszystko w liczbie pojedynczej i bez bilansu
+	e.now = time.Date(2026, 12, 10, 21, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	rem := e.api.lastText()
+	if !strings.Contains(rem, "nic nie zgłosisz") || strings.Contains(rem, "zgłosicie") || strings.Contains(rem, "solo") {
+		t.Fatalf("przypomnienie: %q", rem)
+	}
+	e.now = time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	auto := e.api.lastText()
+	if !strings.Contains(auto, "chcesz go poprawić") || strings.Contains(auto, "bilans") || strings.Contains(auto, "chcecie") {
+		t.Fatalf("wpis automatyczny: %q", auto)
+	}
+	e.now = time.Date(2026, 12, 11, 8, 5, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	morning := e.api.lastText()
+	if !strings.Contains(morning, "Chcesz go poprawić") || strings.Contains(morning, "bilans") || strings.Contains(morning, "Chcecie") {
+		t.Fatalf("poranne pytanie: %q", morning)
+	}
+	// potwierdzenie wpisu i /pomoc
+	st.GetOrCreateSite(annaI, "Dom Anny")
+	e.say(annaI, "/nowy_wpis")
+	e.clickLast(annaI, "➕ Dodaj wpis")
+	e.clickLast(annaI, "Dom Anny")
+	if got := e.api.lastText(); !strings.Contains(got, "Zapisane") || strings.Contains(got, "Bilans") {
+		t.Fatalf("potwierdzenie: %q", got)
+	}
+	e.say(annaI, "/pomoc")
+	help := e.api.lastText()
+	if strings.Contains(help, "Waszym") || strings.Contains(help, "/rozlicz") || strings.Contains(help, "/bilans ") || strings.Contains(help, "Bilans:") || !strings.Contains(help, "/nowy_wpis") {
+		t.Fatalf("pomoc: %q", help)
+	}
+	// eksport bez kolumn bilansu
+	csv := e.b.csvReport(st, "", "cały okres")
+	txt := e.b.txtReport(st, "", "cały okres")
+	for _, s := range []string{csv, txt} {
+		if strings.Contains(s, "ilans") {
+			t.Fatalf("eksport z bilansem: %q", s)
+		}
+	}
+}

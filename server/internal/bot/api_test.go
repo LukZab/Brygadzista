@@ -383,7 +383,7 @@ func TestExportReadable(t *testing.T) {
 		core.Entry{ID: "x2", Date: "2026-12-09", Time: "20:11", Type: core.TypeSolo, ActorID: bartI, Status: core.StatusCancelled})
 	e.b.recalc(st)
 	csv := e.b.csvReport(st, "", "cały okres")
-	for _, want := range []string{"zestawienie dniówek", "Dzień tygodnia", "wtorek", "Sam, dla drugiego", "Dla kogo", "Domek"} {
+	for _, want := range []string{"zestawienie dni roboczych", "Dzień tygodnia", "wtorek", "Sam, dla drugiego", "Dla kogo", "Domek"} {
 		if !strings.Contains(csv, want) {
 			t.Errorf("brak %q w CSV:\n%s", want, csv)
 		}
