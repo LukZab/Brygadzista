@@ -3,6 +3,8 @@ package bot
 import (
 	"net/http"
 	"strconv"
+
+	"brygadzista/internal/core"
 )
 
 // POST /api/token/reveal — token bota na żądanie (panel nie trzyma go w stanie strony).
@@ -49,4 +51,14 @@ func (b *Bot) apiChangeAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 	b.audit("panel", 0, 0, "zmiana administratora", b.name(old)+" → "+b.name(in.UserID)+" (ID "+strconv.FormatInt(in.UserID, 10)+")")
 	writeJSON(w, 200, map[string]any{"ok": true, "admin_id": in.UserID})
+}
+
+// GET /api/holidays?year=RRRR — polskie święta ustawowe (data → nazwa); jedno źródło dla panelu i bota.
+func apiHolidays(w http.ResponseWriter, r *http.Request) {
+	y, err := strconv.Atoi(r.URL.Query().Get("year"))
+	if err != nil || y < 2000 || y > 2100 {
+		fail(w, 400, "zły rok")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"year": y, "holidays": core.Holidays(y)})
 }
