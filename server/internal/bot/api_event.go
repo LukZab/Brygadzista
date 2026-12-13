@@ -7,12 +7,15 @@ import (
 	"brygadzista/internal/core"
 )
 
+const pairNeededMsg = "najpierw wybierz dwie osoby rozliczane (przypomnienia wysyła bot tylko dla grup z wybraną parą)"
+
 type eventIn struct {
 	GroupID int64  `json:"group_id"`
 	ID      uint32 `json:"id"` // 0 = nowe wydarzenie
 	Date    string `json:"date"`
 	Title   string `json:"title"`
 	SiteID  uint16 `json:"site_id"`
+	Person  int64  `json:"person_id"` // czyj dzień (0 = cała grupa)
 }
 
 // apiPostEvent dodaje albo zmienia wydarzenie z panelu („Zaplanuj dzień”) i ogłasza to w grupie jak w przypadku wpisów.
@@ -32,10 +35,18 @@ func (b *Bot) apiPostEvent(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "niepoprawna data")
 		return
 	}
+	if in.ID == 0 && (st.U1ID == 0 || st.U2ID == 0) {
+		fail(w, 409, pairNeededMsg)
+		return
+	}
+	if in.Person != 0 && !st.KnowsPerson(in.Person) {
+		fail(w, 400, "nieznana osoba")
+		return
+	}
 	var e *core.Event
 	if in.ID == 0 {
 		var msg string
-		if e, msg = st.AddEvent(in.Date, in.Title, in.SiteID, 0, b.Now()); msg != "" {
+		if e, msg = st.AddEvent(in.Date, in.Title, in.SiteID, in.Person, b.Now()); msg != "" {
 			fail(w, 400, msg)
 			return
 		}
@@ -46,7 +57,7 @@ func (b *Bot) apiPostEvent(w http.ResponseWriter, r *http.Request) {
 		if old := st.FindEvent(in.ID); old != nil {
 			before = b.eventLine(st, old)
 		}
-		if msg := st.UpdateEvent(in.ID, in.Date, in.Title, in.SiteID, b.Now()); msg != "" {
+		if msg := st.UpdateEvent(in.ID, in.Date, in.Title, in.SiteID, in.Person, b.Now()); msg != "" {
 			fail(w, 400, msg)
 			return
 		}
@@ -98,6 +109,10 @@ func (b *Bot) apiEventPreview(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "podaj group_id i date")
 		return
 	}
+	if st.U1ID == 0 || st.U2ID == 0 {
+		fail(w, 409, pairNeededMsg)
+		return
+	}
 	if msg := core.ValidateEventDate(date, b.today()); msg != "" {
 		fail(w, 400, msg)
 		return
@@ -105,7 +120,11 @@ func (b *Bot) apiEventPreview(w http.ResponseWriter, r *http.Request) {
 	d3, d1 := core.ReminderDates(st, date)
 	cp := *st // kopia robocza: AddEvent ustala, które przypomnienia jeszcze zdążą wyjść, bez zmiany prawdziwych danych
 	cp.Events = nil
-	tmp, _ := cp.AddEvent(date, "x", 0, 0, b.Now())
+	tmp, msg := cp.AddEvent(date, "x", 0, 0, b.Now())
+	if tmp == nil {
+		fail(w, 400, msg)
+		return
+	}
 	text := core.ReminderPlanText(st, tmp, b.today())
 	writeJSON(w, 200, map[string]any{"ok": true, "remind3": d3, "remind1": d1, "text": text})
 }

@@ -51,6 +51,8 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("GET /api/audit.csv", b.apiAuditExport)
 	mux.HandleFunc("POST /api/entry", b.apiPostEntry)
 	mux.HandleFunc("POST /api/entry/delete", b.apiDeleteEntry)
+	mux.HandleFunc("POST /api/history/clear", b.apiClearHistory)
+	mux.HandleFunc("POST /api/day/skip", b.apiSkipToday)
 	mux.HandleFunc("POST /api/event", b.apiPostEvent)
 	mux.HandleFunc("POST /api/event/delete", b.apiDeleteEvent)
 	mux.HandleFunc("GET /api/event/preview", b.apiEventPreview)
@@ -330,9 +332,13 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			prevInitial := st.InitialBalance
 			prevSnap := b.cfgFields(st)
+			oldU1, oldU2 := st.U1ID, st.U2ID
 			st.U1ID, st.U2ID = ic.U1ID, ic.U2ID
 			if st.U2ID == st.U1ID {
 				st.U2ID = 0
+			}
+			if oldU1 != st.U1ID || oldU2 != st.U2ID {
+				b.goBg(b.SyncCommands) // menu „/” zależy od wybranej pary
 			}
 			if ic.PromptTime != "" {
 				st.PromptTime = ic.PromptTime

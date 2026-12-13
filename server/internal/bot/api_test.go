@@ -27,6 +27,7 @@ func (e *env) http(method, path string, body any) (int, map[string]any, []byte) 
 	req := httptest.NewRequest(method, path, rd)
 	rec := httptest.NewRecorder()
 	e.b.Handler().ServeHTTP(rec, req)
+	e.b.bg.Wait()
 	raw := rec.Body.Bytes()
 	var m map[string]any
 	_ = json.Unmarshal(raw, &m)

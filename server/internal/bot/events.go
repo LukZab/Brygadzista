@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"log"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,20 +25,27 @@ func (b *Bot) eventSiteName(st *core.Instance, e *core.Event) string {
 	return ""
 }
 
+// eventWho — kogo dotyczy wydarzenie.
+func (b *Bot) eventWho(e *core.Event) string {
+	if e.CreatedBy == 0 {
+		return "wszystkich"
+	}
+	return b.name(e.CreatedBy)
+}
+
 // eventLine — jedna linia opisu wydarzenia: „pon. 14.12.2026 — odbiór (budowa Hala X)”.
 func (b *Bot) eventLine(st *core.Instance, e *core.Event) string {
 	t := core.PlDate(e.Date) + " — " + e.Title
 	if s := b.eventSiteName(st, e); s != "" {
 		t += " (budowa: " + s + ")"
 	}
-	return t
+	return t + " — dotyczy: " + b.eventWho(e)
 }
 
 // cmdPlanStart rozpoczyna dodawanie wydarzenia (/zaplanuj_dzien).
-func (b *Bot) cmdPlanStart(st *core.Instance, uid int64, participant bool) {
-	a := b.awFor(st, uid)
-	if !participant || a == nil {
-		b.send(st.GroupID, "Dzień planują tylko osoby rozliczane w tej grupie ("+b.name(st.U1ID)+" i "+b.name(st.U2ID)+").", nil)
+func (b *Bot) cmdPlanStart(st *core.Instance, uid int64) {
+	a := b.awAny(st, uid)
+	if a == nil {
 		return
 	}
 	*a = await{active: true, step: awEventDate, actor: uid}
@@ -71,6 +79,22 @@ func (b *Bot) planTitlePrompt(st *core.Instance, a *await) {
 	b.prompt(st, a, txt, tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 }
 
+// planWhoPrompt — czyj dzień: ja, druga osoba z pary (jeśli to osoba rozliczana), dowolna znana osoba albo wszyscy.
+func (b *Bot) planWhoPrompt(st *core.Instance, a *await) {
+	a.step = awEventWho
+	kb := tg.Inline{{{Text: "👤 Ja (" + b.name(a.actor) + ")", Data: "v:w:" + strconv.FormatInt(a.actor, 10)}}}
+	seen := map[int64]bool{a.actor: true}
+	for _, u := range append([]int64{st.U1ID, st.U2ID}, st.Members...) {
+		if u == 0 || u == b.botID || seen[u] || len(seen) >= 7 {
+			continue
+		}
+		seen[u] = true
+		kb = append(kb, []tg.Button{{Text: "👤 " + b.name(u), Data: "v:w:" + strconv.FormatInt(u, 10)}})
+	}
+	kb = append(kb, []tg.Button{{Text: "👥 Wszyscy", Data: "v:w:0"}}, []tg.Button{{Text: "Anuluj", Data: "c"}})
+	b.prompt(st, a, "„"+a.eventTitle+"” ("+core.PlDate(a.targetDate)+") — czyj to dzień? Przypomnienie powie, kogo dotyczy.", kb)
+}
+
 // planSitePrompt — opcjonalny wybór budowy (ostatnio używane); bez żadnej budowy pytanie jest pomijane.
 func (b *Bot) planSitePrompt(st *core.Instance, a *await) {
 	sites := append([]core.Site(nil), st.Sites...)
@@ -97,16 +121,16 @@ func (b *Bot) planSitePrompt(st *core.Instance, a *await) {
 
 // finishEvent zapisuje wydarzenie i potwierdza w grupie.
 func (b *Bot) finishEvent(st *core.Instance, a *await, siteID uint16) {
-	date, title, who, pid := a.targetDate, a.eventTitle, a.actor, a.promptMsg
+	date, title, who, person, pid := a.targetDate, a.eventTitle, a.actor, a.eventPerson, a.promptMsg
 	*a = await{}
-	e, msg := st.AddEvent(date, title, siteID, who, b.Now())
+	e, msg := st.AddEvent(date, title, siteID, person, b.Now())
 	if msg != "" {
 		b.edit(st.GroupID, pid, msg, nil)
 		return
 	}
 	b.save(st)
 	b.audit("telegram", who, st.GroupID, "plan dnia", "dodano: "+b.eventLine(st, e))
-	b.edit(st.GroupID, pid, "✅ Zaplanowano: "+b.eventLine(st, e)+"\nDodał(a): "+b.name(who)+"\n"+core.ReminderPlanText(st, e, b.today())+"\nListę zobaczysz i zmienisz w /plan_dni oraz w panelu.", nil)
+	b.edit(st.GroupID, pid, "✅ Zaplanowano: "+b.eventLine(st, e)+" (dodał(a): "+b.name(who)+")\n"+core.ReminderPlanText(st, e, b.today())+"\nListę zobaczysz i zmienisz w /plan_dni oraz w panelu.", nil)
 }
 
 // handlePlanText obsługuje tekst wpisany w krokach „Zaplanuj dzień”; zwraca true, gdy tekst został zużyty.
@@ -132,7 +156,7 @@ func (b *Bot) handlePlanText(st *core.Instance, a *await, text string) bool {
 			return true
 		}
 		a.eventTitle = t
-		b.planSitePrompt(st, a)
+		b.planWhoPrompt(st, a)
 		return true
 	}
 	return false
@@ -151,6 +175,15 @@ func (b *Bot) handlePlanCallback(st *core.Instance, a *await, cq *tg.CallbackQue
 		a.targetDate = d
 		b.answer(cq.ID, "")
 		b.planTitlePrompt(st, a)
+	case strings.HasPrefix(data, "v:w:") && a.step == awEventWho:
+		who, _ := strconv.ParseInt(data[4:], 10, 64)
+		if who != 0 && !st.KnowsPerson(who) && who != a.actor {
+			b.answer(cq.ID, "Nie znam tej osoby.")
+			return
+		}
+		a.eventPerson = who
+		b.answer(cq.ID, "")
+		b.planSitePrompt(st, a)
 	case strings.HasPrefix(data, "v:s:") && a.step == awEventSite:
 		n, _ := strconv.Atoi(data[4:])
 		b.answer(cq.ID, "")
@@ -205,14 +238,23 @@ func (b *Bot) sendEventReminders(st *core.Instance, today string) {
 	if len(due) == 0 {
 		return
 	}
+	changed := false
 	for _, r := range due {
 		when := "za 3 dni robocze"
 		if r.Days == 1 {
 			when = "jutro"
 		}
-		b.send(st.GroupID, "📅 Przypomnienie — "+when+": "+b.eventLine(st, r.Event)+"\nDodał(a): "+b.name(r.Event.CreatedBy), nil)
+		// Przypomnienie uznajemy za wysłane dopiero po udanej wysyłce — przy błędzie Telegrama próbujemy przy następnym sprawdzeniu.
+		if b.send(st.GroupID, "📅 Przypomnienie — "+when+":\n"+b.eventLine(st, r.Event), nil) > 0 {
+			r.MarkReminded()
+			changed = true
+		} else {
+			log.Println("plan dni: nie udało się wysłać przypomnienia o wydarzeniu", r.Event.ID, "— ponowię przy następnym sprawdzeniu")
+		}
 	}
-	b.save(st)
+	if changed {
+		b.save(st)
+	}
 }
 
 // eventsDayNote — wiersz „Dziś w planie” do wieczornego pytania (pusty, gdy nic nie zaplanowano na dziś).
@@ -227,4 +269,12 @@ func (b *Bot) eventsDayNote(st *core.Instance, today string) string {
 		return ""
 	}
 	return "\n📅 Dziś w planie:\n" + strings.Join(lines, "\n")
+}
+
+// planOnly — czy osoba spoza pary i administratora może to wysłać: planowanie dnia jest dla każdej osoby w grupie.
+func planOnly(kind int, cmd, data string, callback bool) bool {
+	if callback {
+		return data == "c" || strings.HasPrefix(data, "v:")
+	}
+	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/anuluj")
 }

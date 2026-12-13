@@ -398,7 +398,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	chat, mid, from, data := cq.Message.Chat.ID, cq.Message.MessageID, cq.From.ID, cq.Data
 	st := b.inst[chat]
-	if st == nil || !b.authorized(st, from) {
+	if st == nil || (!b.authorized(st, from) && !planOnly(0, "", data, true)) {
 		b.answer(cq.ID, "")
 		return
 	}
@@ -530,6 +530,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			b.recalc(st)
 		}
 		b.save(st)
+		b.goBg(b.SyncCommands) // menu „/” zależy od wybranej pary
 		var txt string
 		var kb tg.Inline
 		if st.U1ID != 0 && st.U2ID != 0 {
@@ -547,6 +548,9 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			}
 		}
 		b.answer(cq.ID, "")
+		if arg == "r" || (st.U1ID != 0 && st.U2ID != 0) { // klawiatura pod polem wpisywania zależy od wybranej pary
+			b.sendWithReplyKb(st, "📋 Menu Brygadzisty zaktualizowane.")
+		}
 		b.edit(chat, mid, txt, kb)
 		return
 	}
@@ -582,7 +586,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 
-	a := b.awFor(st, from)
+	a := b.awAny(st, from)
 	if a == nil || !a.active || a.promptMsg != mid {
 		b.answer(cq.ID, "To pytanie jest nieaktualne albo dotyczy kogoś innego. Użyj /nowy_wpis.")
 		return
@@ -592,7 +596,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		*a = await{}
 		b.answer(cq.ID, "")
 		switch step {
-		case awSettleDays, awNewSite, awNewSiteKind, awEventDate, awEventTitle, awEventSite:
+		case awSettleDays, awNewSite, awNewSiteKind, awEventDate, awEventTitle, awEventWho, awEventSite:
 			b.edit(chat, mid, "Anulowane.", nil)
 		default:
 			b.edit(chat, mid, "Anulowane. Gdy będziesz gotowy, wpisz /nowy_wpis.", nil)

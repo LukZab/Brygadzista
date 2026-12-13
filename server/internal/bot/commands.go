@@ -50,6 +50,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			return
 		}
 		st.U1ID, st.U2ID = 0, 0
+		b.goBg(b.SyncCommands) // bez pary menu „/” jest krótsze
 		var kb tg.Inline
 		for _, m := range st.Members {
 			kb = append(kb, []tg.Button{{Text: b.name(m), Data: "p:" + strconv.FormatInt(m, 10)}})
@@ -74,7 +75,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		}
 		b.sendMenu(st, b.name(uid)+", co wpisać za dzisiaj?")
 	case "/zaplanuj_dzien":
-		b.cmdPlanStart(st, uid, participant)
+		b.cmdPlanStart(st, uid)
 	case "/plan_dni":
 		b.cmdPlanList(st)
 	case "/bilans":
@@ -157,7 +158,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	case "/usun_historie":
 		b.startTwoPerson(st, uid, actClean, 0, participant)
 	case "/anuluj":
-		a := b.awFor(st, uid)
+		a := b.awAny(st, uid)
 		var pid int64
 		had := false
 		if a != nil {
@@ -248,7 +249,7 @@ func (b *Bot) cmdReport(st *core.Instance, arg string) {
 
 // handleFreeText — zwykły tekst w grupie: nazwa budowy / wyszukiwanie, jeśli osoba właśnie wpisuje.
 func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
-	a := b.awFor(st, from)
+	a := b.awAny(st, from)
 	if a == nil || !a.active {
 		return
 	}
@@ -337,7 +338,7 @@ func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
 				b.pairCode = ""
 				b.upsertUser(from, label)
 				b.saveCfg()
-				go b.SyncCommands()
+				b.goBg(b.SyncCommands)
 				b.send(from, "Dziękuję, "+label+". Od teraz jesteś administratorem Brygadzisty.\n\nCo dalej:\n1. Dodaj mnie do grupy na Telegramie (z osobami, które się rozliczają).\n2. Napisz w tej grupie /start.\n3. Gdy wszyscy się odezwą, wybierz osoby rozliczane komendą /wybierz_osoby.\n\nPanel WWW: "+b.PanelURL+"\n\nTutaj, w czacie prywatnym, przyciski pod polem wpisywania otwierają menu administracji.", privateKb())
 			} else {
 				if arg != "" {

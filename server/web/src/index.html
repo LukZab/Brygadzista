@@ -46,6 +46,8 @@
         <div class="toolbar">
           <div class="toolbar-group">
             <button type="button" onclick="exportSelectedInstanceCsv()">📄 Eksport wpisów (CSV)</button>
+            <button type="button" onclick="skipToday()" title="Koniec przypomnień i wpisu automatycznego na dziś">🚫 Dziś bez pracy</button>
+            <button type="button" onclick="clearHistory()" title="Usuwa wszystkie wpisy i zaczyna nowy cykl">🧹 Usuń historię</button>
           </div>
 
           <div class="toolbar-group">
@@ -79,19 +81,6 @@
           <div>Pn</div><div>Wt</div><div>Śr</div><div>Cz</div><div>Pt</div><div>So</div><div class="off">Nd</div>
         </div>
         <div id="calendarGrid" class="cal-grid"></div>
-      </div>
-      <div class="card" id="planCard" style="margin-top:18px;">
-        <h2>📅 Plan dni</h2>
-        <div class="hint" style="margin:-4px 0 12px;">Wydarzenia wpisane z wyprzedzeniem. Bot przypomni o nich w grupie 3 dni robocze i 1 dzień przed, o godzinie wieczornego pytania.</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
-          <div class="field" style="margin:0;"><label for="planDate">Data</label><input type="date" id="planDate" onchange="previewPlan()" /></div>
-          <div class="field" style="margin:0;flex:1;min-width:200px;"><label for="planTitle">Co planujecie</label><input type="text" id="planTitle" maxlength="100" placeholder="np. odbiór budowy u Kowalskich" /></div>
-          <div class="field" style="margin:0;"><label for="planSite">Budowa</label><select id="planSite" style="width:auto;"></select></div>
-          <button type="button" class="primary" id="planSave" onclick="savePlan()">➕ Zaplanuj</button>
-          <button type="button" class="ghost hidden" id="planCancel" onclick="resetPlanForm()">Anuluj zmianę</button>
-        </div>
-        <div class="hint" id="planPreview" style="margin-top:8px;"></div>
-        <div id="planList" style="margin-top:12px;"></div>
       </div>
     </section>
 
@@ -280,20 +269,42 @@
 
       <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;" />
 
-      <h3 id="formEntryHeading" style="margin:0 0 10px; font-size:0.95rem;">Nowy wpis</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;">
+        <h3 id="formEntryHeading" style="margin:0; font-size:0.95rem;">Nowy wpis</h3>
+        <button type="button" class="ghost" id="repeatLastBtn" onclick="repeatLastEntry()" title="Wypełnij formularz jak ostatni wpis wybranej osoby">🔁 Jak ostatnio</button>
+      </div>
       <input type="hidden" id="editEntryId" />
+      <input type="hidden" id="editEventId" />
+
+      <div class="field">
+        <label for="entryMode">Co dodać</label>
+        <select id="entryMode" onchange="onEntryModeChange()">
+          <option value="work">📝 Wpis pracy</option>
+          <option value="event">📅 Wydarzenie (przypomnienie 3 dni robocze i 1 dzień przed)</option>
+        </select>
+      </div>
 
       <div class="row-2">
         <div class="field">
           <label for="entryDate">Data (YYYY-MM-DD)</label>
-          <input type="date" id="entryDate" />
+          <input type="date" id="entryDate" onchange="previewPlan()" />
         </div>
-        <div class="field">
+        <div class="field" id="workActorField">
           <label for="entryActor">Osoba (kto wpisuje)</label>
           <select id="entryActor" onchange="refreshForOptions()"></select>
         </div>
       </div>
 
+      <div id="eventBlock" class="hidden">
+        <div class="field"><label for="planTitle">Co planujecie</label><input type="text" id="planTitle" maxlength="100" placeholder="np. odbiór budowy u Kowalskich" /></div>
+        <div class="row-2">
+          <div class="field"><label for="planPerson">Czyj dzień (kogo dotyczy)</label><select id="planPerson"></select></div>
+          <div class="field"><label for="planSite">Budowa</label><select id="planSite"></select></div>
+        </div>
+        <div class="hint" id="planPreview" style="margin-bottom:8px;"></div>
+      </div>
+
+      <div id="workBlock">
       <div class="row-2">
         <div class="field">
           <label for="entryKind">Rodzaj wpisu</label>
@@ -336,10 +347,11 @@
           <input type="number" id="entryCrewHost" min="0" max="9" step="1" value="0" />
         </div>
       </div>
+      </div>
 
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
         <button type="button" onclick="resetEntryForm()">Wyczyść formularz</button>
-        <button type="button" class="primary" onclick="submitEntryForm()">Zapisz wpis</button>
+        <button type="button" class="primary" onclick="submitEntryForm()">Zapisz</button>
       </div>
     </div>
   </div>

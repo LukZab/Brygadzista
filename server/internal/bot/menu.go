@@ -25,6 +25,7 @@ const (
 	scopeGroup        cmdScope = 1 << iota // wszyscy uprawnieni w grupach
 	scopeAdminGroup                        // tylko administrator, w grupach
 	scopeAdminPrivate                      // tylko administrator, czat prywatny
+	scopeMember                            // także osoby spoza pary w grupie (planowanie dnia)
 )
 
 // cmdDef — jedna komenda bota. Tabela commandTable jest jedynym źródłem menu „/”, tekstu /pomoc i README.
@@ -35,51 +36,68 @@ type cmdDef struct {
 	Args  string // argumenty w /pomoc
 	Help  string // opis w /pomoc
 	Scope cmdScope
+	Pair  bool // komenda działa dopiero po wybraniu dwóch osób rozliczanych (inaczej bot odpowiada „nie wiem jeszcze…”)
 }
 
 var commandTable = []cmdDef{
-	{grpBilans, "bilans", "Pokaż aktualny bilans", "", "aktualny bilans i początek cyklu", scopeGroup},
-	{grpBilans, "rozlicz", "Rozlicz bilans: na 0 albo podaną liczbę dni", "[X]", "bez liczby pyta, czy rozliczyć bilans na 0; z liczbą X rozlicza X dni (zgoda obu osób)", scopeGroup},
-	{grpWpisy, "nowy_wpis", "Dodaj nowy wpis", "", "dodaj wpis za dziś lub do 7 dni wstecz (razem, sam: dla siebie lub dla drugiej osoby, albo 🤝 wspólna budowa)", scopeGroup},
-	{grpWpisy, "ostatni_wpis", "Pokaż ostatni wpis", "", "pokaż ostatni wpis", scopeGroup},
-	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup},
-	{grpWpisy, "zaplanuj_dzien", "Zaplanuj wydarzenie na wybrany dzień", "", "dodaj wydarzenie z wyprzedzeniem; przypomnę o nim 3 dni robocze i 1 dzień przed, o godzinie wieczornego pytania", scopeGroup},
-	{grpWpisy, "plan_dni", "Pokaż zaplanowane wydarzenia", "", "lista nadchodzących wydarzeń z możliwością usunięcia", scopeGroup},
-	{grpWpisy, "usun_historie", "Usuń całą historię wpisów (zgoda obu osób)", "", "usuń całą historię wpisów (zgoda obu osób)", scopeGroup},
-	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup},
-	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup},
-	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów obu osób", scopeGroup},
-	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup},
-	{grpPomoc, "pomoc", "Pokaż opis bota i wszystkich komend", "", "ten opis", scopeGroup},
-	{grpPomoc, "menu", "Pokaż przyciski pod polem wpisywania", "", "pokaż przyciski pod polem wpisywania", scopeGroup},
-	{grpPomoc, "anuluj", "Przerwij bieżący krok", "", "przerwij bieżący krok", scopeGroup},
-	{grpPomoc, "id", "Pokaż ID czatu i znanych osób", "", "pokaż ID czatu i wszystkich znanych osób", scopeGroup},
-	{grpAdmin, "wybierz_osoby", "Wybierz dwie osoby rozliczane", "", "wybór dwóch osób rozliczanych", scopeAdminGroup},
-	{grpAdmin, "bilans_poczatkowy", "Ustaw bilans początkowy", "[liczba]", "pokaż / ustaw bilans początkowy", scopeAdminGroup},
-	{grpAdmin, "odswiez_dane", "Odśwież grupy, osoby i zdjęcia z Telegrama", "", "odśwież grupy, osoby i zdjęcia z Telegrama", scopeAdminGroup | scopeAdminPrivate},
-	{grpAdmin, "przeglad_grup", "Pokaż przegląd wszystkich grup", "", "przegląd wszystkich grup (czat prywatny)", scopeAdminPrivate},
-	{grpAdmin, "aktualizuj", "Zaktualizuj Brygadzistę i Alpine", "", "aktualizacja Brygadzisty i Alpine (czat prywatny)", scopeAdminPrivate},
+	{grpBilans, "bilans", "Pokaż aktualny bilans", "", "aktualny bilans i początek cyklu", scopeGroup, true},
+	{grpBilans, "rozlicz", "Rozlicz bilans: na 0 albo podaną liczbę dni", "[X]", "bez liczby pyta, czy rozliczyć bilans na 0; z liczbą X rozlicza X dni (zgoda obu osób)", scopeGroup, true},
+	{grpWpisy, "nowy_wpis", "Dodaj nowy wpis", "", "dodaj wpis za dziś lub do 7 dni wstecz (razem, sam: dla siebie lub dla drugiej osoby, albo 🤝 wspólna budowa)", scopeGroup, true},
+	{grpWpisy, "ostatni_wpis", "Pokaż ostatni wpis", "", "pokaż ostatni wpis", scopeGroup, true},
+	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup, true},
+	{grpWpisy, "zaplanuj_dzien", "Zaplanuj wydarzenie na wybrany dzień", "", "dodaj wydarzenie z wyprzedzeniem; przypomnę o nim 3 dni robocze i 1 dzień przed, o godzinie wieczornego pytania", scopeGroup | scopeMember, true},
+	{grpWpisy, "plan_dni", "Pokaż zaplanowane wydarzenia", "", "lista nadchodzących wydarzeń z możliwością usunięcia", scopeGroup | scopeMember, true},
+	{grpWpisy, "usun_historie", "Usuń całą historię wpisów (zgoda obu osób)", "", "usuń całą historię wpisów (zgoda obu osób)", scopeGroup, true},
+	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup, true},
+	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, true},
+	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów obu osób", scopeGroup, true},
+	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup, true},
+	{grpPomoc, "pomoc", "Pokaż opis bota i wszystkich komend", "", "ten opis", scopeGroup, false},
+	{grpPomoc, "menu", "Pokaż przyciski pod polem wpisywania", "", "pokaż przyciski pod polem wpisywania", scopeGroup, false},
+	{grpPomoc, "anuluj", "Przerwij bieżący krok", "", "przerwij bieżący krok", scopeGroup | scopeMember, false},
+	{grpPomoc, "id", "Pokaż ID czatu i znanych osób", "", "pokaż ID czatu i wszystkich znanych osób", scopeGroup | scopeMember, false},
+	{grpAdmin, "wybierz_osoby", "Wybierz dwie osoby rozliczane", "", "wybór dwóch osób rozliczanych", scopeAdminGroup, false},
+	{grpAdmin, "bilans_poczatkowy", "Ustaw bilans początkowy", "[liczba]", "pokaż / ustaw bilans początkowy", scopeAdminGroup, false},
+	{grpAdmin, "odswiez_dane", "Odśwież grupy, osoby i zdjęcia z Telegrama", "", "odśwież grupy, osoby i zdjęcia z Telegrama", scopeAdminGroup | scopeAdminPrivate, false},
+	{grpAdmin, "przeglad_grup", "Pokaż przegląd wszystkich grup", "", "przegląd wszystkich grup (czat prywatny)", scopeAdminPrivate, false},
+	{grpAdmin, "aktualizuj", "Zaktualizuj Brygadzistę i Alpine", "", "aktualizacja Brygadzisty i Alpine (czat prywatny)", scopeAdminPrivate, false},
 }
 
+// commandNeedsDebt — komenda ma sens tylko przy niezerowym bilansie; menu ukrywa ją, gdy bilans wynosi 0.
+const commandNeedsDebt = "rozlicz"
+
 // commandsFor zwraca komendy (w kolejności tabeli) widoczne w którymkolwiek z zakresów mask.
-func commandsFor(mask cmdScope) []tg.Command {
+// paired=false pomija komendy, które działają dopiero po wybraniu pary osób rozliczanych; debt=false — komendy
+// wymagające niezerowego bilansu.
+func commandsFor(mask cmdScope, paired, debt bool) []tg.Command {
 	var out []tg.Command
 	for _, c := range commandTable {
-		if c.Scope&mask != 0 {
+		if c.Scope&mask != 0 && (paired || !c.Pair) && (debt || c.Name != commandNeedsDebt) {
 			out = append(out, tg.Command{Command: c.Name, Description: c.Desc})
 		}
 	}
 	return out
 }
 
-// SyncCommands ustawia menu „/” Telegrama: zwykłe komendy dla wszystkich w grupach, komplet dla administratora
-// w każdej znanej grupie oraz komendy administracji w jego czacie prywatnym.
+// SyncCommands ustawia menu „/” Telegrama tak, by każdy widział tylko to, z czego może skorzystać:
+//   - wszyscy w grupie (domyślnie) i znane osoby spoza pary: /id oraz planowanie dnia (gdy wybrano parę);
+//   - osoby rozliczane w danej grupie: komendy grupy (bez wymagających pary, gdy pary jeszcze nie wybrano,
+//     i bez /rozlicz przy bilansie 0);
+//   - administrator w każdej znanej grupie: komplet, z komendami administracji;
+//   - czat prywatny administratora: komendy administracji z czatu prywatnego.
 func (b *Bot) SyncCommands() {
 	b.mu.Lock()
 	adminID := b.cfg.AdminID
-	var groups []int64
-	for id := range b.inst {
-		groups = append(groups, id)
+	type grp struct {
+		id      int64
+		members []int64
+		u1, u2  int64
+		debt    bool
+	}
+	var groups []grp
+	for id, st := range b.inst {
+		b.debt[id] = st.Balance != 0
+		groups = append(groups, grp{id, append([]int64(nil), st.Members...), st.U1ID, st.U2ID, st.Balance != 0})
 	}
 	b.mu.Unlock()
 	set := func(cmds []tg.Command, scope *tg.CommandScope) {
@@ -88,15 +106,27 @@ func (b *Bot) SyncCommands() {
 		}
 	}
 	set([]tg.Command{{Command: "start", Description: "Rozpocznij"}}, nil)
-	set(commandsFor(scopeGroup), &tg.CommandScope{Type: "all_group_chats"})
-	if adminID == 0 {
-		return
-	}
-	priv := append(commandsFor(scopeAdminPrivate), privateExtra...)
-	set(priv, &tg.CommandScope{Type: "chat", ChatID: adminID})
-	full := commandsFor(scopeGroup | scopeAdminGroup)
+	set(commandsFor(scopeMember, false, true), &tg.CommandScope{Type: "all_group_chats"})
 	for _, g := range groups {
-		set(full, &tg.CommandScope{Type: "chat_member", ChatID: g, UserID: adminID})
+		paired := g.u1 != 0 && g.u2 != 0
+		seen := map[int64]bool{}
+		for _, u := range append([]int64{g.u1, g.u2}, g.members...) {
+			if u == 0 || u == adminID || seen[u] {
+				continue
+			}
+			seen[u] = true
+			cmds := commandsFor(scopeMember, paired, true) // osoba spoza pary: planowanie dnia i /id
+			if u == g.u1 || u == g.u2 {
+				cmds = commandsFor(scopeGroup, paired, g.debt)
+			}
+			set(cmds, &tg.CommandScope{Type: "chat_member", ChatID: g.id, UserID: u})
+		}
+		if adminID != 0 {
+			set(commandsFor(scopeGroup|scopeAdminGroup, paired, g.debt), &tg.CommandScope{Type: "chat_member", ChatID: g.id, UserID: adminID})
+		}
+	}
+	if adminID != 0 {
+		set(append(commandsFor(scopeAdminPrivate, true, true), privateExtra...), &tg.CommandScope{Type: "chat", ChatID: adminID})
 	}
 }
 
@@ -114,12 +144,17 @@ var kbGroups = [][2]string{
 	{"❓ Pomoc", grpPomoc},
 }
 
-func replyKb() tg.ReplyKB {
+// replyKb — klawiatura grupy: bez wybranej pary osób większość przycisków nie miałaby jeszcze co robić, więc jest tylko Pomoc.
+func replyKb(st *core.Instance) tg.ReplyKB {
+	items := kbGroups
+	if st.U1ID == 0 || st.U2ID == 0 {
+		items = kbGroups[len(kbGroups)-1:]
+	}
 	var kb tg.ReplyKB
-	for i := 0; i < len(kbGroups); i += 2 {
-		row := []string{kbGroups[i][0]}
-		if i+1 < len(kbGroups) {
-			row = append(row, kbGroups[i+1][0])
+	for i := 0; i < len(items); i += 2 {
+		row := []string{items[i][0]}
+		if i+1 < len(items) {
+			row = append(row, items[i+1][0])
 		}
 		kb = append(kb, row)
 	}
@@ -137,10 +172,13 @@ func groupForLabel(text string) string {
 }
 
 // groupMenu — przyciski czynności grupy (callback "m:<komenda>", statystyki: "s:<okres>").
-func groupMenu(group string) (string, tg.Inline) {
+func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 	btn := func(text, data string) tg.Button { return tg.Button{Text: text, Data: data} }
 	switch group {
 	case grpBilans:
+		if st != nil && st.Balance == 0 { // bilans wyrównany: nie ma czego rozliczać
+			return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż", "m:bilans")}}
+		}
 		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż", "m:bilans"), btn("💸 Rozlicz", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj", "m:rozlicz")}}
 	case grpWpisy:
 		return "📝 Wpisy — co zrobić?", tg.Inline{
@@ -207,12 +245,12 @@ func (b *Bot) sendGroupMenu(st *core.Instance, group string) {
 		b.sendHelp(st)
 		return
 	}
-	text, kb := groupMenu(group)
+	text, kb := groupMenu(group, st)
 	b.send(st.GroupID, text, kb)
 }
 
 func (b *Bot) sendWithReplyKb(st *core.Instance, text string) {
-	b.send(st.GroupID, text, replyKb())
+	b.send(st.GroupID, text, replyKb(st))
 	b.kbSent[st.GroupID] = true
 }
 
