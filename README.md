@@ -338,6 +338,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.12.2
+Komunikaty bota dopasowane do liczby oznaczonych osób: przypomnienia, wpis automatyczny i poranne pytanie w liczbie pojedynczej przy jednej osobie („wpis automatyczny” zamiast „dzień solo”), wiersz „Bilans” (potwierdzenia, cofnięcia, ogłoszenia z panelu, dziennik zmian, eksport CSV/TXT) tylko przy dwóch osobach, `/pomoc` bez `/bilans` i `/rozlicz` przy jednej osobie, neutralne powitanie nowej grupy. „Dniówki” zastąpiono określeniem „dni robocze”.
+
 ### 2.12.1
 Panel ostrzega w karcie grupy (Konfiguracja), gdy bot nie ma w niej prawa usuwania wiadomości (sprawdzane przy odświeżaniu danych i po nieudanym kasowaniu). Panel: „Dzień wolny” jest rodzajem wpisu w oknie „Nowy wpis” (zamiast osobnego przycisku w pasku). Klawiatura pod polem jest teraz zagnieżdżona: przycisk grupy (Bilans, Wpisy, Statystyki, Budowy, Plan dni, Notatnik; w czacie prywatnym Administracja) zamienia klawiaturę na podmenu z czynnościami i `⬅️ Wróć`, zamiast wysyłać wiadomość z przyciskami; poprzednie menu i naciśnięcia są kasowane. Przyciski inline zostają przy pytaniach bota. Przypomnienia o wydarzeniach z planu dni mają własną godzinę (panel, Konfiguracja → Harmonogram → „Przypominam o wydarzeniach o”; domyślnie 07:00), niezależną od godziny wieczornego pytania. Zmiana dotyczy obu przypomnień (3 dni robocze i 1 dzień przed), podglądu „Przypomnę …” i oceny, które przypomnienia już nie zdążą wyjść.
 
