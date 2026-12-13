@@ -139,7 +139,11 @@ func (f *fakeAPI) buttons() map[string]string {
 type memStore struct {
 	kv    map[string]string
 	audit []core.AuditRow
+	reg   core.Registry
 }
+
+func (m *memStore) Registry() *core.Registry          { return &m.reg }
+func (m *memStore) SetRegistry(r core.Registry) error { m.reg = r; return nil }
 
 func (m *memStore) SaveConfig(c *Config) error {
 	b, _ := json.Marshal(c)
@@ -320,10 +324,10 @@ func TestTogetherNoCrewQuestion(t *testing.T) {
 		t.Fatalf("bez pytania o ekipę gdy wyłączone: %q", e.api.lastText())
 	}
 	e.say(bartI, "Dolnych Młynów 10") // brak budów: zapis i utworzenie
-	if len(st.Entries) != 1 || st.Entries[0].Type != core.TypeTogether || st.Balance != 1 || len(st.Sites) != 1 {
+	if len(st.Entries) != 1 || st.Entries[0].Type != core.TypeTogether || st.Balance != 1 || len(st.Reg.Sites) != 1 {
 		t.Fatalf("wpis wspólny: %+v bilans %d", st.Entries, st.Balance)
 	}
-	if st.Sites[0].OwnerID != annaI {
+	if st.Reg.Sites[0].OwnerID != annaI {
 		t.Error("właścicielem budowy jest gospodarz")
 	}
 }

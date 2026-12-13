@@ -91,7 +91,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 	case "/nowa_notatka":
 		b.cmdNoteStart(st, uid)
 	case "/notatnik":
-		b.cmdNotebook(st)
+		b.cmdNotebook(st, uid)
 	case "/bilans":
 		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate+b.lastSettleLine(st), nil)
 	case "/statystyki":
@@ -140,7 +140,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 				t += "\n\n" + b.name(o) + ":"
 			}
 			any := false
-			for _, s := range st.Sites {
+			for _, s := range st.VisibleSites() {
 				if o == -1 || (o == 0 && s.Shared) || (o > 0 && !s.Shared && s.OwnerID == o) {
 					t += "\n• " + s.Name + noteSiteSuffix(st, s.ID)
 					any = true
@@ -279,12 +279,7 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string, msgID i
 		q := strings.TrimSpace(text)
 		found := st.SearchSitesIn(v, q)
 		qn := core.NormalizeName(q)
-		exact := false
-		for i := range st.Sites {
-			if v.Has(&st.Sites[i]) && st.Sites[i].Norm == qn {
-				exact = true
-			}
-		}
+		exact := st.HasSiteNamed(v, qn)
 		if len(found) == 0 || exact {
 			b.finalizeEntry(st, a, text)
 			return

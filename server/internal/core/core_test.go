@@ -189,8 +189,8 @@ func TestSites(t *testing.T) {
 	for i := 0; i < 80; i++ {
 		st.GetOrCreateSite(A, "Limit "+strings.Repeat("x", i%7)+string(rune('a'+i%26))+string(rune('a'+i/26)))
 	}
-	if len(st.Sites) > MaxSitesPerInstance {
-		t.Errorf("limit budów: %d", len(st.Sites))
+	if st.SiteCount(A) > MaxSitesPerOwner {
+		t.Errorf("limit budów: %d", st.SiteCount(A))
 	}
 }
 

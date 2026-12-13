@@ -69,8 +69,8 @@ func TestJointOnePersonNewSharedSite(t *testing.T) {
 	}
 	e.clickLast(annaI, "➕ Nowa wspólna budowa")
 	e.say(annaI, "Szkoła")
-	if len(st.Entries) != 1 || len(st.Sites) != 1 || !st.Sites[0].Shared {
-		t.Fatalf("wpis i budowa wspólna: %+v %+v", st.Entries, st.Sites)
+	if len(st.Entries) != 1 || len(st.Reg.Sites) != 1 || !st.Reg.Sites[0].Shared {
+		t.Fatalf("wpis i budowa wspólna: %+v %+v", st.Entries, st.Reg.Sites)
 	}
 	en := st.Entries[0]
 	if en.Type != core.TypeSolo || en.ActorID != bartI || st.Balance != 0 {
@@ -94,14 +94,14 @@ func TestNewSiteKind(t *testing.T) {
 		t.Fatalf("pytanie moja/wspólna: %q", e.api.lastText())
 	}
 	e.clickLast(bartI, "👤 Moja (Bartek)")
-	if len(st.Sites) != 1 || st.Sites[0].Shared || st.Sites[0].OwnerID != bartI {
-		t.Fatalf("budowa prywatna: %+v", st.Sites)
+	if len(st.Reg.Sites) != 1 || st.Reg.Sites[0].Shared || st.Reg.Sites[0].OwnerID != bartI {
+		t.Fatalf("budowa prywatna: %+v", st.Reg.Sites)
 	}
 	e.say(annaI, "/nowa_budowa")
 	e.say(annaI, "Hala")
 	e.clickLast(annaI, "🤝 Wspólna")
-	if len(st.Sites) != 2 || !st.Sites[1].Shared {
-		t.Fatalf("budowa wspólna: %+v", st.Sites)
+	if len(st.Reg.Sites) != 2 || !st.Reg.Sites[1].Shared {
+		t.Fatalf("budowa wspólna: %+v", st.Reg.Sites)
 	}
 	e.say(annaI, "/lista_budow")
 	if !strings.Contains(e.api.lastText(), "🤝 Wspólne:\n• Hala") || !strings.Contains(e.api.lastText(), "Bartek:\n• Garaż") {
@@ -125,7 +125,7 @@ func TestAPIJointAndSiteMoves(t *testing.T) {
 	if c, _ := post("/api/entry", map[string]any{"entry": map[string]any{"date": "2026-12-09", "type": "joint", "actor_id": annaI, "site_id": priv.ID}}); c != 409 {
 		t.Fatalf("joint wymaga budowy wspólnej: %d", c)
 	}
-	sh := st.Sites[0]
+	sh := st.Reg.Sites[0]
 	c, m := post("/api/entry", map[string]any{"entry": map[string]any{"date": "2026-12-09", "type": "joint", "actor_id": annaI, "target_id": bartI, "site_id": sh.ID, "crew": 1, "crew_host": 3}})
 	if c != 200 || m["balance"].(float64) != 0 {
 		t.Fatalf("joint: %d %v", c, m)

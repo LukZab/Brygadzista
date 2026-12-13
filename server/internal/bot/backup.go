@@ -44,7 +44,7 @@ type BackupResult struct {
 	Local  string `json:"local"` // "ok" lub błąd
 }
 
-// buildBackupZip buduje pełny backup (config.json, inst_<gid>.json, backup_info.json; ZIP bez kompresji).
+// buildBackupZip buduje pełny backup (config.json, registry.json, inst_<gid>.json, backup_info.json; ZIP bez kompresji).
 // Ustawienia kopii zapasowych nie trafiają do archiwum.
 func (b *Bot) buildBackupZip() (data []byte, name string) {
 	b.mu.Lock()
@@ -59,6 +59,8 @@ func (b *Bot) buildBackupZip() (data []byte, name string) {
 	cfg.Backup = BackupConfig{}
 	cfgJSON, _ := json.Marshal(cfg)
 	add("config.json", cfgJSON)
+	regJSON, _ := json.Marshal(b.store.Registry())
+	add("registry.json", regJSON) // budowy i notatki osób oraz par
 	n := 0
 	for _, st := range b.sortedInstances() {
 		j, _ := json.Marshal(st)

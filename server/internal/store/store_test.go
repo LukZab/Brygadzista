@@ -17,6 +17,7 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := core.NewInstance(-42)
+	in.Reg = s.Registry()
 	in.Name = "Dziennik budowy"
 	in.U1ID, in.U2ID = 1, 2
 	in.Entries = append(in.Entries, core.Entry{ID: "e1", Date: "2026-12-10", Type: core.TypeAlone, ActorID: 1, TargetID: 2, Crew: 1, Status: "telegram"})
@@ -37,7 +38,7 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 	g := got[0]
-	if g.Name != "Dziennik budowy" || len(g.Entries) != 1 || g.Entries[0].Crew != 1 || len(g.Sites) != 1 || g.Sites[0].Name != "Młynów 10" {
+	if g.Name != "Dziennik budowy" || len(g.Entries) != 1 || g.Entries[0].Crew != 1 || len(g.Reg.Sites) != 1 || g.Reg.Sites[0].Name != "Młynów 10" {
 		t.Fatalf("%+v", g)
 	}
 	if v, ok := s.GetKV("tg_offset"); !ok || v != "77" {
@@ -158,5 +159,57 @@ func BenchmarkSaveInstance(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func TestMigrationSitesToRegistry(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v3.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	d, _ := sql.Open("sqlite", "file:"+path)
+	// grupy w starym formacie (budowy i notatki w grupie), baza w wersji 3
+	d.Exec(`INSERT INTO instances VALUES(-1, '{"group_id":-1,"u1_id":1,"u2_id":2,"sites":[{"id":1,"name":"Dom","norm":"dom","owner":1,"shared":false,"seq":3}],"entries":[{"id":"e1","site_id":1,"type":"solo","actor_id":1}],"notes":[{"id":1,"site_id":1,"text":"n","by":1}]}')`)
+	d.Exec(`INSERT INTO instances VALUES(-2, '{"group_id":-2,"u1_id":1,"u2_id":3,"sites":[{"id":1,"name":"Dom","norm":"dom","owner":1,"shared":false,"seq":7}],"entries":[{"id":"e2","site_id":1,"type":"solo","actor_id":1}]}')`)
+	d.Exec(`PRAGMA user_version = 3`)
+	d.Close()
+
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := os.Stat(path + ".przed-v4"); err != nil {
+		t.Errorf("brak kopii bazy przed migracją: %v", err)
+	}
+	got, err := s.LoadInstances()
+	if err != nil || len(got) != 2 {
+		t.Fatalf("%v %v", got, err)
+	}
+	reg := s.Registry()
+	if len(reg.Sites) != 1 || len(reg.Notes) != 1 || reg.Sites[0].LastSeq != 7 {
+		t.Fatalf("rejestr: %+v", reg)
+	}
+	if got[0].Entries[0].SiteID != got[1].Entries[0].SiteID || got[0].Entries[0].SiteID != reg.Sites[0].ID {
+		t.Fatal("wpisy wskazują scaloną budowę")
+	}
+	if got[0].Reg != reg || len(got[0].LegacySites) != 0 {
+		t.Fatal("instancje używają wspólnego rejestru")
+	}
+	// zmiana w rejestrze zapisuje się razem z instancją i przeżywa restart
+	got[1].GetOrCreateSite(3, "Garaż")
+	if err := s.SaveInstance(got[1]); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if len(s2.Registry().Sites) != 2 {
+		t.Fatalf("po restarcie: %+v", s2.Registry().Sites)
 	}
 }

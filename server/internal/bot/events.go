@@ -103,7 +103,7 @@ func (b *Bot) planWhoPrompt(st *core.Instance, a *await) {
 
 // planSitePrompt — opcjonalny wybór budowy (ostatnio używane); bez żadnej budowy pytanie jest pomijane.
 func (b *Bot) planSitePrompt(st *core.Instance, a *await) {
-	sites := append([]core.Site(nil), st.Sites...)
+	sites := st.VisibleSites()
 	if len(sites) == 0 {
 		b.finishEvent(st, a, 0)
 		return

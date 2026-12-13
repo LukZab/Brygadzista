@@ -103,12 +103,12 @@ func (b *Bot) cmdNoteStart(st *core.Instance, uid int64) {
 		return
 	}
 	*a = await{active: true, step: awNoteSite, actor: uid}
-	if len(st.Sites) == 0 {
+	sites := recentSites(st, uid) // do budowy notatkę dodaje tylko jej właściciel
+	if len(sites) == 0 {
 		a.step, a.noteSite = awNoteText, 0
 		a.promptMsg = b.send(st.GroupID, "🗒 Napisz notatkę"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 		return
 	}
-	sites := recentSites(st)
 	kb := tg.Inline{{{Text: "Bez budowy", Data: "t:s:0"}}}
 	for i, s := range sites {
 		if i >= noteSiteButtons {
@@ -124,9 +124,14 @@ func (b *Bot) cmdNoteStart(st *core.Instance, uid int64) {
 	a.promptMsg = b.send(st.GroupID, "🗒 Do której budowy?", kb)
 }
 
-// recentSites — budowy od ostatnio używanej.
-func recentSites(st *core.Instance) []core.Site {
-	sites := append([]core.Site(nil), st.Sites...)
+// recentSites — budowy widoczne w grupie od ostatnio używanej; owner ≠ 0: tylko budowy tej osoby (do których dodaje notatki).
+func recentSites(st *core.Instance, owner int64) []core.Site {
+	var sites []core.Site
+	for _, s := range st.VisibleSites() {
+		if owner == 0 || st.IsSiteOwner(&s, owner) {
+			sites = append(sites, s)
+		}
+	}
 	for i := 1; i < len(sites); i++ { // sortowanie przez wstawianie: stabilne, listy są krótkie
 		for j := i; j > 0 && sites[j].LastSeq > sites[j-1].LastSeq; j-- {
 			sites[j], sites[j-1] = sites[j-1], sites[j]
@@ -163,6 +168,11 @@ func (b *Bot) handleNoteText(st *core.Instance, a *await, text string) bool {
 			b.sendTemp(st.GroupID, "Ta notatka już nie istnieje.", nil)
 			return true
 		}
+		if !st.CanEditNote(old, actor) {
+			*a = await{}
+			b.sendTemp(st.GroupID, "Notatkę zmienia tylko właściciel budowy.", nil)
+			return true
+		}
 		if msg := st.UpdateNote(id, old.SiteID, text, b.Now()); msg != "" {
 			b.sendTemp(st.GroupID, msg+" Napisz jeszcze raz albo /anuluj.", nil)
 			return true
@@ -187,28 +197,32 @@ func (b *Bot) handleNoteSiteCallback(st *core.Instance, a *await, cq *tg.Callbac
 		b.answer(cq.ID, "Nie ma takiej budowy.")
 		return
 	}
+	if site != 0 && !st.IsSiteOwner(st.FindSite(uint16(site)), cq.From.ID) {
+		b.answer(cq.ID, "Notatki do budowy dodaje tylko jej właściciel.")
+		return
+	}
 	a.noteSite, a.step = uint16(site), awNoteText
 	b.answer(cq.ID, "")
 	b.prompt(st, a, "🗒 Budowa: "+b.noteSiteName(st, a.noteSite)+".\nNapisz notatkę"+b.replyHint(), tg.Inline{{{Text: "Anuluj", Data: "c"}}})
 }
 
 // cmdNotebook pokazuje wybór budowy z liczbą notatek (/notatnik).
-func (b *Bot) cmdNotebook(st *core.Instance) {
-	text, kb := b.notebookChooser(st)
+func (b *Bot) cmdNotebook(st *core.Instance, viewer int64) {
+	text, kb := b.notebookChooser(st, viewer)
 	b.send(st.GroupID, text, kb)
 }
 
-func (b *Bot) notebookChooser(st *core.Instance) (string, tg.Inline) {
-	total := st.NoteCount(core.NoteFilterAll)
+func (b *Bot) notebookChooser(st *core.Instance, viewer int64) (string, tg.Inline) {
+	total := st.NoteCount(core.NoteFilterAll, viewer)
 	if total == 0 {
 		return "🗒 Notatnik jest pusty. Dodasz notatkę komendą /nowa_notatka.", nil
 	}
 	kb := tg.Inline{{{Text: "Wszystkie (" + strconv.Itoa(total) + ")", Data: "t:l:a:0"}}}
-	if n := st.NoteCount(0); n > 0 {
+	if n := st.NoteCount(0, viewer); n > 0 {
 		kb = append(kb, []tg.Button{{Text: "Bez budowy (" + strconv.Itoa(n) + ")", Data: "t:l:0:0"}})
 	}
-	for _, s := range recentSites(st) {
-		if n := st.NoteCount(int(s.ID)); n > 0 {
+	for _, s := range recentSites(st, 0) {
+		if n := st.NoteCount(int(s.ID), viewer); n > 0 {
 			kb = append(kb, []tg.Button{{Text: s.Name + " (" + strconv.Itoa(n) + ")", Data: "t:l:" + strconv.Itoa(int(s.ID)) + ":0"}})
 		}
 	}
@@ -216,10 +230,10 @@ func (b *Bot) notebookChooser(st *core.Instance) (string, tg.Inline) {
 }
 
 // notebookList składa listę notatek budowy (strona od 0) z przyciskami czynności.
-func (b *Bot) notebookList(st *core.Instance, site, page int) (string, tg.Inline) {
-	notes := st.NotesOf(site)
+func (b *Bot) notebookList(st *core.Instance, site, page int, viewer int64) (string, tg.Inline) {
+	notes := st.NotesOf(site, viewer)
 	if len(notes) == 0 {
-		text, kb := b.notebookChooser(st)
+		text, kb := b.notebookChooser(st, viewer)
 		return text, kb
 	}
 	pages := (len(notes) + notesPerPage - 1) / notesPerPage
@@ -273,12 +287,12 @@ func (b *Bot) handleNoteCallback(st *core.Instance, cq *tg.CallbackQuery) {
 		return
 	}
 	show := func(site, page int) {
-		text, kb := b.notebookList(st, site, page)
+		text, kb := b.notebookList(st, site, page, from)
 		b.edit(chat, mid, text, kb)
 	}
 	switch parts[1] {
 	case "b":
-		text, kb := b.notebookChooser(st)
+		text, kb := b.notebookChooser(st, from)
 		b.edit(chat, mid, text, kb)
 		b.answer(cq.ID, "")
 	case "l":
@@ -301,6 +315,10 @@ func (b *Bot) handleNoteCallback(st *core.Instance, cq *tg.CallbackQuery) {
 		if n == nil {
 			b.answer(cq.ID, "Ta notatka już nie istnieje.")
 			show(site, page)
+			return
+		}
+		if !st.CanEditNote(n, from) {
+			b.answer(cq.ID, "Notatkę zmienia tylko właściciel budowy.")
 			return
 		}
 		tail := ":" + parts[3] + ":" + parts[4]
@@ -348,7 +366,7 @@ func (b *Bot) handleNoteCallback(st *core.Instance, cq *tg.CallbackQuery) {
 
 // noteSiteSuffix — dopisek „🗒 3” przy budowie na liście budów (pusty, gdy nie ma notatek).
 func noteSiteSuffix(st *core.Instance, id uint16) string {
-	if n := st.NoteCount(int(id)); n > 0 {
+	if n := st.NoteCount(int(id), 0); n > 0 {
 		return " 🗒 " + strconv.Itoa(n)
 	}
 	return ""

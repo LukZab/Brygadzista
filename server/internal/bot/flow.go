@@ -18,7 +18,7 @@ func inlineOf(pairs [][2]string) tg.Inline {
 
 func (b *Bot) typeKb(st *core.Instance) tg.Inline {
 	if !st.Settling() { // jedna osoba: bez „Razem”, „Sam, dla …” i wspólnej budowy — od razu zwykły wpis
-		return tg.Inline{{{Text: "➕ Dodaj wpis", Data: "e:i"}}}
+		return tg.Inline{{{Text: "👤 Sam dla siebie", Data: "e:i"}}}
 	}
 	return tg.Inline{
 		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla …", Data: "e:o"}},

@@ -86,10 +86,10 @@ func TestAPISitesCSVBackup(t *testing.T) {
 		t.Fatalf("budowa: %d %v", code, m)
 	}
 	st := e.b.inst[gid]
-	if len(st.Sites) != 1 {
-		t.Fatalf("budowy: %+v", st.Sites)
+	if len(st.Reg.Sites) != 1 {
+		t.Fatalf("budowy: %+v", st.Reg.Sites)
 	}
-	sid := st.Sites[0].ID
+	sid := st.Reg.Sites[0].ID
 	e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-09", "type": "alone", "actor_id": annaI, "target_id": bartI, "site_id": sid}})
 	code, _, _ = e.http("POST", "/api/site/delete", map[string]any{"group_id": gid, "id": sid})
 	if code != 409 {
@@ -548,7 +548,7 @@ func TestStatePartsAndCharts(t *testing.T) {
 	}
 
 	e.http("POST", "/api/site", map[string]any{"group_id": gid, "name": "Dom", "owner_id": bartI})
-	sid := e.b.inst[gid].Sites[0].ID
+	sid := e.b.inst[gid].Reg.Sites[0].ID
 	e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-09", "type": "alone", "actor_id": annaI, "target_id": bartI, "site_id": sid}})
 	code, m, _ = e.http("GET", "/api/charts?group_id="+strconv.FormatInt(gid, 10)+"&bucket=month", nil)
 	if code != 200 || len(m["buckets"].([]any)) != 1 || m["bucket"] != "month" {
