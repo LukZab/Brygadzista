@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -39,19 +40,27 @@ type fakeAPI struct {
 }
 
 func (f *fakeAPI) Send(chat int64, text string, m any) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.next++
 	f.log = append(f.log, sent{chat, f.next, text, m, false})
 	return f.next, nil
 }
 func (f *fakeAPI) Edit(chat, msg int64, text string, m any) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.log = append(f.log, sent{chat, msg, text, m, true})
 	return nil
 }
 func (f *fakeAPI) AnswerCallback(id, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.answer = append(f.answer, text)
 	return nil
 }
 func (f *fakeAPI) SendDocument(chat int64, name, mime string, data []byte, caption string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.docs = append(f.docs, name+"|"+caption)
 	return nil
 }
@@ -74,9 +83,16 @@ func (f *fakeAPI) SetMyCommands(cmds []tg.Command, scope *tg.CommandScope) error
 	return nil
 }
 
-func (f *fakeAPI) last() sent { return f.log[len(f.log)-1] }
+func (f *fakeAPI) last() sent {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.log[len(f.log)-1]
+}
 func (f *fakeAPI) lastText() string {
-	if len(f.log) == 0 {
+	f.mu.Lock()
+	n := len(f.log)
+	f.mu.Unlock()
+	if n == 0 {
 		return ""
 	}
 	return f.last().text
@@ -531,14 +547,14 @@ func TestStrangersIgnoredAndReport(t *testing.T) {
 	}
 }
 
-type fakeUpdater struct{ checked, upgraded bool }
+type fakeUpdater struct{ checked, upgraded atomic.Bool }
 
 func (f *fakeUpdater) Check(context.Context) (string, error) {
-	f.checked = true
+	f.checked.Store(true)
 	return "busybox-1.37.0-r1 x86_64 {busybox} (GPL-2.0-only) [upgradable from: busybox-1.37.0-r0]", nil
 }
 func (f *fakeUpdater) Upgrade(context.Context) (string, error) {
-	f.upgraded = true
+	f.upgraded.Store(true)
 	return "(1/1) Upgrading busybox\nOK: 12 MiB in 20 packages", nil
 }
 
@@ -549,7 +565,7 @@ func TestAdminUpdateCommand(t *testing.T) {
 	e.setup()
 	e.priv(annaI, "/aktualizuj") // nie admin: ignorowane
 	time.Sleep(50 * time.Millisecond)
-	if fu.checked {
+	if fu.checked.Load() {
 		t.Fatal("tylko administrator")
 	}
 	e.priv(admin, "/aktualizuj")
@@ -563,17 +579,18 @@ func TestAdminUpdateCommand(t *testing.T) {
 	e.uid++
 	m := e.api.last()
 	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "x", From: e.user(annaI), Data: "u:go", Message: &tg.Message{MessageID: m.id, Chat: tg.Chat{ID: annaI, Type: "private"}}}})
-	if fu.upgraded {
+	time.Sleep(100 * time.Millisecond)
+	if fu.upgraded.Load() {
 		t.Fatal("przycisk tylko dla admina")
 	}
 	e.uid++
 	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "y", From: e.user(admin), Data: "u:go", Message: &tg.Message{MessageID: m.id, Chat: tg.Chat{ID: admin, Type: "private"}}}})
-	for i := 0; i < 100 && !fu.upgraded; i++ {
+	for i := 0; i < 100 && !fu.upgraded.Load(); i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
 	time.Sleep(50 * time.Millisecond)
-	if !fu.upgraded || !strings.Contains(e.api.lastText(), "Aktualizacja zakończona") {
-		t.Fatalf("po aktualizacji: upgraded=%v %q", fu.upgraded, e.api.lastText())
+	if !fu.upgraded.Load() || !strings.Contains(e.api.lastText(), "Aktualizacja zakończona") {
+		t.Fatalf("po aktualizacji: upgraded=%v %q", fu.upgraded.Load(), e.api.lastText())
 	}
 }
 
@@ -700,5 +717,59 @@ func TestAdminPrivateMenuButtons(t *testing.T) {
 		Message: &tg.Message{MessageID: 1, Chat: tg.Chat{ID: annaI, Type: "private"}}}})
 	if len(e.api.log) != n {
 		t.Fatalf("menu administracji dla osoby spoza administracji: %q", e.api.lastText())
+	}
+}
+
+func TestRepeatLastEntry(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(bartI, "/nowy_wpis")
+	e.clickLast(bartI, "🔁 Jak ostatnio")
+	if !strings.Contains(e.api.lastText()+strings.Join(e.api.answer, "|"), "Nie masz jeszcze") {
+		t.Fatalf("bez historii: %q %v", e.api.lastText(), e.api.answer)
+	}
+	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	st.Entries = append(st.Entries, core.Entry{ID: "y1", Date: yday, Time: "10:00", Type: core.TypeTogether, ActorID: bartI, TargetID: annaI, Note: "Dom", Status: core.StatusActive, Crew: 1})
+	e.b.recalc(st)
+	e.say(bartI, "/nowy_wpis")
+	e.clickLast(bartI, "🔁 Jak ostatnio")
+	if !strings.Contains(e.api.lastText(), "Zapisane") {
+		t.Fatalf("powtórzenie: %q", e.api.lastText())
+	}
+	var n int
+	for _, en := range st.Entries {
+		if en.Date == e.b.today() && en.Type == core.TypeTogether && en.Note == "Dom" && en.Crew == 1 && en.ActorID == bartI {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("wpis na dziś: %+v", st.Entries)
+	}
+	// drugi raz tego samego dnia: reguła dnia
+	e.say(bartI, "/nowy_wpis")
+	e.clickLast(bartI, "🔁 Jak ostatnio")
+	if !strings.Contains(e.api.lastText(), "Na ten dzień jest już wpis") {
+		t.Fatalf("duplikat: %q", e.api.lastText())
+	}
+}
+
+func TestRepeatLastEntryRespectsRules(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	today := e.b.today()
+	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	st.Entries = append(st.Entries,
+		core.Entry{ID: "j1", Date: yday, Time: "10:00", Type: core.TypeJoint, ActorID: bartI, Note: "Wspólna", Status: core.StatusActive},
+		core.Entry{ID: "a1", Date: today, Time: "09:00", Type: core.TypeSolo, ActorID: annaI, Note: "Inna", Status: core.StatusActive})
+	e.b.recalc(st)
+	e.say(bartI, "/nowy_wpis")
+	e.clickLast(bartI, "🔁 Jak ostatnio")
+	if !strings.Contains(e.api.lastText(), "Nie można dodać wpisu wspólnego") {
+		t.Fatalf("wspólny wpis nie może przejść przez cudzy wpis: %q", e.api.lastText())
+	}
+	for _, en := range st.Entries {
+		if en.Date == today && en.ActorID == bartI {
+			t.Fatalf("nie powinno być wpisu: %+v", en)
+		}
 	}
 }

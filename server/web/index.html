@@ -1319,7 +1319,8 @@
 
     function renderConfigForm() {
       appState.users = ensureSixUsers(appState.users);
-      document.getElementById("tgToken").value = appState.tg_token || "";
+      document.getElementById("tgToken").value = "";
+      document.getElementById("tgToken").placeholder = appState.tg_token_hint ? `${appState.tg_token_hint} (zapisany — wpisz nowy, aby zmienić)` : "123456789:AA...";
       document.getElementById("adminIdInput").value = appState.admin_id ? String(appState.admin_id) : "";
       {
         const code = (appState.diag || {}).pair_code;

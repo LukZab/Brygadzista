@@ -116,6 +116,14 @@ func instanceView(st *core.Instance) map[string]any {
 	}
 }
 
+// maskToken zwraca podpowiedź tokenu bez ujawniania go (np. „••••ab12”); pusty token → „”.
+func maskToken(t string) string {
+	if len(t) < 8 {
+		return ""
+	}
+	return "••••" + t[len(t)-4:]
+}
+
 func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -159,7 +167,7 @@ func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 		diag["pair_code"] = b.pairCode
 	}
 	writeJSON(w, 200, map[string]any{
-		"admin_id": b.cfg.AdminID, "tg_token": b.cfg.TgToken,
+		"admin_id": b.cfg.AdminID, "tg_token_hint": maskToken(b.cfg.TgToken),
 		"groups": groups, "diag": diag, "users": users,
 		"instances": insts,
 	})

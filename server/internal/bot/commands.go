@@ -74,7 +74,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		}
 		b.sendMenu(st, b.name(uid)+", co wpisać za dzisiaj?")
 	case "/bilans":
-		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate, nil)
+		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate+b.lastSettleLine(st), nil)
 	case "/statystyki":
 		var from, label string
 		if days, err := strconv.Atoi(strings.TrimSpace(arg)); err == nil && days > 0 && days <= 3660 {
@@ -510,4 +510,16 @@ func (b *Bot) sortedInstances() []*core.Instance {
 		}
 	}
 	return out
+}
+
+// lastSettleLine — dopisek pod /bilans: data ostatniego rozliczenia i podpowiedź, jak rozliczyć.
+func (b *Bot) lastSettleLine(st *core.Instance) string {
+	line := ""
+	if ls := core.LastSettlementDate(st); ls != "" {
+		line = "\nOstatnie rozliczenie: " + ls
+	}
+	if st.Balance != 0 {
+		line += "\nRozlicz: /rozlicz (na 0) albo /rozlicz X (X dni)."
+	}
+	return line
 }

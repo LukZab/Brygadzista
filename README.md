@@ -156,7 +156,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 |---|---|---|---|
 | Bilans | `/bilans` | uprawnieni | bilans, kto komu, początek cyklu |
 | Bilans | `/rozlicz [X]` | rozliczani | bez liczby: pytanie „Rozliczyć bilans na 0?”, po potwierdzeniu — rozliczenie (zeruje bilans, nowy cykl); z liczbą X: rozliczenie częściowe X dni (1…\|bilans\|). Zawsze za zgodą obu osób |
-| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem”, „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby) albo „🤝 Wspólna budowa” (potem „kto był”: jedna z osób albo „👥 Obaj”; lista pokazuje tylko budowy wspólne, bilans się nie zmienia); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
+| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem”, „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby) albo „🤝 Wspólna budowa” (potem „kto był”: jedna z osób albo „👥 Obaj”; lista pokazuje tylko budowy wspólne, bilans się nie zmienia); przycisk „🔁 Jak ostatnio” zapisuje na dziś wpis o tych samych parametrach co Twój ostatni wpis (typ, osoba, budowa, pracownicy); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
 | Wpisy | `/ostatni_wpis` | uprawnieni | ostatni wpis |
 | Wpisy | `/cofnij_wpis` | uprawnieni | cofnięcie ostatniego wpisu |
 | Wpisy | `/usun_historie` | rozliczani | usunięcie całej historii — zgoda obu |
@@ -213,7 +213,7 @@ Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba
 - **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, dwie osoby, bilans początkowy, godzina pytania, dni tygodnia, pracownicy włączani osobno dla każdej osoby i domyślne ekipy, święta, dni wolne, próg bilansu, podsumowanie miesięczne), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
 - **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, **aktualizacje programu i Alpine**, kopie dzienne, diagnostyka, **dziennik zmian**, backup ZIP (pobranie i przywracanie), eksport CSV. Panel jest responsywny (telefon: pasek zakładek na całą szerokość, większe pola i przyciski, okna jako arkusz od dołu, przewijane tabele).
 
-Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund przerwy).
+Panel nie wyświetla zapisanego tokena (pokazuje tylko końcówkę, np. `••••ab12`); pole zostaw puste, aby go nie zmieniać. Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund przerwy).
 
 **API HTTP** (bez uwierzytelniania; JSON): `GET /api/state`, `/api/avatar?id=`, `/api/export.csv?group_id=&days=`, `/api/backup.zip`, `/api/audit?group_id=&limit=`, `/api/diag`, `/api/backup/*`; `GET /api/system/update`; `POST /api/system/update/check`, `/api/system/update/apply` (`{target:"app"|"alpine"}`), `/api/system/restart`; `POST /api/refresh`, `/api/config`, `/api/entry`, `/api/entry/delete`, `/api/site`, `/api/site/delete`, `/api/config/restore`, `/api/restore?group_id=`. Wpis: `{group_id, entry:{id?, date, type, actor_id, target_id, status, site_id, new_site, new_site_shared, crew, crew_host}}`; naruszenie reguł dnia daje 409 z `{err}`, usunięcie budowy z aktywnymi wpisami też 409, wpis `joint` bez budowy wspólnej też 409. Budowa: `POST /api/site {group_id, id?, name, owner_id, shared?}` — nowa (prywatna osoby `owner_id` albo wspólna), zmiana nazwy albo przeniesienie (`shared` + `owner_id`); wspólna budowa z wpisami `joint` nie wraca do prywatnych (409). Szczegółowe pola — w rozdz. 8 (Format danych).
 
@@ -320,6 +320,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 ---
 
 ## 13. Historia wersji
+
+### 2.4.0
+Przycisk „🔁 Jak ostatnio” przy nowym wpisie (powtórzenie własnego ostatniego wpisu na dziś jednym kliknięciem); `/bilans` pokazuje datę ostatniego rozliczenia i podpowiedź, jak rozliczyć; panel nie zwraca już zapisanego tokena bota (tylko końcówkę); CI na każdym PR (gofmt, `go vet`, `go test -race`) i naprawione wyścigi w testach.
 
 ### 2.3.1
 Przyciski menu w czacie prywatnym administratora: `🛠 Administracja` (przegląd grup, odświeżenie danych, aktualizacja, ID) i `❓ Pomoc`; `/menu` i `/pomoc` w menu „/” czatu prywatnego.
