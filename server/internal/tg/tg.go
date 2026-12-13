@@ -43,11 +43,15 @@ type Chat struct {
 }
 
 type Message struct {
-	MessageID       int64  `json:"message_id"`
-	From            *User  `json:"from"`
-	Chat            Chat   `json:"chat"`
-	Date            int64  `json:"date"`
-	Text            string `json:"text"`
+	MessageID int64  `json:"message_id"`
+	From      *User  `json:"from"`
+	Chat      Chat   `json:"chat"`
+	Date      int64  `json:"date"`
+	Text      string `json:"text"`
+	Location  *struct {
+		Latitude  float64 `json:"latitude"`
+		Longitude float64 `json:"longitude"`
+	} `json:"location"`
 	NewChatMembers  []User `json:"new_chat_members"`
 	MigrateToChatID int64  `json:"migrate_to_chat_id"`
 }

@@ -468,11 +468,12 @@ func (b *Bot) apiDeleteEntry(w http.ResponseWriter, r *http.Request) {
 
 func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		GroupID int64  `json:"group_id"`
-		ID      uint16 `json:"id"`
-		Name    string `json:"name"`
-		OwnerID int64  `json:"owner_id"`
-		Shared  *bool  `json:"shared"` // nil = bez zmiany; true = wspólna; false = prywatna osoby owner_id
+		GroupID int64   `json:"group_id"`
+		ID      uint16  `json:"id"`
+		Name    string  `json:"name"`
+		OwnerID int64   `json:"owner_id"`
+		Shared  *bool   `json:"shared"` // nil = bez zmiany; true = wspólna; false = prywatna osoby owner_id
+		Addr    *string `json:"addr"`   // nil = bez zmiany; pusty = usuń adres (panel zmienia adres w imieniu właściciela budowy)
 	}
 	if !readBody(w, r, &body) {
 		return
@@ -510,6 +511,16 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 				where = b.fullName(s.OwnerID)
 			}
 			b.audit("panel", 0, st.GroupID, "przeniesienie budowy", s.Name+" → "+where)
+		}
+		if body.Addr != nil {
+			before := s.Addr
+			if msg := s.SetAddr(*body.Addr); msg != "" {
+				fail(w, 400, msg)
+				return
+			}
+			if s.Addr != before {
+				b.audit("panel", 0, st.GroupID, "adres budowy", s.Name+": "+core.AddrLabel(s.Addr))
+			}
 		}
 		s.Name, s.Norm = name, core.NormalizeName(name)
 		for _, o := range b.inst { // budowa jest wspólna dla grup: kopia nazwy we wpisach wszystkich grup

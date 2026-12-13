@@ -762,14 +762,20 @@
       const settling = isSettling(inst);
       const moveSelect = (s, col) => `<select title="Przenieś do" style="width:auto;" onchange="moveSite(${s.id}, this.value)">
           ${[...people, ...(settling ? [0] : [])].map((u) => `<option value="${u}" ${Number(u) === Number(col) ? "selected" : ""}>${u ? escapeHtml(userLabelById(u)) : "🤝 Wspólne"}</option>`).join("")}</select>`;
+      const q = normSearch(document.getElementById("siteFilter")?.value || "");
+      const siteMatch = (s) => !q || normSearch(s.name).includes(q) || (s.addr && !/^https?:/i.test(s.addr) && normSearch(s.addr).includes(q));
+      const mapsNav = (a) => /^https?:/i.test(a) ? a : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
+      const addrBlock = (s) => s.addr
+        ? `<div class="hint">📍 ${/^https?:/i.test(s.addr) ? "link do mapy" : escapeHtml(s.addr)} · <a href="${escapeHtml(mapsNav(s.addr))}" target="_blank" rel="noopener">Nawiguj</a></div>`
+        : "";
       const ownerBlock = (uid) => {
         // jedna osoba: wszystkie budowy w jednej liście (dawne wspólne też), bez kolumny „Wspólne”
-        const list = (inst.sites || []).filter((s) => uid ? ((!settling && s.shared) || (!s.shared && Number(s.owner) === Number(uid))) : s.shared);
+        const list = (inst.sites || []).filter((s) => uid ? ((!settling && s.shared) || (!s.shared && Number(s.owner) === Number(uid))) : s.shared).filter(siteMatch);
         const head = uid ? `${avImg(uid, 26)}<b>${escapeHtml(userLabelById(uid))}</b>` : `<b>🤝 Wspólne</b><span class="hint">bez długu</span>`;
         return `<div style="margin-bottom:12px;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${head}</div>
-          ${list.map((s) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0;"><span style="flex:1;">${escapeHtml(s.name)}${noteCountFor(inst, s.id) ? ` <button type="button" class="ghost note-badge" title="Pokaż notatki tej budowy" onclick="filterNotesBySite(${s.id})">🗒 ${noteCountFor(inst, s.id)}</button>` : ""}</span>
-            ${moveSelect(s, uid)}<button type="button" onclick="renameSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
+          ${list.map((s) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0;"><span style="flex:1;">${escapeHtml(s.name)}${addrBlock(s)}${noteCountFor(inst, s.id) ? ` <button type="button" class="ghost note-badge" title="Pokaż notatki tej budowy" onclick="filterNotesBySite(${s.id})">🗒 ${noteCountFor(inst, s.id)}</button>` : ""}</span>
+            ${moveSelect(s, uid)}<button type="button" title="Adres budowy" onclick="editSiteAddr(${s.id})">📍</button><button type="button" onclick="renameSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
           <div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="newSite_${uid}" placeholder="${uid ? "Nowa budowa" : "Nowa wspólna budowa"}" style="flex:1;" /><button type="button" class="primary" onclick="addSite(${uid})">Dodaj</button></div>
         </div>`;
       };
@@ -927,6 +933,17 @@
       const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
       const name = await askText("Nowa nazwa budowy:", s ? s.name : "", "Zmień nazwę");
       if (name && name.trim()) sitePost("/api/site", { id, name: name.trim() }, "Zmieniono nazwę");
+    }
+    function normSearch(t) {
+      return String(t || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+    }
+    async function editSiteAddr(id) {
+      const inst = getActiveInstance() || {};
+      const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
+      if (!s) return;
+      const addr = await askText(`Adres budowy „${s.name}” (adres, współrzędne albo link z Google Maps; puste usuwa):`, s.addr || "", "Zapisz adres");
+      if (addr === null || addr === undefined) return;
+      sitePost("/api/site", { id, name: s.name, addr: addr.trim() }, addr.trim() ? "Zapisano adres" : "Usunięto adres");
     }
     async function deleteSite(id) {
       if (await askConfirm("Usunąć budowę? (możliwe tylko, gdy nie ma przy niej wpisów)", "Usuń", true)) sitePost("/api/site/delete", { id }, "Usunięto budowę");

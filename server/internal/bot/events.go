@@ -251,7 +251,7 @@ func (b *Bot) sendEventReminders(st *core.Instance, today string) {
 			when = "jutro"
 		}
 		// Przypomnienie uznajemy za wysłane dopiero po udanej wysyłce — przy błędzie Telegrama próbujemy przy następnym sprawdzeniu.
-		if b.send(st.GroupID, "📅 Przypomnienie — "+when+":\n"+b.eventLine(st, r.Event), nil) > 0 {
+		if b.send(st.GroupID, "📅 Przypomnienie — "+when+":\n"+b.eventLine(st, r.Event)+b.eventAddrLines(st, r.Event), nil) > 0 {
 			r.MarkReminded()
 			changed = true
 		} else {

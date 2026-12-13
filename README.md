@@ -167,6 +167,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie) albo `txt` do czytania |
 | Budowy | `/lista_budow` | uprawnieni | lista budów: 🤝 wspólne i prywatne każdej osoby |
 | Budowy | `/nowa_budowa` | rozliczani | dodanie budowy; po nazwie pytanie „👤 Moja” albo „🤝 Wspólna” |
+| Budowy | `/adres_budowy` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
 | Budowy | `/nowa_notatka` | uprawnieni (także spoza pary) | notatka do budowy: wybór budowy (lub „Bez budowy”) → treść (do 1000 znaków) |
 | Budowy | `/notatnik` | uprawnieni (także spoza pary) | notatki wybranej budowy (lub wszystkich), po 6 na stronę; przyciski: ✅ wykonano (ponowne kliknięcie cofa), ✏️ edytuj, 🗑 usuń (z potwierdzeniem) |
 | Pomoc | `/pomoc` | uprawnieni | opis i lista komend (też `/start` w znanej grupie) |
@@ -338,6 +339,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ---
 
 ## 13. Historia wersji
+
+### 2.16.0
+Adresy budów (opcjonalne). Budowa zachowuje krótką nazwę i może mieć adres: tekst, współrzędne albo link Google Maps. Bot: `/adres_budowy` (wybór budowy → adres, współrzędne, link albo wysłana lokalizacja Telegrama; „-” usuwa), tylko właściciel budowy; po zapisie bot dołącza link do nawigacji w Google Maps (`maps/dir`, startuje trasę); lista budów pokazuje adres, a przypomnienia o wydarzeniach budowy z adresem zawierają „📍 adres” i link. Panel: adres i „Nawiguj” przy budowie, przycisk 📍 do zmiany oraz szukajka po nazwie i adresie (bez znaków diakrytycznych); wyszukiwanie budowy w bocie też uwzględnia adres. Bez geokodowania i zewnętrznych kluczy; migracja niepotrzebna (nowe pole `addr`).
 
 ### 2.15.0
 Budowy należą do osób i par, a nie do grup. Budowa prywatna idzie za osobą do każdej grupy, w której jest oznaczona; budowa wspólna idzie za parą (klucz z numerów obu osób), także gdy para zmieni grupę. Grupy nie mają już własnych list budów (rejestr w bazie, klucz `registry`). Migracja przy starcie: kopia bazy `…przed-v4`, scalenie prywatnych budów tej samej osoby o tej samej nazwie z różnych grup i wspólnych w obrębie pary, przepięcie numerów budów we wpisach, wydarzeniach i notatkach. Notatki: notatkę do budowy dodaje, zmienia, oznacza i usuwa tylko właściciel budowy (przy wspólnej obie osoby pary), a widzą ją wszyscy w grupach, gdzie budowa jest widoczna; notatka bez budowy należy do autora, idzie za nim między grupami i widzi ją tylko on (panel pokazuje notatki bez budowy osób znanych w grupie). Limit 500 notatek na budowę albo autora. „Usuń historię grupy” nie kasuje już notatek. Kopia ZIP zawiera `registry.json` (przywracanie: `POST /api/registry/restore`, potem grupy). Przy jednej oznaczonej osobie przycisk wpisu nazywa się „👤 Sam dla siebie”.

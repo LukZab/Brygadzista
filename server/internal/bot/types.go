@@ -60,6 +60,8 @@ const (
 	awNoteSite    // Notatnik: budowa nowej notatki
 	awNoteText    // Notatnik: treść nowej notatki
 	awNoteEdit    // Notatnik: nowa treść istniejącej notatki
+	awAddrSite    // adres budowy: wybór budowy
+	awAddrText    // adres budowy: wpisanie adresu
 )
 
 // await — stan wpisu w toku dla jednej osoby (tylko w pamięci).
@@ -75,6 +77,7 @@ type await struct {
 	promptMsg       int64
 	suggested       []string
 	pendingNewSite  string
+	addrSite        uint16 // adres budowy: wybrana budowa
 	crew, crewHost  uint8
 	sharedOnly      bool   // tylko budowy wspólne (przycisk „Wspólna budowa”)
 	crewSecond      bool   // joint: pytanie o pracowników drugiej osoby
