@@ -28,9 +28,9 @@ func TestSiteAddressFlow(t *testing.T) {
 		t.Fatalf("link nawigacji: %q", e.api.lastText())
 	}
 
-	// lista budów pokazuje adres
+	// lista budów to same nazwy, bez adresu
 	e.say(annaI, "/lista_budow")
-	if !strings.Contains(e.api.lastText(), "Hala X — 📍 ul. Długa 5, Kraków") {
+	if !strings.Contains(e.api.lastText(), "Hala X") || strings.Contains(e.api.lastText(), "📍") {
 		t.Fatalf("lista: %q", e.api.lastText())
 	}
 
@@ -66,13 +66,13 @@ func TestSiteAddressFlow(t *testing.T) {
 	// adresy i nawigację widzi każda osoba w grupie, także spoza pary
 	site.Addr = "ul. Długa 5, Kraków"
 	e.say(celiI, "/lista_budow")
-	if !strings.Contains(e.api.lastText(), "📍 ul. Długa 5, Kraków") || strings.Contains(e.api.lastText(), "maps/dir") {
+	if !strings.Contains(e.api.lastText(), "Hala X") || strings.Contains(e.api.lastText(), "Długa") || strings.Contains(e.api.lastText(), "maps/dir") {
 		t.Fatalf("lista dla osoby spoza pary (adres bez linku): %q", e.api.lastText())
 	}
 
-	// /nawiguj: jedna budowa z adresem — sam link, kilka — przyciski z linkami
+	// /nawiguj: przyciski z linkami do budów z adresem
 	e.say(celiI, "/nawiguj")
-	if !strings.Contains(e.api.lastText(), "maps/dir/?api=1&destination=") {
+	if !strings.Contains(e.api.lastText(), "Dokąd nawigować?") {
 		t.Fatalf("nawiguj (jedna): %q", e.api.lastText())
 	}
 	e.b.mu.Lock()

@@ -147,9 +147,6 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			for _, s := range st.VisibleSites() {
 				if o == -1 || (o == 0 && s.Shared) || (o > 0 && !s.Shared && s.OwnerID == o) {
 					t += "\n• " + s.Name + noteSiteSuffix(st, s.ID)
-					if s.Addr != "" {
-						t += " — 📍 " + core.AddrLabel(s.Addr)
-					}
 					any = true
 				}
 			}

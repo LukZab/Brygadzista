@@ -127,7 +127,7 @@ func (b *Bot) saveAddr(st *core.Instance, a *await, raw, src string) {
 	b.edit(st.GroupID, pid, "✅ "+s.Name+siteAddrLines(s), nil)
 }
 
-// cmdNavigate (/nawiguj) — przyciski z linkami Google Maps do budów z adresem; jedna budowa: sam link.
+// cmdNavigate (/nawiguj) — przyciski z linkami Google Maps do budów z adresem.
 func (b *Bot) cmdNavigate(st *core.Instance) {
 	var sites []core.Site
 	for _, s := range recentSites(st, 0) {
@@ -138,9 +138,6 @@ func (b *Bot) cmdNavigate(st *core.Instance) {
 	switch len(sites) {
 	case 0:
 		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu. Ustaw go: /adres_budowy.", nil)
-		return
-	case 1:
-		b.sendTemp(st.GroupID, "📍 "+sites[0].Name+siteAddrLines(&sites[0]), nil)
 		return
 	}
 	var kb tg.Inline
