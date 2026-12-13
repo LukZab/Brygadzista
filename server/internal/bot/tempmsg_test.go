@@ -99,3 +99,12 @@ func TestSubmenuMessageDeleted(t *testing.T) {
 		t.Fatal("wiadomość z klawiaturą podmenu powinna zostać skasowana")
 	}
 }
+
+// Wpisana ręcznie komenda znika po wykonaniu.
+func TestTypedCommandDeleted(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.say(annaI, "/lista_budow")
+	if !wasDeleted(e, e.uid+1000) {
+		t.Fatal("komenda powinna zostać skasowana po wykonaniu")
+	}
+}
