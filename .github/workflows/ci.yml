@@ -24,4 +24,6 @@ jobs:
       - name: Vet
         run: cd server && go vet ./...
       - name: Testy
-        run: cd server && go test -race ./...
+        run: |
+          cd server
+          out="$(go test -race ./... 2>&1)" || { echo "::error::$(echo "$out" | grep -vE '^(20[0-9]{2}/|send:|ok )' | grep -E 'FAIL|_test.go|panic|^#|\.go:' | head -40 | sed -z 's/%/%25/g; s/\n/%0A/g')"; echo "$out"; exit 1; }
