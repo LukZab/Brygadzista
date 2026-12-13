@@ -108,6 +108,7 @@ type API interface {
 	SetMyCommands(cmds []Command, scope *CommandScope) error
 	GetChat(chat int64) (Chat, error)
 	GetChatMember(chat, user int64) (User, error)
+	CanDeleteMessages(chat, user int64) (bool, error)
 }
 
 // Client — prawdziwy klient HTTP.
@@ -300,6 +301,18 @@ func (c *Client) GetChatMember(chat, user int64) (User, error) {
 	}
 	err := c.call(context.Background(), "getChatMember", map[string]any{"chat_id": chat, "user_id": user}, &res)
 	return res.User, err
+}
+
+// CanDeleteMessages — czy użytkownik (bot) ma w czacie prawo usuwania wiadomości (właściciel albo administrator z tym prawem).
+func (c *Client) CanDeleteMessages(chat, user int64) (bool, error) {
+	var res struct {
+		Status            string `json:"status"`
+		CanDeleteMessages bool   `json:"can_delete_messages"`
+	}
+	if err := c.call(context.Background(), "getChatMember", map[string]any{"chat_id": chat, "user_id": user}, &res); err != nil {
+		return false, err
+	}
+	return res.Status == "creator" || (res.Status == "administrator" && res.CanDeleteMessages), nil
 }
 
 // Photos — pobieranie zdjęć profilowych (osoby, bot, grupy).

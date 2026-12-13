@@ -31,13 +31,14 @@ type sent struct {
 }
 
 type fakeAPI struct {
-	mu      sync.Mutex
-	menus   map[string][]tg.Command // menu „/” wg zakresu
-	next    int64
-	log     []sent
-	docs    []string
-	answer  []string
-	deleted [][2]int64 // skasowane wiadomości (czat, id)
+	mu       sync.Mutex
+	menus    map[string][]tg.Command // menu „/” wg zakresu
+	next     int64
+	log      []sent
+	docs     []string
+	answer   []string
+	deleted  [][2]int64 // skasowane wiadomości (czat, id)
+	noDelete bool       // symulacja braku prawa usuwania wiadomości
 
 	failSend bool // symulacja błędu wysyłki do Telegrama (Send zwraca 0 i błąd)
 }
@@ -63,6 +64,11 @@ func (f *fakeAPI) DeleteMessage(chat, msg int64) error {
 	defer f.mu.Unlock()
 	f.deleted = append(f.deleted, [2]int64{chat, msg})
 	return nil
+}
+func (f *fakeAPI) CanDeleteMessages(chat, user int64) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.noDelete, nil
 }
 func (f *fakeAPI) AnswerCallback(id, text string) error {
 	f.mu.Lock()

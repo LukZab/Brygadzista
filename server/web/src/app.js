@@ -1414,6 +1414,7 @@
             </summary>
             <div class="inst-body">
               <div class="hint" style="margin:0 0 4px;">${hint}</div>
+              ${inst.bot_can_delete === false ? `<div class="hint warn" style="margin:0 0 6px;">⚠️ Bot nie może usuwać wiadomości w tej grupie, więc naciśnięcia przycisków klawiatury zostają w czacie. Ustaw bota jako administratora grupy z prawem „Usuwanie wiadomości”.</div>` : ""}
 
               <section class="isec">
                 <h4>Grupa</h4>

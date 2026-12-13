@@ -190,7 +190,9 @@ func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	}
 	insts := []map[string]any{}
 	for _, st := range b.sortedInstances() {
-		insts = append(insts, instanceView(st))
+		v := instanceView(st)
+		v["bot_can_delete"] = b.botCanDelete(st.GroupID)
+		insts = append(insts, v)
 	}
 	for len(insts) < 3 || (len(insts) < MaxInstances && insts[len(insts)-1]["group_id"].(int64) != 0) {
 		insts = append(insts, instanceView(core.NewInstance(0)))
@@ -665,4 +667,12 @@ func (b *Bot) cfgFields(st *core.Instance) []core.Field {
 	return append(core.SettingsFields(nm(st.U1ID), nm(st.U2ID), st.PromptTime, st.ActiveDaysMask, st.InitialBalance,
 		st.CrewAsks(st.U1ID), st.CrewAsks(st.U2ID), st.CrewDefU1, st.CrewDefU2, st.AskOnHolidays, st.DaysOff, st.BalanceAlert, !st.MonthlyOff),
 		core.Field{Label: "Godzina przypomnień o wydarzeniach", Value: st.EventHM()})
+}
+
+// botCanDelete — czy bot może usuwać wiadomości w grupie: true/false albo nil, gdy jeszcze nie wiadomo.
+func (b *Bot) botCanDelete(group int64) any {
+	if v, ok := b.canDel.Load(group); ok {
+		return v
+	}
+	return nil
 }

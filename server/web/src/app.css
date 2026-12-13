@@ -129,6 +129,7 @@
     .card h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--accent); }
 
     .card .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+    .card .hint.warn { color: var(--warn); }
 
     .card.danger-zone { border-color: rgba(255, 93, 93, 0.45); background: linear-gradient(180deg, rgba(255,93,93,0.06), transparent 60%), var(--card); }
     .card.danger-zone h2::before { background: var(--bad); }

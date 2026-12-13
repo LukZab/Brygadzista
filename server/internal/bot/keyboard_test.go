@@ -73,3 +73,17 @@ func TestNestedKeyboard(t *testing.T) {
 		t.Fatalf("osoba spoza pary nie dodaje wpisów: %q", e.api.lastText())
 	}
 }
+
+// Panel ostrzega, gdy bot nie ma w grupie prawa usuwania wiadomości (po odświeżeniu danych albo nieudanym kasowaniu).
+func TestBotCanDeleteWarning(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.b.RefreshAll()
+	if _, _, body := e.http("GET", "/api/state", nil); !strings.Contains(string(body), `"bot_can_delete":true`) {
+		t.Fatalf("bot z prawem usuwania: %s", body)
+	}
+	e.api.noDelete = true
+	e.b.RefreshAll()
+	if _, _, body := e.http("GET", "/api/state", nil); !strings.Contains(string(body), `"bot_can_delete":false`) {
+		t.Fatalf("bot bez prawa usuwania: %s", body)
+	}
+}

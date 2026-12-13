@@ -39,6 +39,13 @@ func (b *Bot) RefreshAll() {
 			titles[g] = ch.Title
 		}
 	}
+	if botID != 0 {
+		for g := range members {
+			if ok, err := b.api.CanDeleteMessages(g, botID); err == nil {
+				b.canDel.Store(g, ok)
+			}
+		}
+	}
 	names := map[int64]string{}
 	for g, ms := range members {
 		for _, m := range ms {

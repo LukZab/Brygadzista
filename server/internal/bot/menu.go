@@ -154,7 +154,13 @@ func kbLayoutHash(kb tg.ReplyKB) string {
 // deleteMsg kasuje wiadomość, jeśli się da (błąd — np. brak prawa usuwania w grupie — jest bez znaczenia).
 func (b *Bot) deleteMsg(chat, msg int64) {
 	if msg > 0 {
-		_ = b.api.DeleteMessage(chat, msg)
+		if err := b.api.DeleteMessage(chat, msg); err != nil {
+			if _, group := b.inst[chat]; group {
+				b.canDel.Store(chat, false) // brak prawa (albo wiadomość za stara): panel ostrzeże
+			}
+		} else {
+			b.canDel.Store(chat, true)
+		}
 	}
 }
 

@@ -136,6 +136,7 @@
     .card h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--accent); }
 
     .card .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+    .card .hint.warn { color: var(--warn); }
 
     .card.danger-zone { border-color: rgba(255, 93, 93, 0.45); background: linear-gradient(180deg, rgba(255,93,93,0.06), transparent 60%), var(--card); }
     .card.danger-zone h2::before { background: var(--bad); }
@@ -2198,6 +2199,7 @@
             </summary>
             <div class="inst-body">
               <div class="hint" style="margin:0 0 4px;">${hint}</div>
+              ${inst.bot_can_delete === false ? `<div class="hint warn" style="margin:0 0 6px;">⚠️ Bot nie może usuwać wiadomości w tej grupie, więc naciśnięcia przycisków klawiatury zostają w czacie. Ustaw bota jako administratora grupy z prawem „Usuwanie wiadomości”.</div>` : ""}
 
               <section class="isec">
                 <h4>Grupa</h4>
