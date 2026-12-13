@@ -480,7 +480,7 @@ func TestMenuWithoutPairIsShort(t *testing.T) {
 	e.say(bartI, "/id")
 	e.b.SyncCommands()
 	e.say(admin, "/menu")
-	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) != 1 || kb[0][0] != "❓ Pomoc" {
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) != 1 || len(kb[0]) != 2 || kb[0][0] != "📅 Plan dni" || kb[0][1] != "❓ Pomoc" {
 		t.Fatalf("klawiatura bez pary: %v", e.api.last().markup)
 	}
 	e.api.mu.Lock()

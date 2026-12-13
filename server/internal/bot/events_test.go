@@ -217,7 +217,12 @@ func TestPlanDayForPersonOutsidePair(t *testing.T) {
 	if len(e.api.log) != n {
 		t.Fatal("osoba spoza pary nie dostaje bilansu")
 	}
-	e.say(celiI, "/zaplanuj_dzien")
+	// przycisk klawiatury „Plan dni” i jego przyciski działają dla osoby spoza pary
+	e.say(celiI, "📅 Plan dni")
+	if !strings.Contains(e.api.lastText(), "Plan dni — co zrobić") {
+		t.Fatalf("menu planu dla osoby spoza pary: %q", e.api.lastText())
+	}
+	e.clickLast(celiI, "📅 Zaplanuj dzień")
 	if !strings.Contains(e.api.lastText(), "na który dzień") {
 		t.Fatalf("planowanie dla osoby spoza pary: %q", e.api.lastText())
 	}

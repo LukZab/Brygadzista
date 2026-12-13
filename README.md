@@ -333,6 +333,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.9.3
+Klawiatura pod polem wpisywania w grupie bez wybranej pary ma teraz przyciski „📅 Plan dni” (otwiera „Zaplanuj dzień” i „Plan dni”) oraz „❓ Pomoc”; przyciski działają też dla osób spoza pary.
+
 ### 2.9.2
 Przypomnienia o wydarzeniach z planu dni nie zależą od wybranej pary osób: bot wysyła je o godzinie pytania wieczornego w każdej znanej grupie, a panel i bot pozwalają dodawać wydarzenia także w grupie bez pary (komendy `/zaplanuj_dzien` i `/plan_dni` są w menu zawsze).
 
