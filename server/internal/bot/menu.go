@@ -323,6 +323,7 @@ func adminMenu() (string, tg.Inline) {
 	return "🛠 Administracja — co zrobić?", tg.Inline{
 		{btn("📋 Przegląd grup", "a:przeglad_grup"), btn("🔄 Odśwież dane", "a:odswiez_dane")},
 		{btn("⬆️ Aktualizuj", "a:aktualizuj"), btn("🆔 Moje ID", "a:id")},
+		closeRow(),
 	}
 }
 
@@ -450,7 +451,7 @@ func (b *Bot) sendHelp(st *core.Instance) {
 			"Codziennie o " + st.PromptTime + " zapytam, jak minął dzień. Wpis możesz też dodać w każdej chwili. Wystarczy klikać przyciski pod polem wpisywania — komendy są dla zaawansowanych:\n\n"
 	default:
 		intro = "Brygadzista 👷 — dziennik, gdzie pracujecie, i liczenie dni roboczych na budowach.\n" +
-			"Zacznę działać, gdy administrator oznaczy osoby: /wybierz_osoby albo panel WWW.\n\n"
+			"Zacznę działać, gdy administrator oznaczy osoby: /wybierz_osoby albo WebUI.\n\n"
 	}
 	b.sendTemp(st.GroupID, intro+helpCommands(len(st.Participants())), nil)
 }

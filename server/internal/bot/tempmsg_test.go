@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"brygadzista/internal/tg"
 	"strings"
 	"testing"
 	"time"
@@ -150,5 +151,18 @@ func TestNewSiteReplacesPrompt(t *testing.T) {
 	e.clickLast(annaI, "✖ Zamknij")
 	if !wasDeleted(e, last.id) {
 		t.Fatal("potwierdzenie powinno mieć działające „Zamknij”")
+	}
+}
+
+// Czat prywatny administratora: odpowiedź na komendę ma „Zamknij”, który ją kasuje.
+func TestPrivateReplyHasClose(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.b.mu.Lock()
+	e.b.handlePrivate(e.b.cfg.AdminID, "", "/id", "")
+	e.b.mu.Unlock()
+	last := e.api.last()
+	kb, ok := last.markup.(tg.Inline)
+	if !ok || len(kb) != 1 || kb[0][0].Data != "c" {
+		t.Fatalf("brak przycisku Zamknij: %#v", last.markup)
 	}
 }

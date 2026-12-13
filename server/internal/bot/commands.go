@@ -380,6 +380,10 @@ func (b *Bot) adminOverview() string {
 }
 
 func (b *Bot) handlePrivate(from int64, label, cmd, arg string) {
+	// Odpowiedzi bez własnych przycisków mają „✖ Zamknij” (jak w grupach).
+	prev := b.closeChat
+	b.closeChat = from
+	defer func() { b.closeChat = prev }()
 	switch cmd {
 	case "/id":
 		b.send(from, fmt.Sprintf("Twoje ID: %d", from), nil)
@@ -526,8 +530,14 @@ func (b *Bot) handleAdminCallback(cq *tg.CallbackQuery) {
 		b.answer(cq.ID, "")
 		return
 	}
+	if cq.Data == "c" { // „Zamknij” pod odpowiedzią w czacie prywatnym
+		b.answer(cq.ID, "")
+		b.deleteMsg(cq.Message.Chat.ID, cq.Message.MessageID)
+		return
+	}
 	if strings.HasPrefix(cq.Data, "a:") {
 		b.answer(cq.ID, "")
+		b.deleteMsg(cq.Message.Chat.ID, cq.Message.MessageID) // menu znika po wyborze, zostaje odpowiedź
 		b.handlePrivate(cq.From.ID, "", "/"+cq.Data[2:], "")
 		return
 	}

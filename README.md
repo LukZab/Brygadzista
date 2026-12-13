@@ -341,6 +341,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.17.3
+Czat prywatny administratora: odpowiedzi na komendy mają „✖ Zamknij”, menu „🛠 Administracja” znika po wyborze czynności i też ma „Zamknij”. Tekst „panel WWW” → „WebUI”.
+
 ### 2.17.2
 Każda odpowiedź bota na komendę, która nie ma własnych przycisków (lista budów, bilans, wyniki, komunikaty), ma „✖ Zamknij”, który kasuje wiadomość z czatu.
 
