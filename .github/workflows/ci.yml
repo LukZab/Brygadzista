@@ -24,7 +24,11 @@ jobs:
       - name: Vet
         run: cd server && go vet ./...
       - name: Testy
-        run: cd server && go test -race -coverprofile=cover.out ./...
+        run: |
+          cd server
+          go test -race -coverprofile=cover.out ./... > /tmp/test.log 2>&1 || { cat /tmp/test.log; echo "::error::$(grep -v '^20[0-9][0-9]/' /tmp/test.log | grep -E -A6 'FAIL|--- |_test.go:|DATA RACE|panic|^#' | head -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+          cat /tmp/test.log
+          grep coverage /tmp/test.log | sed 's/^/::notice::/'
       - name: Pokrycie
         run: cd server && go tool cover -func=cover.out | tail -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Pomiar TMP
