@@ -88,6 +88,8 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.cmdPlanStart(st, uid)
 	case "/plan_dni":
 		b.cmdPlanList(st)
+	case "/adres_budowy":
+		b.cmdAddrStart(st, uid)
 	case "/nowa_notatka":
 		b.cmdNoteStart(st, uid)
 	case "/notatnik":
@@ -143,6 +145,9 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			for _, s := range st.VisibleSites() {
 				if o == -1 || (o == 0 && s.Shared) || (o > 0 && !s.Shared && s.OwnerID == o) {
 					t += "\n• " + s.Name + noteSiteSuffix(st, s.ID)
+					if s.Addr != "" {
+						t += " — 📍 " + core.AddrLabel(s.Addr) + "\n   " + core.MapsNavURL(s.Addr)
+					}
 					any = true
 				}
 			}
@@ -267,10 +272,10 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string, msgID i
 	}
 	b.sweepTemp(st.GroupID, 0)
 	switch a.step {
-	case awNote, awSettleDays, awNewSite, awEventDate, awEventTitle, awNoteText, awNoteEdit:
+	case awNote, awSettleDays, awNewSite, awEventDate, awEventTitle, awNoteText, awNoteEdit, awAddrText:
 		b.deleteMsg(st.GroupID, msgID) // odpowiedź na pytanie bota nie zostaje w czacie
 	}
-	if b.handlePlanText(st, a, text) || b.handleNoteText(st, a, text) {
+	if b.handlePlanText(st, a, text) || b.handleNoteText(st, a, text) || b.handleAddrText(st, a, text) {
 		return
 	}
 	switch a.step {

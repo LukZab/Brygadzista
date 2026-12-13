@@ -649,6 +649,10 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		b.handlePlanCallback(st, a, cq)
 		return
 	}
+	if strings.HasPrefix(data, "a:") {
+		b.handleAddrCallback(st, a, cq)
+		return
+	}
 	if strings.HasPrefix(data, "t:s:") {
 		b.handleNoteSiteCallback(st, a, cq)
 		return

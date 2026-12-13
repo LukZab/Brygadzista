@@ -81,6 +81,7 @@ type Site struct {
 	OwnerID int64  `json:"owner"`          // właściciel; przy budowie wspólnej: osoba, która ją założyła
 	Shared  bool   `json:"shared"`         // budowa wspólna: widoczna u obu osób, praca na niej nie tworzy długu
 	Pair    string `json:"pair,omitempty"` // klucz pary (numery obu osób) przy budowie wspólnej — idzie za parą między grupami
+	Addr    string `json:"addr,omitempty"` // adres (tekst, współrzędne albo link Google Maps); opcjonalny
 	LastSeq uint32 `json:"seq"`            // ostatnie użycie (sortowanie podpowiedzi)
 }
 

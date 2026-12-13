@@ -251,7 +251,7 @@ func (b *Bot) sendEventReminders(st *core.Instance, today string) {
 			when = "jutro"
 		}
 		// Przypomnienie uznajemy za wysłane dopiero po udanej wysyłce — przy błędzie Telegrama próbujemy przy następnym sprawdzeniu.
-		if b.send(st.GroupID, "📅 Przypomnienie — "+when+":\n"+b.eventLine(st, r.Event), nil) > 0 {
+		if b.send(st.GroupID, "📅 Przypomnienie — "+when+":\n"+b.eventLine(st, r.Event)+b.eventAddrLines(st, r.Event), nil) > 0 {
 			r.MarkReminded()
 			changed = true
 		} else {
@@ -281,7 +281,7 @@ func (b *Bot) eventsDayNote(st *core.Instance, today string) string {
 func planOnly(kind int, cmd, data string, callback bool) bool {
 	if callback {
 		return data == "c" || strings.HasPrefix(data, "v:") || strings.HasPrefix(data, "t:") ||
-			data == "m:zaplanuj_dzien" || data == "m:plan_dni" || data == "m:notatnik" || data == "m:nowa_notatka"
+			data == "m:zaplanuj_dzien" || data == "m:plan_dni" || data == "m:notatnik" || data == "m:nowa_notatka" || data == "m:lista_budow"
 	}
-	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/nowa_notatka" || cmd == "/notatnik" || cmd == "/anuluj")
+	return kind == 1 && (cmd == "/zaplanuj_dzien" || cmd == "/plan_dni" || cmd == "/nowa_notatka" || cmd == "/notatnik" || cmd == "/lista_budow" || cmd == "/anuluj")
 }

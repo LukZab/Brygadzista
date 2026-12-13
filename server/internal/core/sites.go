@@ -257,7 +257,7 @@ func (st *Instance) SearchSitesIn(v SiteView, query string) []*Site {
 	}
 	var out []*Site
 	for _, s := range st.viewSites(v) {
-		if strings.Contains(s.Norm, q) {
+		if strings.Contains(s.Norm, q) || (s.Addr != "" && !IsAddrLink(s.Addr) && strings.Contains(NormalizeName(s.Addr), q)) {
 			out = append(out, s)
 			if len(out) == SearchSitesMax {
 				break

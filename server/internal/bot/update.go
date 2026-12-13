@@ -166,6 +166,12 @@ func (b *Bot) processMessage(msg *tg.Message) {
 			}
 		}
 	}
+	if msg.Location != nil && !fromBot && st != nil && chat.Type != "private" && b.authorized(st, fromID) {
+		if b.handleLocation(st, fromID, msg.Location.Latitude, msg.Location.Longitude) {
+			b.deleteMsg(chat.ID, msg.MessageID)
+		}
+		return
+	}
 	text := strings.TrimSpace(msg.Text)
 	if text == "" || fromBot {
 		return
