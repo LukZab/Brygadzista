@@ -177,6 +177,8 @@
     .day-cell:hover { border-color: rgba(255, 194, 26, 0.6); transform: translateY(-1px); }
     .day-cell.free { background: rgba(255, 93, 93, 0.14); border-color: rgba(255, 93, 93, 0.45); }
     .day-cell.free .day-head, .cal-weekdays div:last-child { color: #ff8a8a; }
+    .day-cell.sat { background: rgba(90, 160, 255, 0.12); border-color: rgba(90, 160, 255, 0.42); }
+    .day-cell.sat .day-head, .cal-weekdays div:nth-child(6) { color: #8ec2ff; }
     .day-holiday { font-size: 0.68rem; color: #ff8a8a; line-height: 1.2; overflow-wrap: anywhere; }
     .day-cell.empty { background: transparent; border-style: dashed; opacity: 0.35; cursor: default; }
     .day-cell.empty:hover { transform: none; border-color: var(--border); }
@@ -914,7 +916,8 @@
         const dayItems = byDate[ymd] || [];
         const isToday = ymd === todayStr ? "today" : "";
         const holiday = holidayNames[ymd] || (daysOff.has(ymd) ? "Dzień wolny" : "");
-        const isFree = holiday || new Date(currentYear, currentMonth, d).getDay() === 0 ? "free" : "";
+        const weekday = new Date(currentYear, currentMonth, d).getDay();
+        const isFree = holiday || weekday === 0 ? "free" : weekday === 6 ? "sat" : "";
 
         const chips = dayItems.map((item) => {
           const cls = [

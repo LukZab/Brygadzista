@@ -322,7 +322,7 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 ## 13. Historia wersji
 
 ### 2.7.0
-Panel: „Osoby i administrator” zaraz pod tokenem bota; zakładka System w kolejności Stan serwera (z Alpine, bazą i dyskiem), Aktualizacje, Kopie zapasowe (pobieranie z listy rozwijanej), Diagnostyka, Dziennik zmian; kalendarz bierze święta z serwera i pokazuje też dni wolne z konfiguracji; wspólne budowy nad kolumnami osób.
+Panel: „Osoby i administrator” zaraz pod tokenem bota; zakładka System w kolejności Stan serwera (z Alpine, bazą i dyskiem), Aktualizacje, Kopie zapasowe (pobieranie z listy rozwijanej), Diagnostyka, Dziennik zmian; kalendarz bierze święta z serwera i pokazuje też dni wolne z konfiguracji; wspólne budowy nad kolumnami osób; soboty w kalendarzu mają własny (niebieski) kolor.
 
 ### 2.6.0
 Kalendarz w panelu: niedziele i święta mają osobny kolor, a święta także nazwę.
