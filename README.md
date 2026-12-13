@@ -338,6 +338,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.12.0
+Klawiatura pod polem bez śmiecenia czatu: naciśnięcie przycisku klawiatury jest kasowane (w grupie bot potrzebuje prawa usuwania wiadomości), a klawiatura grupy odświeża się sama, gdy zmienia się jej układ (jedna wiadomość „🔄 Menu zaktualizowane”, poprzednia kasowana). Czat prywatny osoby innej niż administrator ma menu „/” z `/id` i `/pomoc`. „Dziś bez pracy” zastąpiono wpisem „Dzień wolny” (typ `off`): przycisk pod pytaniem wieczornym i w panelu dopisuje zwykły wpis osoby, która kliknęła (każda odpowiada osobno), bez budowy i bez wpływu na bilans i statystyki; zwykły wpis z tego dnia go zastępuje.
+
 ### 2.11.0
 Tryb jednej osoby: grupa z jedną oznaczoną osobą działa bez rozliczania (wpisy, budowy, statystyki, eksport, wieczorne pytanie i wpis automatyczny, plan dni, notatnik); bilans i rozliczanie włączają się przy dwóch oznaczonych osobach. Bot: `/wybierz_osoby` dopuszcza jedną osobę (przycisk „Gotowe”), menu „/” i klawiatura w trzech stanach (0, 1, 2 osoby), `/nowy_wpis` i `/nowa_budowa` bez pytań o rozliczanie. Panel: w Konfiguracji lista wszystkich znanych osób grupy z oznaczeniem najwyżej dwóch (kolejność osób 1 i 2, przycisk „Zamień”); przy jednej osobie ukryte są bilans, wykres bilansu, wspólne budowy i druga kolumna statystyk, a formularz wpisu ma tylko zwykły wpis. Przejście z 2 na 1 osobę zachowuje dane bilansu (po powrocie tej samej pary bez nowego cyklu).
 
