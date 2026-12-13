@@ -91,7 +91,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/
 1. **Parowanie administratora.** Napisz do bota **prywatnie**: `/start 123456` (kod z końca instalacji, z zakładki *System* w panelu albo z logu `/var/log/brygadzista.log`). Po 5 nieudanych próbach parowanie blokuje się do restartu usługi.
 2. **Dodaj bota do grupy** z osobami, które się rozliczają, i napisz tam `/start` (adopcja grupy przez admina). Grupa pojawi się w panelu.
 3. Niech obie osoby napiszą w grupie cokolwiek (np. `/id`) — bot pozna ich imiona i nazwiska.
-4. Admin wybiera dwie osoby rozliczane: komendą `/wybierz_osoby` w grupie albo w panelu (*Konfiguracja → Grupy i rozliczenia*).
+4. Admin oznacza jedną osobę (praca bez rozliczania) albo dwie (z rozliczaniem): komendą `/wybierz_osoby` w grupie (przycisk „Gotowe” po pierwszej osobie) albo w panelu (*Konfiguracja → Grupy i rozliczenia*).
 5. Gotowe — od tej chwili bot pyta o dzień o ustawionej godzinie (domyślnie 20:00, pn–pt).
 6. Opcjonalnie: bilans początkowy (`/bilans_poczatkowy N` lub panel) i **pracownicy** (włącz `crew_on` w karcie instancji).
 
@@ -102,7 +102,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/LukZab/Brygadzista/main/
 ## 3. Idea i pojęcia
 
 - **Instancja** — jedna grupa Telegrama z jedną parą rozliczanych osób (do 20 instancji). Nazwa instancji = nazwa grupy.
-- **Osoby rozliczane** — dokładnie dwie (`u1`, `u2`). One dodają wpisy i są pytane o dzień. Inni członkowie grupy są ignorowani.
+- **Oznaczone osoby** — jedna albo dwie (`u1`, `u2`; jedyna osoba jest zawsze `u1`). Dodają wpisy i są pytane o dzień; inni członkowie grupy są ignorowani (poza planem dni i notatnikiem). **Jedna osoba**: wpisy, budowy, statystyki, eksport, wieczorne pytanie, plan dni i notatnik działają bez rozliczania. **Dwie osoby** (osoby rozliczane): dodatkowo bilans, rozliczanie, „Razem”, „Sam, dla …” i wspólna budowa.
 - **Administrator** — jedna osoba na całą usługę: dodaje bota do grup, wybiera osoby, ustawia bilans początkowy, może cofać wszystko, aktualizuje system.
 - **Bilans** — dni, które jedna osoba ma do odpracowania dla drugiej. Konwencja: **bilans > 0 ⇒ u1 ma do odpracowania dni dla u2**, bilans < 0 ⇒ odwrotnie. Wyświetlany jako „2 dni do odpracowania — A dla B”.
 - **Budowa** — nazwa miejsca pracy przypisana do osoby; wybiera się ją przy wpisie, służy do statystyk.
@@ -130,6 +130,7 @@ Teksty nie odmieniają imion, więc mają postać „A dla B”, „razem, dla B
 Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bilans −2. Przy `together` do bilansu liczą się pracownicy gościa; ekipa gospodarza (pracuje u siebie) wchodzi tylko do statystyk. Przy `joint` pracownicy obu osób (`crew` — autora wpisu, `crew_host` — drugiej osoby) liczą się tylko do statystyk.
 
 - Bilans jest **przeliczany od zera** po każdej zmianie: start od bilansu początkowego, potem wpisy po kolei; cofnięte wpisy nie liczą się.
+- **Jedna oznaczona osoba**: bilans nie jest liczony (wpisy `together`/`alone`/`joint`, `/bilans`, `/rozlicz`, `/bilans_poczatkowy` i panelowe rozliczenia są wyłączone); wpisy solo, budowy, statystyki i harmonogram działają. `/usun_historie` wymaga zgody tej jednej osoby.
 - **Zmiana pary osób** automatycznie dopisuje rozliczenie („Zmiana osób rozliczanych — nowy cykl”). Sama zamiana kolejności u1/u2 nie zeruje bilansu.
 - **Reguły dnia** (bot i panel działają tak samo, panel dostaje HTTP 409): wpis wspólny (`together` i `joint`) wyklucza inne wpisy tego dnia i pokrywa obie osoby w harmonogramie; każda osoba ma najwyżej jeden wpis dziennie; dozwolone zestawy: wspólny, solo+solo, solo + „sam dla drugiego”. Wpisy automatyczne i cofnięte nie liczą się do konfliktów.
 - `/rozlicz` (na 0 albo X dni) i `/usun_historie` wymagają **zgody obu osób** (15 minut): druga osoba klika „✅ Zgoda” albo wpisuje tę samą komendę.
@@ -172,7 +173,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Pomoc | `/menu` | uprawnieni | klawiatura pod polem wpisywania |
 | Pomoc | `/anuluj` | rozliczani | przerwij bieżący krok (w każdej części menu) |
 | Pomoc | `/id` | wszyscy | ID czatu i znane osoby |
-| Administracja | `/wybierz_osoby` | admin | wybór dwóch osób rozliczanych |
+| Administracja | `/wybierz_osoby` | admin | oznaczenie jednej albo dwóch osób |
 | Administracja | `/bilans_poczatkowy [N]` | admin | pokaż / ustaw bilans początkowy |
 | Administracja | `/odswiez_dane` | admin | odśwież grupy, osoby, zdjęcia z Telegrama (w grupie i prywatnie) |
 | Administracja | `/przeglad_grup` | admin, czat prywatny | przegląd wszystkich grup i bilansów (`/pomoc` prywatnie dodaje listę komend) |
@@ -220,7 +221,7 @@ Dni ustawowo wolne (14 świąt w Polsce, z Wigilią od 2025) są pomijane, chyba
 `http://brygadzista.local` — jeden plik HTML (`server/web/index.html`, bez zewnętrznych bibliotek). Trzy zakładki:
 
 - **Kalendarz** — wybór instancji, bilans cyklu, uczestnicy z awatarami, kalendarz miesiąca z wpisami, okno dnia (dodawanie/edycja/usuwanie wpisów, w tym pracownicy), wydarzenia („📅 Wydarzenie” w oknie „Nowy wpis”, obok „📝 Wpis pracy”: data, nazwa, „Czyj dzień” — dowolna osoba z grupy albo wszyscy — i opcjonalna budowa; podgląd „Przypomnę: …” liczony na serwerze) widoczne w kalendarzu i w oknie dnia jak wpisy, z edycją i usuwaniem, karta „Budowy i dni robocze”: budowy w trzech kolumnach (osoba 1, osoba 2, 🤝 Wspólne), przenoszone między nimi listą „Przenieś do”, oraz statystyki. Panel używa tych samych pojęć co bot: przyciski „➕ Nowy wpis” i „📄 Eksport wpisów (CSV)”; rodzaj wpisu „👥 Razem” (dla kogo), „🔧 Sam, dla …” (👤 siebie, czyli solo, albo druga osoba), „🤝 Wspólna budowa” (kto był: obaj albo jedna osoba; tylko budowy wspólne), a także „⚖️ Rozlicz na 0” i „💸 Rozlicz X dni” (X od 1 do |bilans|; odrabia osoba z długiem, strony ustawia serwer). Pozostałe czynności bota też są w panelu: „🚫 Dziś bez pracy” (jak przycisk z przypomnienia), „🧹 Usuń historię” (jak `/usun_historie`, z potwierdzeniem; w panelu bez zgody drugiej osoby, ogłaszane w grupie i w dzienniku zmian) i „🔁 Jak ostatnio” w oknie nowego wpisu; ostatni wpis i cofnięcie to lista wpisów dnia i status „cofnięty”, wybór osób, bilans początkowy, odświeżanie danych i aktualizacje są w Konfiguracji i Systemie. Statystyki: tydzień (od poniedziałku), miesiąc, kwartał, rok, ostatnie X dni albo cały okres — jak `/statystyki`. Rozliczenia z panelu nie wymagają zgody drugiej osoby (panel działa tylko w sieci lokalnej), ale są ogłaszane w grupie.
-- **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, dwie osoby, bilans początkowy, godzina pytania, dni tygodnia, pracownicy włączani osobno dla każdej osoby i domyślne ekipy, święta, dni wolne, próg bilansu, podsumowanie miesięczne), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
+- **Konfiguracja** — token bota, administrator (tylko odczyt), **Grupy i rozliczenia** (grupa, lista wszystkich znanych osób grupy z oznaczeniem najwyżej dwóch, bilans początkowy, godzina pytania, dni tygodnia, pracownicy włączani osobno dla każdej osoby i domyślne ekipy, święta, dni wolne, próg bilansu, podsumowanie miesięczne), przycisk „Odśwież z Telegramu”, lista rozpoznanych użytkowników.
 - **System** — wersja, adres IP, pamięć procesu, czas, stan bota, kod parowania, **aktualizacje programu i Alpine**, kopie dzienne, diagnostyka, **dziennik zmian**, backup ZIP (pobranie i przywracanie), eksport CSV. Panel jest responsywny (telefon: pasek zakładek na całą szerokość, większe pola i przyciski, okna jako arkusz od dołu, przewijane tabele).
 
 Panel nie wyświetla zapisanego tokena (pokazuje tylko końcówkę, np. `••••ab12`); pole zostaw puste, aby go nie zmieniać. Zmiana tokena w panelu zapisuje go w bazie i restartuje usługę (kilka sekund przerwy).
@@ -329,13 +330,16 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 - Instancje: do 20 (slotów w panelu: min. 3); budowy: 60 na instancję; pracownicy: 0–9 na wpis; bilans początkowy −999…999.
 - Telegram nie pozwala botowi pobrać pełnej listy członków grupy — osoby poznaje się po aktywności.
-- Tylko dwie osoby rozliczane na grupę; para zmienia się nowym cyklem.
+- Najwyżej dwie oznaczone osoby na grupę; zmiana pary zmienia się nowym cyklem. Przy jednej osobie bilans jest ukryty (dane pary zostają i wracają po ponownym oznaczeniu tej samej pary bez nowego cyklu).
 - Instalator i usługa działają na produkcyjnym Proxmoxie; `avahi` (adres `.local`) zależy od multicastu w sieci i bywa niedostępny — wtedy używaj adresu IP.
 - Jeden token bota obsługuje jedną instancję usługi naraz.
 
 ---
 
 ## 13. Historia wersji
+
+### 2.11.0
+Tryb jednej osoby: grupa z jedną oznaczoną osobą działa bez rozliczania (wpisy, budowy, statystyki, eksport, wieczorne pytanie i wpis automatyczny, plan dni, notatnik); bilans i rozliczanie włączają się przy dwóch oznaczonych osobach. Bot: `/wybierz_osoby` dopuszcza jedną osobę (przycisk „Gotowe”), menu „/” i klawiatura w trzech stanach (0, 1, 2 osoby), `/nowy_wpis` i `/nowa_budowa` bez pytań o rozliczanie. Panel: w Konfiguracji lista wszystkich znanych osób grupy z oznaczeniem najwyżej dwóch (kolejność osób 1 i 2, przycisk „Zamień”); przy jednej osobie ukryte są bilans, wykres bilansu, wspólne budowy i druga kolumna statystyk, a formularz wpisu ma tylko zwykły wpis. Przejście z 2 na 1 osobę zachowuje dane bilansu (po powrocie tej samej pary bez nowego cyklu).
 
 ### 2.10.0
 Notatnik: notatki przypięte do budów, które zapisuje każda znana osoba w grupie (także spoza pary). Bot: `/nowa_notatka` i `/notatnik` (przyciski: wykonano, edytuj, usuń; w grupie bez pary przycisk „🗒 Notatnik” na klawiaturze), panel: karta „Notatnik” w zakładce Budowy. „Usuń historię grupy” kasuje też notatki; usunięcie budowy przenosi jej notatki do „Bez budowy”.
