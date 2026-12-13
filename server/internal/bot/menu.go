@@ -54,7 +54,7 @@ var commandTable = []cmdDef{
 	{grpWpisy, "usun_historie", "Usuń wpisy, wydarzenia i notatki grupy (za zgodą)", "", "usuń wpisy, wydarzenia i notatki grupy (zgoda oznaczonych osób)", scopeGroup, 1},
 	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup, 1},
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, 1},
-	{grpBudowy, "lista_budow", "Pokaż listę budów z adresami", "", "lista budów z adresami i linkami do nawigacji (widzi każda osoba w grupie)", scopeGroup | scopeMember, 1},
+	{grpBudowy, "lista_budow", "Pokaż listę budów z adresami", "", "lista budów z adresami (widzi każda osoba w grupie); nawigacja: /nawiguj", scopeGroup | scopeMember, 1},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup, 1},
 	{grpBudowy, "adres_budowy", "Ustaw adres budowy (nawigacja)", "", "ustaw adres budowy; do adresu bot dołącza link do nawigacji w Google Maps (zmienia tylko właściciel)", scopeGroup, 1},
 	{grpBudowy, "nawiguj", "Nawiguj do budowy (Google Maps)", "", "przycisk z linkiem do nawigacji w Google Maps do budowy z adresem (każda osoba w grupie)", scopeGroup | scopeMember, 1},

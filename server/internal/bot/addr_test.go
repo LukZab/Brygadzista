@@ -66,8 +66,8 @@ func TestSiteAddressFlow(t *testing.T) {
 	// adresy i nawigację widzi każda osoba w grupie, także spoza pary
 	site.Addr = "ul. Długa 5, Kraków"
 	e.say(celiI, "/lista_budow")
-	if !strings.Contains(e.api.lastText(), "📍 ul. Długa 5, Kraków") || !strings.Contains(e.api.lastText(), "maps/dir/?api=1&destination=") {
-		t.Fatalf("lista dla osoby spoza pary: %q", e.api.lastText())
+	if !strings.Contains(e.api.lastText(), "📍 ul. Długa 5, Kraków") || strings.Contains(e.api.lastText(), "maps/dir") {
+		t.Fatalf("lista dla osoby spoza pary (adres bez linku): %q", e.api.lastText())
 	}
 
 	// /nawiguj: jedna budowa z adresem — sam link, kilka — przyciski z linkami
