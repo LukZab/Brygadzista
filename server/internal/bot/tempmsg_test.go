@@ -89,15 +89,23 @@ func TestAutoEntryIsDayOff(t *testing.T) {
 	}
 }
 
-// Wiadomość niosąca klawiaturę podmenu (pozycja w menu) znika od razu.
-func TestSubmenuMessageDeleted(t *testing.T) {
+// Wiadomość niosąca klawiaturę podmenu zostaje, dopóki nie zastąpi jej następna (inaczej klient gubi klawiaturę).
+func TestSubmenuMessageKeptUntilNext(t *testing.T) {
 	e, _ := soloEnv(t)
 	e.say(annaI, "📝 Wpisy")
 	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 {
 		t.Fatalf("podmenu: %#v", e.api.last().markup)
 	}
-	if !wasDeleted(e, e.api.last().id) {
-		t.Fatal("wiadomość z klawiaturą podmenu powinna zostać skasowana")
+	first := e.api.last().id
+	if wasDeleted(e, first) {
+		t.Fatal("bieżąca wiadomość z klawiaturą nie może zostać skasowana")
+	}
+	e.say(annaI, kbBack)
+	if !wasDeleted(e, first) {
+		t.Fatal("poprzednia wiadomość z klawiaturą powinna zostać skasowana")
+	}
+	if wasDeleted(e, e.api.last().id) {
+		t.Fatal("bieżąca wiadomość z klawiaturą nie może zostać skasowana")
 	}
 }
 

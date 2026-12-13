@@ -391,10 +391,9 @@ func (b *Bot) swapMenuMsg(chat, mid int64) {
 		return
 	}
 	b.deleteMsg(chat, b.kbMsg[chat])
-	delete(b.kbMsg, chat)
-	// Klawiatura pod polem zostaje po skasowaniu wiadomości, która ją ustawiła, więc wiadomość znika od razu
-	// (Telegram nie pozwala zmienić klawiatury bez wiadomości).
-	b.deleteMsg(chat, mid)
+	// Bieżącej wiadomości nie kasujemy od razu: klient Telegrama potrafi razem z nią zgubić klawiaturę
+	// (pierwsze naciśnięcie przycisku nie otwierało podmenu). Znika przy następnej zamianie.
+	b.kbMsg[chat] = mid
 }
 
 // menuAction wykonuje czynność z menu grupy: dane jak w przyciskach „m:<komenda>” i „s:<okres>”.
