@@ -178,6 +178,9 @@
     .day-cell.off { background: rgba(255, 122, 147, 0.07); border-color: rgba(255, 122, 147, 0.35); }
     .day-cell.off .day-head > span:first-child { color: #ff7a93; }
     .day-cell.off:hover { border-color: rgba(255, 122, 147, 0.8); }
+    .day-cell.sat { background: rgba(110, 168, 255, 0.10); border-color: rgba(110, 168, 255, 0.40); }
+    .day-cell.sat .day-head { color: #8db8ff; }
+    .cal-weekdays div:nth-child(6) { color: #8db8ff; }
     .day-holiday { font-size: 0.66rem; line-height: 1.15; color: #ff7a93; font-weight: 700; }
     .cal-weekdays div.off { color: #ff7a93; }
     .day-cell:hover { border-color: rgba(255, 194, 26, 0.6); transform: translateY(-1px); }
@@ -923,7 +926,8 @@
         const dayItems = byDate[ymd] || [];
         const isToday = ymd === todayStr ? "today" : "";
         const holiday = holidayNames[ymd] || (daysOff.has(ymd) ? "Dzień wolny" : "");
-        const isFree = holiday || new Date(currentYear, currentMonth, d).getDay() === 0 ? "free" : "";
+        const wd = new Date(currentYear, currentMonth, d).getDay();
+        const isFree = holiday || wd === 0 ? "free" : (wd === 6 ? "sat" : ""); // niedziela i święta: czerwone, sobota: niebieska
 
         const chips = dayItems.map((item) => {
           const cls = [
