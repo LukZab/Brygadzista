@@ -74,7 +74,6 @@
     }
 
     .brand .title { font-weight: 800; font-size: 1.15rem; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.1; }
-    .brand .tagline { font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; }
 
     .brand span.badge {
       font-size: 0.7rem;
@@ -353,7 +352,6 @@
       .day-cell .entry-chip { font-size: 0; padding: 0; height: 6px; min-height: 0; margin-top: 3px; overflow: hidden; }
     }
     @media (max-width: 420px) {
-      .brand .tagline { display: none; }
       .day-cell { min-height: 54px; font-size: 0.68rem; }
       .cal-weekdays { font-size: 0.64rem; }
     }
@@ -367,8 +365,18 @@
     .fold > summary::before { content: "▸ "; color: var(--muted); }
     .fold[open] > summary::before { content: "▾ "; }
     .fold[open] > summary { margin-bottom: 10px; }
-    .hint-top { margin: -4px 0 12px; }
-    .row-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .hint-top { margin: -4px 0 12px !important; }
+    .row-wrap { display: flex !important; gap: 8px !important; flex-wrap: wrap !important; align-items: center !important; }
+
+    .m0 { margin: 0 !important; } .my-6 { margin: 6px 0 !important; } .mt-6 { margin-top: 6px !important; } .mt-10 { margin: 10px 0 0 !important; } .mt-12 { margin-top: 12px !important; } .mt-18 { margin-top: 18px !important; }
+    .mb-6 { margin-bottom: 6px !important; } .mb-8 { margin-bottom: 8px !important; } .mb-10 { margin-bottom: 10px !important; } .mb-12 { margin-bottom: 12px !important; } .mb-14 { margin-bottom: 14px !important; }
+    .w-auto { width: auto !important; } .minw-130 { min-width: 130px !important; } .minw-180 { min-width: 180px !important; } .minw-200 { min-width: 200px !important; } .minw-210 { min-width: 210px !important; } .minw-240 { min-width: 240px !important; } .minw-300 { min-width: 300px !important; }
+    .maxw-220 { max-width: 220px !important; } .maxw-440 { max-width: 440px !important; } .ta-center { text-align: center !important; } .jc-center { justify-content: center !important; } .wrap { flex-wrap: wrap !important; }
+    .fs-095 { font-size: 0.95rem !important; } .fs-098 { font-size: 0.98rem !important; } .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; } .bar-pad { padding: 12px 16px !important; }
+    .hint-top10 { margin: -4px 0 10px !important; } .confirm-text { margin: 0 0 16px !important; line-height: 1.45 !important; } .confirm-input { margin: -6px 0 16px !important; }
+    .pre-hint { white-space: pre-wrap !important; }
+    .kpi .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; }
+    .card .hint.hint-top10 { margin: -4px 0 10px !important; } .card .hint.my-6 { margin: 6px 0 !important; } .card .hint.mt-6 { margin-top: 6px !important; }
   </style>
 </head>
 <body>
@@ -377,7 +385,6 @@
       <div class="logo" id="brandLogo">👷</div>
       <div>
         <div class="title">Brygadzista</div>
-        <div class="tagline">rachmistrz waszych dni roboczych</div>
       </div>
       <span class="badge" id="brandBot">bot offline</span>
     </div>
@@ -393,12 +400,12 @@
   <button type="button" id="fab" class="primary fab" onclick="openNewEntryModal()" aria-label="Nowy wpis" title="Nowy wpis">＋</button>
 
   <main>
-    <div class="card" id="instBar" style="margin-bottom:14px;padding:12px 16px;">
-      <div class="toolbar" style="margin:0;">
+    <div class="card mb-14 bar-pad" id="instBar">
+      <div class="toolbar m0">
         <div class="toolbar-group">
-          <label for="instanceSelect" style="margin:0;">Grupa</label>
+          <label for="instanceSelect" class="m0">Grupa</label>
           <span id="instAvatar" style="display:inline-flex;"></span>
-          <select id="instanceSelect" style="width:auto; min-width:210px;" onchange="onInstanceChanged()"></select>
+          <select id="instanceSelect" class="w-auto minw-210" onchange="onInstanceChanged()"></select>
           <button type="button" class="primary bar-new" onclick="openNewEntryModal()">➕ Nowy wpis</button>
         </div>
       </div>
@@ -413,7 +420,7 @@
 
           <div class="toolbar-group">
             <button type="button" onclick="changeMonth(-1)">&lt; Poprzedni</button>
-            <strong id="monthLabel" style="min-width:130px; text-align:center;">-</strong>
+            <strong id="monthLabel" class="minw-130 ta-center">-</strong>
             <button type="button" onclick="changeMonth(1)">Następny &gt;</button>
           </div>
         </div>
@@ -421,7 +428,7 @@
         <div class="kpi-strip">
           <div class="kpi">
             <div class="k-label">Bilans cyklu (od ostatniego 0)</div>
-            <div class="k-val" id="kpiBalance" style="font-size:2.6rem;line-height:1.1;">0</div>
+            <div class="k-val kpi-big" id="kpiBalance">0</div>
             <div class="k-sub" id="kpiBalanceDir">-</div>
           </div>
           <div class="kpi">
@@ -430,11 +437,11 @@
           </div>
           <div class="kpi">
             <div class="k-label">Uczestnicy grupy</div>
-            <div class="k-val" id="kpiUsers" style="font-size:0.98rem;justify-content:center;">-</div>
+            <div class="k-val fs-098 jc-center" id="kpiUsers">-</div>
           </div>
           <div class="kpi">
             <div class="k-label">Harmonogram</div>
-            <div class="k-val" id="kpiSchedule" style="font-size:0.98rem;">-</div>
+            <div class="k-val fs-098" id="kpiSchedule">-</div>
           </div>
         </div>
 
@@ -454,13 +461,13 @@
 
     <section id="viewStats" class="hidden">
       <div class="card">
-        <div style="margin-bottom:10px;"><button type="button" onclick="exportSelectedInstanceCsv()">📄 Eksport wpisów (CSV)</button></div>
+        <div class="mb-10"><button type="button" onclick="exportSelectedInstanceCsv()">📄 Eksport wpisów (CSV)</button></div>
         <div id="statsBox"></div>
       </div>
-      <div class="card" style="margin-top:18px;">
+      <div class="card mt-18">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <h2 style="margin:0;">Wykresy</h2>
-          <select id="chartRange" style="width:auto;" onchange="renderCharts()">
+          <h2 class="m0">Wykresy</h2>
+          <select id="chartRange" class="w-auto" onchange="renderCharts()">
             <option value="12w">Ostatnie 12 tygodni</option>
             <option value="12m">Ostatnie 12 miesięcy</option>
             <option value="all">Cały okres</option>
@@ -487,14 +494,14 @@
       <div class="card">
         <h2>Osoby i administrator</h2>
         <div class="hint hint-top">Imię, nazwisko i zdjęcie profilowe bot pobiera sam z Telegramu.</div>
-        <div id="adminHint" class="hint" style="margin:0 0 10px;"></div>
-        <div class="field" id="adminChangeRow" style="margin-bottom:14px;">
+        <div id="adminHint" class="hint mb-10"></div>
+        <div class="field mb-14" id="adminChangeRow">
           <label for="adminSelect">Administrator</label>
           <div class="row-wrap">
-            <select id="adminSelect" style="width:auto;min-width:240px;"></select>
+            <select id="adminSelect" class="w-auto minw-240"></select>
             <button type="button" id="adminChangeBtn" onclick="changeAdmin()">Ustaw jako administratora</button>
           </div>
-          <div class="hint" style="margin-top:6px;">Nowy administrator musi mieć otwarty prywatny czat z botem (wystarczy wysłać mu /start). Bot wyśle mu wiadomość i dopiero wtedy zmieni administratora; poprzedni dostanie informację.</div>
+          <div class="hint mt-6">Nowy administrator musi mieć otwarty prywatny czat z botem (wystarczy wysłać mu /start). Bot wyśle mu wiadomość i dopiero wtedy zmieni administratora; poprzedni dostanie informację.</div>
         </div>
         <div id="usersPoolList" style="display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(340px,1fr));"></div>
       </div>
@@ -506,13 +513,16 @@
         </div>
         <div class="hint hint-top">Dodaj bota do grupy na Telegramie i napisz tam <b>/start</b> — grupa pojawi się tu sama. W każdej grupie wskaż dwie osoby, które się rozliczają.</div>
         <div id="instancesEditor"></div>
-        <div id="instancesHint" class="hint" style="margin:12px 0 0;"></div>
+        <div id="instancesHint" class="hint mt-12"></div>
       </div>
 
       <div class="card" id="dangerCard">
         <h2>Strefa ryzyka</h2>
-        <div class="hint hint-top">Dotyczy grupy wybranej wcześniej na zakładkach Kalendarz, Budowy i Statystyki. Usuwa wszystkie jej wpisy i zaczyna nowy cykl od dziś. Przed tym pobierz kopię zapasową w zakładce System.</div>
-        <button type="button" onclick="clearHistory()">🧹 Usuń historię grupy</button>
+        <div class="hint hint-top">Usuwa wszystko, co dotyczy wybranej grupy: wpisy pracy i wydarzenia. Bilans wraca do 0, a nowy cykl zaczyna się od dziś. Przed tym pobierz kopię zapasową w zakładce System.</div>
+        <div class="row-wrap">
+          <select id="clearGroup" class="w-auto minw-240" aria-label="Grupa do wyczyszczenia"></select>
+          <button type="button" class="danger" onclick="clearHistory()">🧹 Usuń historię grupy</button>
+        </div>
       </div>
 
       <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -533,7 +543,7 @@
             <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
           </div>
           <div id="dgInfo" style="font-size:0.88rem; display:grid; gap:7px; margin-top:7px;"></div>
-          <div style="margin-top:12px;"><button type="button" onclick="refreshDiagnostics(false)">Odśwież</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
+          <div class="mt-12"><button type="button" onclick="refreshDiagnostics(false)">Odśwież</button> <span class="hint">auto-odświeżanie co 10 s</span></div>
         </div>
 
 
@@ -543,7 +553,7 @@
         <div style="display:grid;gap:12px;font-size:0.88rem;">
           <div>
             <div><strong>Brygadzista:</strong> <span id="updAppText">-</span></div>
-            <div id="updNotes" class="hint" style="white-space:pre-wrap;margin:6px 0;"></div>
+            <div id="updNotes" class="hint pre-hint my-6"></div>
             <button type="button" class="primary" id="updAppBtn" style="display:none;" onclick="applyUpdate('app')">Zainstaluj nową wersję</button>
           </div>
           <div>
@@ -566,17 +576,17 @@
           <button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz kopię (ZIP)</button>
           <button type="button" onclick="runBackupNow()">Zapisz kopię na serwerze teraz</button>
         </div>
-        <div id="bkLast" class="hint" style="margin:6px 0;"></div>
-        <div class="field" style="margin:0 0 12px;">
+        <div id="bkLast" class="hint my-6"></div>
+        <div class="field mb-12">
           <label for="bkSelect">Kopie zapisane na serwerze</label>
           <div class="row-wrap">
-            <select id="bkSelect" style="width:auto;min-width:300px;"></select>
+            <select id="bkSelect" class="w-auto minw-300"></select>
             <button type="button" onclick="downloadSelectedBackup()">⬇ Pobierz wybraną</button>
           </div>
         </div>
         <label class="check"><input type="checkbox" id="bkDaily" /> Wykonuj kopię codziennie</label>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0 14px;">
-          <div class="field" style="margin:0;max-width:220px;">
+          <div class="field m0 maxw-220">
             <label for="bkKeep">Przechowuj (dni)</label>
             <input type="number" id="bkKeep" min="1" max="3650" step="1" value="60" />
           </div>
@@ -584,7 +594,7 @@
         </div>
         <details>
           <summary style="cursor:pointer;">Przywróć z kopii ZIP</summary>
-          <div class="field" style="margin:10px 0 0;">
+          <div class="field mt-10">
             <label for="restoreZipFile">Przywróć wszystko z kopii ZIP (konfiguracja + grupy); obecne dane zostaną nadpisane</label>
             <div class="row-wrap"><input type="file" id="restoreZipFile" accept=".zip,application/zip" style="flex:1;min-width:220px;" /><button type="button" class="primary" onclick="restoreFromZip()">Przywróć z ZIP</button></div>
           </div>
@@ -593,23 +603,23 @@
 
       <details class="card fold" id="diagCard">
         <summary class="fold-title">Diagnostyka</summary>
-        <div class="hint" style="margin:0 0 6px;">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
+        <div class="hint mb-6">Ostatnie linie logu usługi (token bota jest ukrywany):</div>
         <pre id="dgLog" class="hint" style="white-space:pre-wrap;margin:0 0 10px;max-height:300px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.76rem;"></pre>
         <button type="button" onclick="loadDiag(true)">Odśwież log</button>
       </details>
 
       <details class="card fold" id="auditCard">
         <summary class="fold-title">Dziennik zmian</summary>
-        <div class="hint" style="margin:-4px 0 10px;">Kto i kiedy zmienił wpisy, rozliczenia i ustawienia (z panelu i z Telegramu). Przechowywane ostatnie 5000 pozycji; najnowsze są na dole.</div>
-        <div class="toolbar-group" style="margin-bottom:10px;flex-wrap:wrap;">
-          <select id="auditGroup" style="width:auto;min-width:200px;" onchange="loadAudit(true)"></select>
-          <select id="auditSrc" style="width:auto;" onchange="renderAudit()"><option value="">Panel i Telegram</option><option value="panel">Tylko panel</option><option value="telegram">Tylko Telegram</option></select>
-          <input type="search" id="auditQ" placeholder="Szukaj w dzienniku…" style="width:auto;min-width:180px;" oninput="renderAudit()" />
+        <div class="hint hint-top10">Kto i kiedy zmienił wpisy, rozliczenia i ustawienia (z panelu i z Telegramu). Przechowywane ostatnie 5000 pozycji; najnowsze są na dole.</div>
+        <div class="toolbar-group mb-10 wrap">
+          <select id="auditGroup" class="w-auto minw-200" onchange="loadAudit(true)"></select>
+          <select id="auditSrc" class="w-auto" onchange="renderAudit()"><option value="">Panel i Telegram</option><option value="panel">Tylko panel</option><option value="telegram">Tylko Telegram</option></select>
+          <input type="search" id="auditQ" placeholder="Szukaj w dzienniku…" class="w-auto minw-180" oninput="renderAudit()" />
           <button type="button" onclick="loadAudit(true)">Odśwież</button>
           <button type="button" onclick="exportAudit('csv')">⬇ CSV</button>
           <button type="button" onclick="exportAudit('txt')">⬇ TXT</button>
         </div>
-        <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;"><span id="auditCount" class="hint" style="margin:0;"></span><button type="button" id="auditMore" class="ghost" onclick="loadAuditMore()" style="display:none;">Wczytaj starsze</button></div>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;"><span id="auditCount" class="hint m0"></span><button type="button" id="auditMore" class="ghost" onclick="loadAuditMore()" style="display:none;">Wczytaj starsze</button></div>
         <div id="auditRows" style="display:grid;gap:6px;font-size:0.82rem;min-width:0;max-height:420px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:8px;"></div>
       </details>
 
@@ -617,9 +627,9 @@
   </main>
 
   <div id="confirmBackdrop" class="modal-backdrop hidden" style="z-index:80;" onclick="if (event.target === this) closeConfirm(false)">
-    <div class="modal" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="confirmText">
-      <div id="confirmText" style="margin:0 0 16px;line-height:1.45;"></div>
-      <input type="text" id="confirmInput" class="hidden" maxlength="100" style="margin:-6px 0 16px;" onkeydown="if (event.key === 'Enter') closeConfirm(true)" />
+    <div class="modal maxw-440" role="dialog" aria-modal="true" aria-labelledby="confirmText">
+      <div id="confirmText" class="confirm-text"></div>
+      <input type="text" id="confirmInput" class="hidden confirm-input" maxlength="100" onkeydown="if (event.key === 'Enter') closeConfirm(true)" />
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
         <button type="button" class="ghost" id="confirmCancel" onclick="closeConfirm(false)">Anuluj</button>
         <button type="button" class="primary" id="confirmOk" onclick="closeConfirm(true)">OK</button>
@@ -630,7 +640,7 @@
   <div id="entryModalBackdrop" class="modal-backdrop hidden">
     <div class="modal">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2 id="modalTitle" style="margin:0;">Wpisy dnia</h2>
+        <h2 id="modalTitle" class="m0">Wpisy dnia</h2>
         <button type="button" onclick="closeEntryModal()">Zamknij</button>
       </div>
 
@@ -639,7 +649,7 @@
       <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;" />
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;">
-        <h3 id="formEntryHeading" style="margin:0; font-size:0.95rem;">Nowy wpis</h3>
+        <h3 id="formEntryHeading" class="m0 fs-095">Nowy wpis</h3>
         <button type="button" class="ghost" id="repeatLastBtn" onclick="repeatLastEntry()" title="Wypełnij formularz jak ostatni wpis wybranej osoby">🔁 Jak ostatnio</button>
       </div>
       <input type="hidden" id="editEntryId" />
@@ -670,7 +680,7 @@
           <div class="field"><label for="planPerson">Czyj dzień (kogo dotyczy)</label><select id="planPerson"></select></div>
           <div class="field"><label for="planSite">Budowa</label><select id="planSite"></select></div>
         </div>
-        <div class="hint" id="planPreview" style="margin-bottom:8px;"></div>
+        <div class="hint mb-8" id="planPreview"></div>
       </div>
 
       <div id="workBlock">
@@ -1594,11 +1604,11 @@
       `).join("");
     }
 
-    async function postAction(path, okMsg) {
-      const inst = getActiveInstance();
-      if (!inst) return;
+    async function postAction(path, okMsg, groupId) {
+      const gid = groupId !== undefined ? Number(groupId) : Number((getActiveInstance() || {}).group_id || 0);
+      if (!gid) return;
       try {
-        const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id) }) });
+        const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: gid }) });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.err || "Błąd");
         await loadState("data").catch(() => {});
@@ -1612,8 +1622,22 @@
       if (await askConfirm("Dziś bez pracy: bot nie będzie przypominał ani dopisywał wpisu automatycznego na dziś. Kontynuować?", "Dziś bez pracy")) postAction("/api/day/skip", "Ok, dziś bez przypomnień");
     }
 
+    // Lista grup przy przycisku „Usuń historię grupy”; domyślnie grupa wybrana wcześniej w pasku.
+    function fillClearGroupSelect() {
+      const sel = document.getElementById("clearGroup");
+      if (!sel) return;
+      const gi = (appState.instances || []).filter((i) => i.group_id);
+      const keep = sel.value || String((getActiveInstance() || {}).group_id || "");
+      sel.innerHTML = gi.map((i) => `<option value="${i.group_id}">${escapeHtml(groupTitleById(i.group_id) || i.name || String(i.group_id))}</option>`).join("");
+      if (gi.some((i) => String(i.group_id) === keep)) sel.value = keep;
+    }
+
     async function clearHistory() {
-      if (await askConfirm("Usunąć WSZYSTKIE wpisy grupy „" + (groupTitleById((getActiveInstance() || {}).group_id) || (getActiveInstance() || {}).name || "wybranej") + "” i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
+      const sel = document.getElementById("clearGroup");
+      const gid = Number(sel.value || 0);
+      if (!gid) { showToast("Wybierz grupę"); return; }
+      const name = sel.options[sel.selectedIndex].text;
+      if (await askConfirm(`Usunąć WSZYSTKO z grupy „${name}”: wpisy pracy i wydarzenia, bilans wróci do 0, a nowy cykl zacznie się od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).`, "Usuń historię", true)) postAction("/api/history/clear", "Historia grupy usunięta", gid);
     }
 
     // „🔁 Jak ostatnio”: wypełnia formularz nowego wpisu parametrami ostatniego aktywnego wpisu wybranej osoby (data bez zmian).
@@ -1768,6 +1792,7 @@
       document.getElementById("tgToken").value = "";
       document.getElementById("tgToken").placeholder = appState.tg_token_hint ? `${appState.tg_token_hint} (zapisany — wpisz nowy, aby zmienić)` : "123456789:AA...";
       renderAdminCard();
+      fillClearGroupSelect();
       {
         const code = (appState.diag || {}).pair_code;
         const hint = document.getElementById("adminHint");

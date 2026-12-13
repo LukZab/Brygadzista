@@ -67,7 +67,6 @@
     }
 
     .brand .title { font-weight: 800; font-size: 1.15rem; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.1; }
-    .brand .tagline { font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; }
 
     .brand span.badge {
       font-size: 0.7rem;
@@ -346,7 +345,6 @@
       .day-cell .entry-chip { font-size: 0; padding: 0; height: 6px; min-height: 0; margin-top: 3px; overflow: hidden; }
     }
     @media (max-width: 420px) {
-      .brand .tagline { display: none; }
       .day-cell { min-height: 54px; font-size: 0.68rem; }
       .cal-weekdays { font-size: 0.64rem; }
     }
@@ -360,5 +358,15 @@
     .fold > summary::before { content: "▸ "; color: var(--muted); }
     .fold[open] > summary::before { content: "▾ "; }
     .fold[open] > summary { margin-bottom: 10px; }
-    .hint-top { margin: -4px 0 12px; }
-    .row-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .hint-top { margin: -4px 0 12px !important; }
+    .row-wrap { display: flex !important; gap: 8px !important; flex-wrap: wrap !important; align-items: center !important; }
+
+    .m0 { margin: 0 !important; } .my-6 { margin: 6px 0 !important; } .mt-6 { margin-top: 6px !important; } .mt-10 { margin: 10px 0 0 !important; } .mt-12 { margin-top: 12px !important; } .mt-18 { margin-top: 18px !important; }
+    .mb-6 { margin-bottom: 6px !important; } .mb-8 { margin-bottom: 8px !important; } .mb-10 { margin-bottom: 10px !important; } .mb-12 { margin-bottom: 12px !important; } .mb-14 { margin-bottom: 14px !important; }
+    .w-auto { width: auto !important; } .minw-130 { min-width: 130px !important; } .minw-180 { min-width: 180px !important; } .minw-200 { min-width: 200px !important; } .minw-210 { min-width: 210px !important; } .minw-240 { min-width: 240px !important; } .minw-300 { min-width: 300px !important; }
+    .maxw-220 { max-width: 220px !important; } .maxw-440 { max-width: 440px !important; } .ta-center { text-align: center !important; } .jc-center { justify-content: center !important; } .wrap { flex-wrap: wrap !important; }
+    .fs-095 { font-size: 0.95rem !important; } .fs-098 { font-size: 0.98rem !important; } .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; } .bar-pad { padding: 12px 16px !important; }
+    .hint-top10 { margin: -4px 0 10px !important; } .confirm-text { margin: 0 0 16px !important; line-height: 1.45 !important; } .confirm-input { margin: -6px 0 16px !important; }
+    .pre-hint { white-space: pre-wrap !important; }
+    .kpi .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; }
+    .card .hint.hint-top10 { margin: -4px 0 10px !important; } .card .hint.my-6 { margin: 6px 0 !important; } .card .hint.mt-6 { margin-top: 6px !important; }

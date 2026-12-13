@@ -333,6 +333,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.9.6
+„Usuń historię grupy” usuwa teraz wszystko z grupy: wpisy pracy i wydarzenia z planu dni (bilans wraca do 0, nowy cykl od dziś); działa tak samo w panelu i w bocie (`/usun_historie`). W panelu grupę wybiera się z listy obok przycisku w nowej karcie „Strefa ryzyka” (Konfiguracja). Style inline panelu przeniesione do klas CSS; z nagłówka panelu usunięto podtytuł.
+
 ### 2.9.5
 Porządki w panelu WWW: jedno nazewnictwo („grupa” zamiast „instancja”, „dni robocze”, „kopia zapasowa”), czytelniejsze komunikaty błędów, krótsza informacja o przypomnieniach przy planowaniu wydarzenia. Układ: „Usuń historię” w nowej karcie „Strefa ryzyka” w Konfiguracji, eksport CSV w Statystykach, zwijane karty Kopie zapasowe / Diagnostyka / Dziennik zmian w System, okienko zamiast `prompt()` przy zmianie nazwy budowy, lepszy widok na telefonie (zakładki, kafelki, kalendarz). Test `TestPanelTexts` pilnuje zakazanych określeń w tekstach panelu.
 

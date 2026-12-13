@@ -864,11 +864,11 @@
       `).join("");
     }
 
-    async function postAction(path, okMsg) {
-      const inst = getActiveInstance();
-      if (!inst) return;
+    async function postAction(path, okMsg, groupId) {
+      const gid = groupId !== undefined ? Number(groupId) : Number((getActiveInstance() || {}).group_id || 0);
+      if (!gid) return;
       try {
-        const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id) }) });
+        const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: gid }) });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.err || "Błąd");
         await loadState("data").catch(() => {});
@@ -882,8 +882,22 @@
       if (await askConfirm("Dziś bez pracy: bot nie będzie przypominał ani dopisywał wpisu automatycznego na dziś. Kontynuować?", "Dziś bez pracy")) postAction("/api/day/skip", "Ok, dziś bez przypomnień");
     }
 
+    // Lista grup przy przycisku „Usuń historię grupy”; domyślnie grupa wybrana wcześniej w pasku.
+    function fillClearGroupSelect() {
+      const sel = document.getElementById("clearGroup");
+      if (!sel) return;
+      const gi = (appState.instances || []).filter((i) => i.group_id);
+      const keep = sel.value || String((getActiveInstance() || {}).group_id || "");
+      sel.innerHTML = gi.map((i) => `<option value="${i.group_id}">${escapeHtml(groupTitleById(i.group_id) || i.name || String(i.group_id))}</option>`).join("");
+      if (gi.some((i) => String(i.group_id) === keep)) sel.value = keep;
+    }
+
     async function clearHistory() {
-      if (await askConfirm("Usunąć WSZYSTKIE wpisy grupy „" + (groupTitleById((getActiveInstance() || {}).group_id) || (getActiveInstance() || {}).name || "wybranej") + "” i zacząć nowy cykl od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).", "Usuń historię", true)) postAction("/api/history/clear", "Historia usunięta");
+      const sel = document.getElementById("clearGroup");
+      const gid = Number(sel.value || 0);
+      if (!gid) { showToast("Wybierz grupę"); return; }
+      const name = sel.options[sel.selectedIndex].text;
+      if (await askConfirm(`Usunąć WSZYSTKO z grupy „${name}”: wpisy pracy i wydarzenia, bilans wróci do 0, a nowy cykl zacznie się od dziś? Tego nie da się cofnąć (kopię zapasową pobierzesz w zakładce System).`, "Usuń historię", true)) postAction("/api/history/clear", "Historia grupy usunięta", gid);
     }
 
     // „🔁 Jak ostatnio”: wypełnia formularz nowego wpisu parametrami ostatniego aktywnego wpisu wybranej osoby (data bez zmian).
@@ -1038,6 +1052,7 @@
       document.getElementById("tgToken").value = "";
       document.getElementById("tgToken").placeholder = appState.tg_token_hint ? `${appState.tg_token_hint} (zapisany — wpisz nowy, aby zmienić)` : "123456789:AA...";
       renderAdminCard();
+      fillClearGroupSelect();
       {
         const code = (appState.diag || {}).pair_code;
         const hint = document.getElementById("adminHint");
