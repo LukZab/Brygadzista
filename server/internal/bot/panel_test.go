@@ -63,7 +63,10 @@ func TestSetAdmin(t *testing.T) {
 	if _, ok := got[1].markup.(tg.RemoveKB); !ok {
 		t.Error("poprzedni administrator traci przyciski")
 	}
-	if menu := e.api.menus["chat:1553963002:0"]; len(menu) != 1 {
+	e.api.mu.Lock() // parowanie ustawia menu w osobnej gorutynie
+	menu := e.api.menus["chat:1553963002:0"]
+	e.api.mu.Unlock()
+	if len(menu) != 1 {
 		t.Errorf("menu poprzedniego administratora: %v", menu)
 	}
 	rows, _ := e.b.store.ListAudit(0, 1)
