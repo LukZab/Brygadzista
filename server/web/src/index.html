@@ -14,7 +14,7 @@
       <div class="logo" id="brandLogo">👷</div>
       <div>
         <div class="title">Brygadzista</div>
-        <div class="tagline">rachmistrz waszych dniówek</div>
+        <div class="tagline">rachmistrz waszych dni roboczych</div>
       </div>
       <span class="badge" id="brandBot">bot offline</span>
     </div>
@@ -33,7 +33,7 @@
     <div class="card" id="instBar" style="margin-bottom:14px;padding:12px 16px;">
       <div class="toolbar" style="margin:0;">
         <div class="toolbar-group">
-          <label for="instanceSelect" style="margin:0;">Instancja</label>
+          <label for="instanceSelect" style="margin:0;">Grupa</label>
           <span id="instAvatar" style="display:inline-flex;"></span>
           <select id="instanceSelect" style="width:auto; min-width:210px;" onchange="onInstanceChanged()"></select>
           <button type="button" class="primary" onclick="openNewEntryModal()">➕ Nowy wpis</button>
@@ -68,7 +68,7 @@
             <div class="k-val" id="kpiCycleStart">-</div>
           </div>
           <div class="kpi">
-            <div class="k-label">Uczestnicy instancji</div>
+            <div class="k-label">Uczestnicy grupy</div>
             <div class="k-val" id="kpiUsers" style="font-size:0.98rem;justify-content:center;">-</div>
           </div>
           <div class="kpi">
@@ -158,9 +158,9 @@
           <div id="diagBox" style="font-size:0.88rem; display:grid; gap:7px;">
             <div><strong>Wersja oprogramowania:</strong> <span id="diagFw">-</span></div>
             <div><strong>Adres IP:</strong> <span id="diagIp">-</span></div>
-            <div><strong>Tryb sieci:</strong> <span id="diagMode">-</span></div>
+            <div><strong>Sieć:</strong> <span id="diagMode">-</span></div>
             <div><strong>Pamięć procesu:</strong> <span id="diagHeap">-</span></div>
-            <div><strong>Czas (NTP):</strong> <span id="diagNtp">-</span></div>
+            <div><strong>Czas serwera:</strong> <span id="diagNtp">-</span></div>
             <div><strong>Bot Telegram:</strong> <span id="diagTg">-</span></div>
             <div id="diagPairRow" style="display:none;"><strong>Kod parowania admina:</strong> <span id="diagPair" style="font-family:ui-monospace,Consolas,monospace; font-size:1.1rem; color:var(--accent);">-</span> <span class="hint">(napisz do bota prywatnie: /start KOD)</span></div>
           </div>
@@ -193,7 +193,7 @@
 
       <div class="card" id="bkCard">
         <h2>Kopie zapasowe</h2>
-        <div class="hint" style="margin:-4px 0 12px;">Kopia to jedno archiwum ZIP z konfiguracją i wszystkimi grupami (zawiera token bota). Raz dziennie (po 03:15) serwer zapisuje ją w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni snapshot/backup w Proxmoxie.</div>
+        <div class="hint" style="margin:-4px 0 12px;">Kopia to jedno archiwum ZIP z konfiguracją i wszystkimi grupami (zawiera token bota). Raz dziennie (po 03:15) serwer zapisuje ją w katalogu <span id="bkDir">-</span>. To zabezpieczenie przed błędami w danych; przed awarią całego kontenera chroni kopia kontenera w Proxmoxie.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <button type="button" class="primary" onclick="downloadBackupZip()">⬇ Pobierz kopię (ZIP)</button>
           <button type="button" onclick="runBackupNow()">Zapisz kopię na serwerze teraz</button>
@@ -280,13 +280,13 @@
         <label for="entryMode">Co dodać</label>
         <select id="entryMode" onchange="onEntryModeChange()">
           <option value="work">📝 Wpis pracy</option>
-          <option value="event">📅 Wydarzenie (przypomnienie 3 dni robocze i 1 dzień przed)</option>
+          <option value="event">📅 Wydarzenie z przypomnieniem</option>
         </select>
       </div>
 
       <div class="row-2">
         <div class="field">
-          <label for="entryDate">Data (YYYY-MM-DD)</label>
+          <label for="entryDate">Data</label>
           <input type="date" id="entryDate" onchange="previewPlan()" />
         </div>
         <div class="field" id="workActorField">
