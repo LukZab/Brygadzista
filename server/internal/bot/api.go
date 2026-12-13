@@ -41,6 +41,7 @@ func (b *Bot) Handler() http.Handler {
 		writeJSON(w, 200, map[string]any{"ok": true})
 	})
 	mux.HandleFunc("POST /api/config", b.apiPostConfig)
+	mux.HandleFunc("GET /api/holidays", apiHolidays)
 	mux.HandleFunc("POST /api/token/reveal", b.apiRevealToken)
 	mux.HandleFunc("POST /api/admin/change", b.apiChangeAdmin)
 	mux.HandleFunc("GET /api/audit.csv", b.apiAuditExport)
