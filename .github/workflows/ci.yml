@@ -19,7 +19,7 @@ jobs:
           go-version-file: server/go.mod
       - name: Formatowanie
         run: |
-          gofmt -d server > /tmp/fmt.diff
+          gofmt -d server > /tmp/fmt.diff || true
           [ ! -s /tmp/fmt.diff ] || { echo "::error::$(head -c 3000 /tmp/fmt.diff | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
       - name: Vet
         run: cd server && go vet ./...
