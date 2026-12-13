@@ -124,6 +124,8 @@ func TestSoloDeleteHistoryNeedsOnlyOneConsent(t *testing.T) {
 func TestPairBalanceKeptAcrossSoloPeriod(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
+	e.b.mu.Lock() // SyncCommands działa w tle i czyta instancję
+	defer e.b.mu.Unlock()
 	st.Entries = append(st.Entries, core.Entry{ID: "t1", Date: "2026-12-09", Type: core.TypeTogether, ActorID: bartI, TargetID: annaI, Status: core.StatusActive})
 	e.b.recalc(st)
 	if st.Balance != 1 {
