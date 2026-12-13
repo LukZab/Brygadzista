@@ -516,3 +516,15 @@ func TestCSVSafe(t *testing.T) {
 		}
 	}
 }
+
+func TestAPIHolidays(t *testing.T) {
+	e := newEnv(t)
+	code, m, _ := e.http("GET", "/api/holidays?year=2026", nil)
+	h, _ := m["holidays"].(map[string]any)
+	if code != 200 || h["2026-12-25"] != "Boże Narodzenie" || h["2026-04-06"] != "Poniedziałek Wielkanocny" {
+		t.Fatalf("święta: %d %v", code, m)
+	}
+	if code, _, _ := e.http("GET", "/api/holidays?year=abc", nil); code != 400 {
+		t.Fatalf("zły rok: %d", code)
+	}
+}

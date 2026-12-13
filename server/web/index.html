@@ -174,6 +174,12 @@
       cursor: pointer;
       transition: border-color 0.15s, transform 0.1s;
     }
+    /* niedziele i święta — osobny kolor (róż), żeby odróżnić je od dni roboczych */
+    .day-cell.off { background: rgba(255, 122, 147, 0.07); border-color: rgba(255, 122, 147, 0.35); }
+    .day-cell.off .day-head > span:first-child { color: #ff7a93; }
+    .day-cell.off:hover { border-color: rgba(255, 122, 147, 0.8); }
+    .day-holiday { font-size: 0.66rem; line-height: 1.15; color: #ff7a93; font-weight: 700; }
+    .cal-weekdays div.off { color: #ff7a93; }
     .day-cell:hover { border-color: rgba(255, 194, 26, 0.6); transform: translateY(-1px); }
     .day-cell.empty { background: transparent; border-style: dashed; opacity: 0.35; cursor: default; }
     .day-cell.empty:hover { transform: none; border-color: var(--border); }
@@ -394,7 +400,7 @@
         </div>
 
         <div class="cal-weekdays">
-          <div>Pn</div><div>Wt</div><div>Śr</div><div>Cz</div><div>Pt</div><div>So</div><div>Nd</div>
+          <div>Pn</div><div>Wt</div><div>Śr</div><div>Cz</div><div>Pt</div><div>So</div><div class="off">Nd</div>
         </div>
         <div id="calendarGrid" class="cal-grid"></div>
       </div>
@@ -862,6 +868,17 @@
       renderSitesCard();
     }
 
+    const holidaysByYear = {}; // rok → { "RRRR-MM-DD": nazwa } z /api/holidays
+
+    function ensureHolidays(year) {
+      if (holidaysByYear[year] !== undefined) return holidaysByYear[year];
+      holidaysByYear[year] = {}; // na czas pobierania (bez ponownych zapytań)
+      fetch(`/api/holidays?year=${year}`).then((r) => r.ok ? r.json() : null).then((d) => {
+        if (d && d.holidays) { holidaysByYear[year] = d.holidays; if (currentYear === year) renderCalendar(); }
+      }).catch(() => {});
+      return holidaysByYear[year];
+    }
+
     function renderCalendar() {
       const monthNames = [
         "Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
@@ -881,6 +898,7 @@
       const startOffset = (firstDay.getDay() + 6) % 7;
       const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
       const todayStr = formatDateYMD(new Date());
+      const holidays = ensureHolidays(currentYear);
 
       const grid = document.getElementById("calendarGrid");
       let html = "";
@@ -890,6 +908,8 @@
         const ymd = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
         const dayItems = byDate[ymd] || [];
         const isToday = ymd === todayStr ? "today" : "";
+        const holiday = holidays[ymd] || "";
+        const isOff = holiday || new Date(currentYear, currentMonth, d).getDay() === 0 ? "off" : "";
 
         const chips = dayItems.map((item) => {
           const cls = [
@@ -903,11 +923,12 @@
         }).join("");
 
         html += `
-          <div class="day-cell ${isToday}" onclick="openDayModal('${ymd}')">
+          <div class="day-cell ${isToday} ${isOff}" ${holiday ? `title="${escapeHtml(holiday)}"` : ""} onclick="openDayModal('${ymd}')">
             <div class="day-head">
               <span>${d}</span>
               <span style="font-size:0.7rem; color:var(--muted);">${dayItems.length ? dayItems.length : ""}</span>
             </div>
+            ${holiday ? `<div class="day-holiday">${escapeHtml(holiday)}</div>` : ""}
             ${chips}
           </div>
         `;

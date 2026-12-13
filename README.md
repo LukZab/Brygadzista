@@ -321,6 +321,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
+### 2.6.0
+Kalendarz w panelu: niedziele i polskie święta ustawowe mają osobny kolor (róż) i nazwę święta (`GET /api/holidays?year=`).
+
 ### 2.5.1
 Panel: grupy w „Grupy i rozliczenia” układają się jedna pod drugą (a nie w dwóch kolumnach).
 
