@@ -488,7 +488,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 	if bart := names(fmt.Sprintf("chat_member:%d:%d", gid, bartI)); bart != group {
 		t.Fatalf("menu drugiej osoby: %s", bart)
 	}
-	if cel := names(fmt.Sprintf("chat_member:%d:%d", gid, celiI)); cel != "zaplanuj_dzien,plan_dni,nowa_notatka,notatnik,anuluj,id" {
+	if cel := names(fmt.Sprintf("chat_member:%d:%d", gid, celiI)); cel != "zaplanuj_dzien,plan_dni,lista_budow,nowa_notatka,notatnik,anuluj,id" {
 		t.Fatalf("menu osoby spoza pary: %s", cel)
 	}
 	adm := names(fmt.Sprintf("chat_member:%d:%d", gid, admin))

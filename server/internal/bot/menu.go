@@ -54,7 +54,7 @@ var commandTable = []cmdDef{
 	{grpWpisy, "usun_historie", "Usuń wpisy, wydarzenia i notatki grupy (za zgodą)", "", "usuń wpisy, wydarzenia i notatki grupy (zgoda oznaczonych osób)", scopeGroup, 1},
 	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup, 1},
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup, 1},
-	{grpBudowy, "lista_budow", "Pokaż listę budów", "", "lista budów", scopeGroup, 1},
+	{grpBudowy, "lista_budow", "Pokaż listę budów z adresami", "", "lista budów z adresami i linkami do nawigacji (widzi każda osoba w grupie)", scopeGroup | scopeMember, 1},
 	{grpBudowy, "nowa_budowa", "Dodaj nową budowę", "", "dodaj budowę: Twoją albo 🤝 wspólną", scopeGroup, 1},
 	{grpBudowy, "adres_budowy", "Ustaw adres budowy (nawigacja)", "", "ustaw adres budowy; do adresu bot dołącza link do nawigacji w Google Maps (zmienia tylko właściciel)", scopeGroup, 1},
 	{grpBudowy, "nowa_notatka", "Dodaj notatkę do budowy", "", "dodaj notatkę do budowy (może każda osoba w grupie)", scopeGroup | scopeMember, 0},
@@ -293,7 +293,7 @@ func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 			{btn("🗒 Notatnik", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")},
 		}
 	case grpNotes:
-		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż notatki", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")}}
+		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż notatki", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")}, {btn("🏗 Lista budów", "m:lista_budow")}}
 	}
 	return "", nil
 }
