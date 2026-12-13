@@ -543,14 +543,15 @@
         <div class="hint" style="margin:-4px 0 10px;">Kto i kiedy zmienił wpisy, rozliczenia i ustawienia (z panelu i z Telegramu). Przechowywane ostatnie 5000 pozycji.</div>
         <div class="toolbar-group" style="margin-bottom:10px;flex-wrap:wrap;">
           <select id="auditGroup" style="width:auto;min-width:200px;" onchange="loadAudit(true)"></select>
-          <select id="auditSrc" style="width:auto;" onchange="renderAudit()"><option value="">Panel i Telegram</option><option value="panel">Tylko panel</option><option value="telegram">Tylko Telegram</option></select>
-          <input type="search" id="auditQ" placeholder="Szukaj w dzienniku…" style="width:auto;min-width:180px;" oninput="renderAudit()" />
+          <select id="auditSrc" style="width:auto;" onchange="renderAudit('end')"><option value="">Panel i Telegram</option><option value="panel">Tylko panel</option><option value="telegram">Tylko Telegram</option></select>
+          <input type="search" id="auditQ" placeholder="Szukaj w dzienniku…" style="width:auto;min-width:180px;" oninput="renderAudit('end')" />
           <button type="button" onclick="loadAudit(true)">Odśwież</button>
           <button type="button" onclick="exportAudit('csv')">⬇ CSV</button>
           <button type="button" onclick="exportAudit('txt')">⬇ TXT</button>
         </div>
+        <div style="margin-bottom:8px;"><button type="button" id="auditMore" class="ghost" onclick="loadAuditMore()" style="display:none;">Wczytaj starsze</button></div>
         <div id="auditRows" style="display:grid;gap:6px;font-size:0.82rem;min-width:0;max-height:420px;overflow:auto;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:8px;"></div>
-        <div style="display:flex;gap:10px;align-items:center;margin-top:8px;"><span id="auditCount" class="hint" style="margin:0;"></span><button type="button" id="auditMore" class="ghost" onclick="loadAuditMore()" style="display:none;">Wczytaj starsze</button></div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:8px;"><span id="auditCount" class="hint" style="margin:0;"></span><button type="button" class="ghost" onclick="scrollAuditToEnd()">⬇ Na koniec</button></div>
       </div>
 
     </section>
@@ -724,6 +725,7 @@
       if (tab === "system") {
         refreshDiagnostics(true);
         loadDiag(true);
+        loadAudit(false, "end");
         startDiagnosticsAutoRefresh();
       } else {
         stopDiagnosticsAutoRefresh();
@@ -794,6 +796,7 @@
         }
         refreshDiagnostics(true);
         loadDiag();
+        loadAudit();
       }, 10000);
     }
 
@@ -1748,7 +1751,8 @@
 
     function auditGroupId() { return Number(document.getElementById("auditGroup").value || 0); }
 
-    async function loadAudit(reset = false) {
+    // Starsze wpisy są na górze, najnowsze na dole — widok trzyma się końca jak log usługi.
+    async function loadAudit(reset = false, mode = reset === true ? "end" : "") {
       const sel = document.getElementById("auditGroup");
       if (reset === true) auditLimit = 200;
       const gi = (appState.instances || []).filter((i) => i.group_id);
@@ -1762,21 +1766,34 @@
         const res = await fetch(`/api/audit?limit=${auditLimit}&group_id=${encodeURIComponent(sel.value || 0)}`);
         if (!res.ok) return;
         auditRowsData = (await res.json()).rows || [];
-        renderAudit();
+        renderAudit(mode);
       } catch {}
     }
 
-    function loadAuditMore() { auditLimit = Math.min(5000, auditLimit + 400); loadAudit(); }
+    function loadAuditMore() { auditLimit = Math.min(5000, auditLimit + 400); loadAudit(false, "older"); }
 
-    function renderAudit() {
+    function scrollAuditToEnd() {
+      const box = document.getElementById("auditRows");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // mode: "end" = na koniec, "older" = doszły starsze na górze, "" = na końcu tylko, jeśli już tam byliśmy.
+    function renderAudit(mode = "") {
       const src = document.getElementById("auditSrc").value;
       const q = document.getElementById("auditQ").value.trim().toLowerCase();
       const rows = auditRowsData.filter((r) => (!src || r.source === src) &&
         (!q || `${r.ts} ${r.actor} ${r.action} ${r.detail}`.toLowerCase().includes(q)));
-      document.getElementById("auditRows").innerHTML = rows.map((r) =>
+      const box = document.getElementById("auditRows");
+      const top = box.scrollTop, fromEnd = box.scrollHeight - box.scrollTop;
+      const atEnd = box.dataset.init !== "1" || fromEnd - box.clientHeight < 40;
+      box.innerHTML = rows.slice().reverse().map((r) =>
         `<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 10px;">` +
         `<div class="hint" style="margin:0 0 2px;">${escapeHtml(r.ts)} · ${r.source === "panel" ? "🖥 panel" : "💬 Telegram"}${r.actor ? " · " + escapeHtml(r.actor) : ""} · <b style="color:var(--text);">${escapeHtml(r.action)}</b></div>` +
         `<div style="overflow-wrap:anywhere;">${escapeHtml(r.detail)}</div></div>`).join("") || '<span class="hint">Brak pasujących zmian.</span>';
+      box.dataset.init = "1";
+      if (mode === "older") box.scrollTop = box.scrollHeight - fromEnd;
+      else if (mode === "end" || atEnd) scrollAuditToEnd();
+      else box.scrollTop = top;
       document.getElementById("auditCount").textContent = `Pokazano ${rows.length} z ${auditRowsData.length} wczytanych`;
       document.getElementById("auditMore").style.display = auditRowsData.length >= auditLimit && auditLimit < 5000 ? "" : "none";
     }

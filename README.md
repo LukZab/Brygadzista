@@ -321,6 +321,9 @@ server/web/index.html  # panel WWW (jeden plik HTML+CSS+JS)
 
 ## 13. Historia wersji
 
+### 2.7.1
+Panel: Dziennik zmian przewija się na koniec jak log usługi (najnowsze wpisy na dole, odświeżanie co 10 s).
+
 ### 2.7.0
 Panel: soboty w kalendarzu mają własny kolor (niebieski, inny niż niedziele i święta); „Osoby i administrator” pod „Bot Telegram”; zakładka System w kolejności Stan serwera (z Alpine, bazą i dyskiem), Aktualizacje, Kopie zapasowe (kopia do pobrania z listy rozwijanej), Diagnostyka, Dziennik zmian; święta w kalendarzu z serwera (`GET /api/holidays`) i dni wolne z konfiguracji grupy; przycisk „Sprawdź aktualizacje” w kolorze głównych przycisków; budowy wspólne nad kolumnami osób.
 
