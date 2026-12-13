@@ -85,7 +85,7 @@ func (b *Bot) startTwoPerson(st *core.Instance, uid int64, act string, days int,
 		p := &pendingAction{action: act, days: days, initiator: uid, expires: now.Add(15 * time.Minute)}
 		b.pending[st.GroupID] = p
 		p.msg = b.send(st.GroupID, b.actionText(act, days)+" — potwierdź (15 min).",
-			tg.Inline{{{Text: "✅ Zgoda", Data: "q:y"}, {Text: "Odmowa", Data: "q:n"}}})
+			tg.Inline{{{Text: "✅ Zgoda", Data: "q:y"}, {Text: "❌ Odmowa", Data: "q:n"}}})
 		return
 	}
 	p := b.pending[st.GroupID]
@@ -96,7 +96,7 @@ func (b *Bot) startTwoPerson(st *core.Instance, uid int64, act string, days int,
 		b.pending[st.GroupID] = p
 		other := st.OtherUser(uid)
 		p.msg = b.send(st.GroupID, b.actionText(act, days)+" — "+b.name(uid)+" się zgadza. "+b.name(other)+", zgoda? (15 min)",
-			tg.Inline{{{Text: "✅ Zgoda", Data: "q:y"}, {Text: "Odmowa", Data: "q:n"}}})
+			tg.Inline{{{Text: "✅ Zgoda", Data: "q:y"}, {Text: "❌ Odmowa", Data: "q:n"}}})
 		return
 	}
 	b.confirmTwoPerson(st, uid)

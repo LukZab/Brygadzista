@@ -419,7 +419,7 @@ func TestPartialSettlement(t *testing.T) {
 	st.Entries = append(st.Entries, core.Entry{ID: "p9", Date: "2026-12-10", Type: core.TypeAlone, ActorID: annaI, TargetID: bartI, Status: core.StatusTelegram})
 	e.b.recalc(st)
 	e.say(annaI, "/rozlicz 1")
-	e.clickLast(bartI, "Odmowa")
+	e.clickLast(bartI, "❌ Odmowa")
 	if st.Balance != -1 || !strings.Contains(e.api.lastText(), "nie wyraził(a) zgody") {
 		t.Fatalf("odmowa: bilans %d, %q", st.Balance, e.api.lastText())
 	}

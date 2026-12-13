@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"brygadzista/internal/tg"
 	"testing"
 	"time"
 )
@@ -84,5 +85,17 @@ func TestAutoEntryIsDayOff(t *testing.T) {
 	en := st.Entries[len(st.Entries)-1]
 	if en.Type != "off" || en.Status != "auto" || en.Delta != 0 {
 		t.Fatalf("auto: %+v", en)
+	}
+}
+
+// Wiadomość niosąca klawiaturę podmenu (pozycja w menu) znika od razu.
+func TestSubmenuMessageDeleted(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.say(annaI, "📝 Wpisy")
+	if kb, ok := e.api.last().markup.(tg.ReplyKB); !ok || len(kb) == 0 {
+		t.Fatalf("podmenu: %#v", e.api.last().markup)
+	}
+	if !wasDeleted(e, e.api.last().id) {
+		t.Fatal("wiadomość z klawiaturą podmenu powinna zostać skasowana")
 	}
 }

@@ -213,7 +213,7 @@ func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
 				return
 			}
 			b.sendTemp(st.GroupID, "↩️ "+b.name(uid)+" cofa: "+what+"\n"+b.name(le.ActorID)+", zgoda?",
-				tg.Inline{{{Text: "Zgoda", Data: "k:y:" + le.ID}, {Text: "Odmowa", Data: "k:n:" + le.ID}}})
+				tg.Inline{{{Text: "✅ Zgoda", Data: "k:y:" + le.ID}, {Text: "❌ Odmowa", Data: "k:n:" + le.ID}}})
 			return
 		}
 		st.RemoveEntry(le.ID)

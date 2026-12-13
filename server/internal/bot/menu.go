@@ -183,8 +183,7 @@ func (b *Bot) refreshKeyboards(includeNew bool) {
 		if mid == 0 {
 			continue // brak możliwości wysyłki: spróbujemy przy następnej synchronizacji
 		}
-		b.deleteMsg(id, b.kbMsg[id])
-		b.kbMsg[id] = mid
+		b.swapMenuMsg(id, mid)
 		b.kbSent[id] = true
 		st.KbHash = h
 		b.save(st)
@@ -383,6 +382,12 @@ func (b *Bot) swapMenuMsg(chat, mid int64) {
 	}
 	b.deleteMsg(chat, b.kbMsg[chat])
 	b.kbMsg[chat] = mid
+	// Klawiatura pod polem zostaje po skasowaniu wiadomości, która ją ustawiła, więc wiadomość znika od razu
+	// (Telegram nie pozwala zmienić klawiatury bez wiadomości). Bez prawa usuwania zostaje do następnej zamiany.
+	if b.api.DeleteMessage(chat, mid) == nil {
+		b.canDel.Store(chat, true)
+		delete(b.kbMsg, chat)
+	}
 }
 
 // menuAction wykonuje czynność z menu grupy: dane jak w przyciskach „m:<komenda>” i „s:<okres>”.
@@ -422,7 +427,7 @@ func (b *Bot) RefreshKeyboards() {
 
 func (b *Bot) sendWithReplyKb(st *core.Instance, text string) {
 	kb := replyKb(st)
-	b.send(st.GroupID, text, kb)
+	b.swapMenuMsg(st.GroupID, b.send(st.GroupID, text, kb))
 	b.kbSent[st.GroupID] = true
 	if h := kbLayoutHash(kb); st.KbHash != h {
 		st.KbHash = h
