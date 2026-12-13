@@ -154,7 +154,13 @@ func kbLayoutHash(kb tg.ReplyKB) string {
 // deleteMsg kasuje wiadomość, jeśli się da (błąd — np. brak prawa usuwania w grupie — jest bez znaczenia).
 func (b *Bot) deleteMsg(chat, msg int64) {
 	if msg > 0 {
-		_ = b.api.DeleteMessage(chat, msg)
+		if err := b.api.DeleteMessage(chat, msg); err != nil {
+			if _, group := b.inst[chat]; group {
+				b.canDel.Store(chat, false) // brak prawa (albo wiadomość za stara): panel ostrzeże
+			}
+		} else {
+			b.canDel.Store(chat, true)
+		}
 	}
 }
 
@@ -259,27 +265,27 @@ func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 	switch group {
 	case grpBilans:
 		if st != nil && st.Balance == 0 { // bilans wyrównany: nie ma czego rozliczać
-			return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż", "m:bilans")}}
+			return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans")}}
 		}
-		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż", "m:bilans"), btn("💸 Rozlicz", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj", "m:rozlicz")}}
+		return "⚖️ Bilans — co zrobić?", tg.Inline{{btn("📊 Pokaż bilans", "m:bilans"), btn("💸 Rozlicz", "m:rozlicz_dni"), btn("0️⃣ Wyzeruj", "m:rozlicz")}}
 	case grpWpisy:
 		return "📝 Wpisy — co zrobić?", tg.Inline{
-			{btn("➕ Dodaj nowy", "m:nowy_wpis"), btn("🕘 Pokaż ostatni", "m:ostatni_wpis")},
-			{btn("↩️ Cofnij ostatni", "m:cofnij_wpis"), btn("🧹 Usuń historię", "m:usun_historie")},
+			{btn("➕ Nowy wpis", "m:nowy_wpis"), btn("🕘 Ostatni wpis", "m:ostatni_wpis")},
+			{btn("↩️ Cofnij wpis", "m:cofnij_wpis"), btn("🧹 Usuń historię", "m:usun_historie")},
 			{btn("📅 Zaplanuj dzień", "m:zaplanuj_dzien"), btn("📋 Plan dni", "m:plan_dni")},
 		}
 	case grpStat:
 		return "📈 Statystyki — za jaki okres?", tg.Inline{
-			{btn("Tydzień", "s:w"), btn("Miesiąc", "s:m"), btn("Kwartał", "s:q"), btn("Rok", "s:y")},
+			{btn("📈 Tydzień", "s:w"), btn("📈 Miesiąc", "s:m"), btn("📈 Kwartał", "s:q"), btn("📈 Rok", "s:y")},
 			{btn("📄 Eksport do pliku", "m:eksport_wpisow")},
 		}
 	case grpBudowy:
 		return "🏗 Budowy — co zrobić?", tg.Inline{
-			{btn("📋 Lista", "m:lista_budow"), btn("➕ Nowa", "m:nowa_budowa")},
-			{btn("🗒 Notatnik", "m:notatnik"), btn("➕ Notatka", "m:nowa_notatka")},
+			{btn("📋 Lista budów", "m:lista_budow"), btn("➕ Nowa budowa", "m:nowa_budowa")},
+			{btn("🗒 Notatnik", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")},
 		}
 	case grpNotes:
-		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż", "m:notatnik"), btn("➕ Nowa", "m:nowa_notatka")}}
+		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż notatki", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")}}
 	}
 	return "", nil
 }
@@ -327,18 +333,84 @@ func privateHelp() string {
 	return sb.String()
 }
 
+// kbBack — przycisk powrotu z podmenu do głównej klawiatury.
+const kbBack = "⬅️ Wróć"
+
+// menuGroups — grupy z podmenu (kolejność wyszukiwania etykiet).
+var menuGroups = []string{grpBilans, grpWpisy, grpStat, grpBudowy, grpNotes, grpPlan}
+
+// menuOf zwraca tytuł i przyciski czynności grupy (st == nil: komplet przycisków, do rozpoznawania etykiet).
+func menuOf(group string, st *core.Instance) (string, tg.Inline) {
+	if group == grpPlan {
+		return planMenu()
+	}
+	return groupMenu(group, st)
+}
+
+// subKb — klawiatura podmenu grupy: przyciski czynności (po dwa w rzędzie, statystyki po cztery) i „Wróć”.
+func subKb(group string, st *core.Instance) (string, tg.ReplyKB) {
+	title, inline := menuOf(group, st)
+	var kb tg.ReplyKB
+	for _, row := range inline {
+		var r []string
+		for _, bt := range row {
+			r = append(r, bt.Text)
+		}
+		kb = append(kb, r)
+	}
+	return title, append(kb, []string{kbBack})
+}
+
+// menuItemForLabel — czynność podmenu o danej etykiecie przycisku klawiatury (nil = to nie przycisk podmenu).
+func menuItemForLabel(text string) *tg.Button {
+	for _, g := range menuGroups {
+		_, inline := menuOf(g, nil)
+		for _, row := range inline {
+			for i := range row {
+				if row[i].Text == text {
+					return &row[i]
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// swapMenuMsg zapamiętuje wiadomość niosącą bieżącą klawiaturę grupy i kasuje poprzednią, żeby w czacie nie zostawało menu.
+func (b *Bot) swapMenuMsg(chat, mid int64) {
+	if mid == 0 {
+		return
+	}
+	b.deleteMsg(chat, b.kbMsg[chat])
+	b.kbMsg[chat] = mid
+}
+
+// menuAction wykonuje czynność z menu grupy: dane jak w przyciskach „m:<komenda>” i „s:<okres>”.
+func (b *Bot) menuAction(st *core.Instance, from int64, data string) {
+	switch {
+	case data == "m:rozlicz_dni":
+		b.askSettleDays(st, from)
+	case strings.HasPrefix(data, "m:"):
+		b.handleGroupCommand(st, from, "/"+data[2:], "")
+	case strings.HasPrefix(data, "s:") && len(data) > 2:
+		b.handleGroupCommand(st, from, "/statystyki", data[2:])
+	}
+}
+
+// sendGroupMenu otwiera podmenu grupy: klawiatura pod polem zamiast przycisków pod wiadomością.
 func (b *Bot) sendGroupMenu(st *core.Instance, group string) {
 	if group == grpPomoc {
 		b.sendHelp(st)
 		return
 	}
-	if group == grpPlan {
-		text, kb := planMenu()
-		b.send(st.GroupID, text, kb)
-		return
-	}
-	text, kb := groupMenu(group, st)
-	b.send(st.GroupID, text, kb)
+	title, kb := subKb(group, st)
+	b.swapMenuMsg(st.GroupID, b.send(st.GroupID, title, kb))
+}
+
+// sendMainKb wraca do głównej klawiatury grupy.
+func (b *Bot) sendMainKb(st *core.Instance) {
+	b.swapMenuMsg(st.GroupID, b.send(st.GroupID, "📋 Menu", replyKb(st)))
+	b.kbSent[st.GroupID] = true
 }
 
 // RefreshKeyboards — po starcie bota (np. po aktualizacji) odświeża klawiatury grup, których układ się zmienił.

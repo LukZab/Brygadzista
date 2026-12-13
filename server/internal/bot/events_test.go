@@ -12,6 +12,7 @@ import (
 func TestPlanDayFlowAndReminders(t *testing.T) {
 	e := newEnv(t) // czwartek 2026-12-10, 12:00
 	st := e.setup()
+	st.EventTime = "20:00" // mechanika przypomnień o ustalonej godzinie
 	e.say(annaI, "📝 Wpisy")
 	e.clickLast(annaI, "📅 Zaplanuj dzień")
 	if !strings.Contains(e.api.lastText(), "na który dzień") {
@@ -261,7 +262,7 @@ func TestMenuHidesSettleAtZeroBalance(t *testing.T) {
 	}
 }
 
-func TestPanelClearHistoryAndSkipToday(t *testing.T) {
+func TestPanelClearHistoryAndDayOff(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
 	e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-09", "type": "alone", "actor_id": annaI, "target_id": bartI}})
@@ -272,8 +273,14 @@ func TestPanelClearHistoryAndSkipToday(t *testing.T) {
 	if len(st.Events) == 0 {
 		t.Fatalf("przygotowanie wydarzenia: %+v", st.Events)
 	}
-	if code, _, _ := e.http("POST", "/api/day/skip", map[string]any{"group_id": gid}); code != 200 || len(st.Entries) < 1 || st.Entries[len(st.Entries)-1].Type != core.TypeOff {
-		t.Fatalf("dziś bez pracy: %d %+v", code, st)
+	// „Dzień wolny” z okna „Nowy wpis” w panelu: zwykły wpis typu off, bez budowy i bez wpływu na bilans
+	bal := st.Balance
+	if code, _, _ := e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-10", "type": "off", "actor_id": annaI}}); code != 200 ||
+		st.Entries[len(st.Entries)-1].Type != core.TypeOff || st.Entries[len(st.Entries)-1].SiteID != 0 || st.Balance != bal {
+		t.Fatalf("dzień wolny z panelu: %+v", st.Entries)
+	}
+	if code, _, _ := e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": map[string]any{"date": "2026-12-10", "type": "off", "actor_id": annaI}}); code != 409 {
+		t.Fatalf("drugi dzień wolny tej osoby w tym dniu: %d", code)
 	}
 	if code, m, _ := e.http("POST", "/api/history/clear", map[string]any{"group_id": gid}); code != 200 || m["removed"].(float64) < 1 || len(st.Entries) != 0 || len(st.Events) != 0 || st.Balance != 0 {
 		t.Fatalf("usunięcie historii: %d %v %+v", code, m, st)

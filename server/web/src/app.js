@@ -614,8 +614,10 @@
 
     // Rozliczanie (bilans, „Razem”, wspólna budowa) działa dopiero przy dwóch oznaczonych osobach; przy jednej zostaje zwykły wpis.
     const isSettling = (inst) => !!(inst && Number(inst.u1_id) && Number(inst.u2_id));
-    const ENTRY_KINDS_PAIR = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["shared", "🤝 Wspólna budowa"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
-    const ENTRY_KINDS_SOLO = [["solo", "👤 Wpis"]];
+    const ENTRY_KINDS_PAIR = [["together", "👥 Razem"], ["alone", "🔧 Sam, dla …"], ["shared", "🤝 Wspólna budowa"], ["off", "🚫 Dzień wolny"], ["settlement", "⚖️ Rozlicz na 0"], ["partial", "💸 Rozlicz X dni"]];
+    const ENTRY_KINDS_SOLO = [["solo", "👤 Wpis"], ["off", "🚫 Dzień wolny"]];
+    // Rodzaje bez budowy i pracowników (rozliczenia i dzień wolny).
+    const noSiteType = (t) => t === "settlement" || t === "partial" || t === "off";
     const entryKinds = () => (isSettling(getActiveInstance()) ? ENTRY_KINDS_PAIR : ENTRY_KINDS_SOLO);
 
     function refreshTypeOptions() {
@@ -675,7 +677,7 @@
       const inst = getActiveInstance() || {};
       const t = parseTypeValue();
       const row = document.getElementById("crewRow");
-      if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
+      if (noSiteType(t.type)) { row.style.display = "none"; return; }
       row.style.display = "";
       document.getElementById("crewOwnerLabel").textContent = userLabelById(crewOwnerOf(t, inst));
       const together = t.type === "together", joint = t.type === "joint";
@@ -692,7 +694,7 @@
       const t = parseTypeValue();
       const row = document.getElementById("siteRow");
       updateCrewRow();
-      if (t.type === "settlement" || t.type === "partial") { row.style.display = "none"; return; }
+      if (noSiteType(t.type)) { row.style.display = "none"; return; }
       row.style.display = "";
       const owner = (t.type === "together" || t.type === "alone") ? t.target : t.actor;
       const keep = selectedId !== undefined ? String(selectedId) : sel.value;
@@ -1008,11 +1010,7 @@
       } catch (err) { showToast(err.message || "Nie udało się wykonać czynności"); }
     }
 
-    // Jak w bocie: „🚫 Dzień wolny” i „/usun_historie” (w panelu bez zgody drugiej osoby; ogłaszane w grupie).
-    async function skipToday() {
-      if (await askConfirm("Dzień wolny: dodam wpis „dzień wolny” na dziś każdej oznaczonej osobie, która nie ma jeszcze wpisu. Kontynuować?", "Dzień wolny")) postAction("/api/day/skip", "Ok, dzień wolny");
-    }
-
+    // Jak w bocie: „/usun_historie” (w panelu bez zgody drugiej osoby; ogłaszane w grupie).
     // Lista grup przy przycisku „Usuń historię grupy”; domyślnie grupa wybrana wcześniej w pasku.
     function fillClearGroupSelect() {
       const sel = document.getElementById("clearGroup");
@@ -1089,7 +1087,7 @@
       if (!gid) { showToast("Najpierw dodaj grupę w zakładce Konfiguracja"); return; }
 
       const tv = parseTypeValue();
-      const siteSel = (tv.type === "settlement" || tv.type === "partial") ? "0" : document.getElementById("entrySite").value;
+      const siteSel = noSiteType(tv.type) ? "0" : document.getElementById("entrySite").value;
       const payload = {
         group_id: gid,
         entry: {
@@ -1099,7 +1097,7 @@
           status: document.getElementById("entryStatus").value,
           actor_id: tv.actor,
           target_id: tv.target,
-          crew: (tv.type === "settlement" || tv.type === "partial") ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
+          crew: noSiteType(tv.type) ? 0 : Math.max(0, Math.min(9, Number(document.getElementById("entryCrew").value || 0))),
           days: tv.type === "partial" ? Math.max(1, Number(document.getElementById("entryDays").value || 1)) : 0,
           crew_host: (tv.type === "together" || tv.type === "joint") ? Math.max(0, Math.min(9, Number(document.getElementById("entryCrewHost").value || 0))) : 0,
           site_id: siteSel === "new" || siteSel === "0" ? 0 : Number(siteSel),
@@ -1349,6 +1347,8 @@
       (appState.instances || []).forEach((inst, idx) => {
         const t = document.getElementById(`inst_${idx}_time`);
         if (t) inst.prompt_time = t.value || inst.prompt_time;
+        const evt = document.getElementById(`inst_${idx}_evtime`);
+        if (evt) inst.event_time = evt.value || inst.event_time;
         const ib = document.getElementById(`inst_${idx}_init`); if (ib) inst.initial_balance = Number(ib.value || 0);
         const co1 = document.getElementById(`inst_${idx}_crewon1`); if (co1) inst.crew_on_u1 = co1.checked;
         const co2 = document.getElementById(`inst_${idx}_crewon2`); if (co2) inst.crew_on_u2 = co2.checked;
@@ -1414,6 +1414,7 @@
             </summary>
             <div class="inst-body">
               <div class="hint" style="margin:0 0 4px;">${hint}</div>
+              ${inst.bot_can_delete === false ? `<div class="hint warn" style="margin:0 0 6px;">⚠️ Bot nie może usuwać wiadomości w tej grupie, więc naciśnięcia przycisków klawiatury zostają w czacie. Ustaw bota jako administratora grupy z prawem „Usuwanie wiadomości”.</div>` : ""}
 
               <section class="isec">
                 <h4>Grupa</h4>
@@ -1456,6 +1457,10 @@
                     <label for="inst_${idx}_time">Pytam o godzinie</label>
                     <input type="time" id="inst_${idx}_time" value="${escapeHtml(inst.prompt_time || "20:00")}" />
                   </div>
+                  <div class="field" style="margin:0;">
+                    <label for="inst_${idx}_evtime">Przypominam o wydarzeniach o</label>
+                    <input type="time" id="inst_${idx}_evtime" value="${escapeHtml(inst.event_time || "07:00")}" />
+                  </div>
                   <div class="field" style="margin:0;flex:1;min-width:0;">
                     <label>W dni</label>
                     <div class="days-row">${daysHtml}</div>
@@ -1496,6 +1501,7 @@
           u1_id: Number(document.getElementById(`inst_${idx}_u1`)?.value || 0),
           u2_id: Number(document.getElementById(`inst_${idx}_u2`)?.value || 0),
           prompt_time: document.getElementById(`inst_${idx}_time`)?.value || "20:00",
+          event_time: document.getElementById(`inst_${idx}_evtime`)?.value || "07:00",
           initial_balance: Number(document.getElementById(`inst_${idx}_init`)?.value || 0),
           crew_on_u1: !!document.getElementById(`inst_${idx}_crewon1`)?.checked,
           crew_on_u2: !!document.getElementById(`inst_${idx}_crewon2`)?.checked,

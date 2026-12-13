@@ -149,7 +149,7 @@ func (st *Instance) AddEvent(date, title string, siteID uint16, by int64, now ti
 func (e *Event) skipPast(st *Instance, now time.Time) {
 	today := now.Format(dateLayout)
 	passed := func(d string) bool {
-		return d == "" || d < today || (d == today && minutesOf(now) >= hmToMin(st.PromptTime))
+		return d == "" || d < today || (d == today && minutesOf(now) >= hmToMin(st.EventHM()))
 	}
 	d3, d1 := ReminderDates(st, e.Date)
 	e.Remind3Sent, e.Remind1Sent = passed(d3), passed(d1)
@@ -286,7 +286,7 @@ func ReminderPlanText(st *Instance, e *Event, today string) string {
 	if len(parts) == 0 {
 		return "Przypomnienia już nie zdążą wyjść (termin za blisko)."
 	}
-	return "Przypomnę: " + strings.Join(parts, " i ") + " o " + st.PromptTime + "."
+	return "Przypomnę: " + strings.Join(parts, " i ") + " o " + st.EventHM() + "."
 }
 
 var plWeekdays = [...]string{"niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."}

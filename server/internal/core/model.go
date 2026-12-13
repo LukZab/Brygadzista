@@ -62,6 +62,7 @@ type Instance struct {
 	U2ID           int64   `json:"u2_id"`
 	ActiveDaysMask uint8   `json:"active_days_mask"` // bit d = dzień tygodnia d (1=pn … 7=nd)
 	PromptTime     string  `json:"prompt_time"`
+	EventTime      string  `json:"event_time,omitempty"` // godzina przypomnień o wydarzeniach; pusta = DefaultEventTime
 	// Święta i dni wolne: domyślnie (false / puste) bot NIE pyta w polskie święta ustawowe ani w dni z listy.
 	AskOnHolidays bool     `json:"ask_on_holidays"`
 	DaysOff       []string `json:"days_off"`
@@ -172,4 +173,15 @@ func (st *Instance) FindEntry(id string) *Entry {
 		}
 	}
 	return nil
+}
+
+// DefaultEventTime — godzina przypomnień o wydarzeniach, gdy grupa nie ustawiła własnej (inna niż pytanie wieczorne).
+const DefaultEventTime = "07:00"
+
+// EventHM — godzina przypomnień o wydarzeniach z planu dni.
+func (in *Instance) EventHM() string {
+	if in.EventTime == "" {
+		return DefaultEventTime
+	}
+	return in.EventTime
 }

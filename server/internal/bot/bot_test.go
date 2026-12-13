@@ -31,13 +31,14 @@ type sent struct {
 }
 
 type fakeAPI struct {
-	mu      sync.Mutex
-	menus   map[string][]tg.Command // menu „/” wg zakresu
-	next    int64
-	log     []sent
-	docs    []string
-	answer  []string
-	deleted [][2]int64 // skasowane wiadomości (czat, id)
+	mu       sync.Mutex
+	menus    map[string][]tg.Command // menu „/” wg zakresu
+	next     int64
+	log      []sent
+	docs     []string
+	answer   []string
+	deleted  [][2]int64 // skasowane wiadomości (czat, id)
+	noDelete bool       // symulacja braku prawa usuwania wiadomości
 
 	failSend bool // symulacja błędu wysyłki do Telegrama (Send zwraca 0 i błąd)
 }
@@ -63,6 +64,11 @@ func (f *fakeAPI) DeleteMessage(chat, msg int64) error {
 	defer f.mu.Unlock()
 	f.deleted = append(f.deleted, [2]int64{chat, msg})
 	return nil
+}
+func (f *fakeAPI) CanDeleteMessages(chat, user int64) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.noDelete, nil
 }
 func (f *fakeAPI) AnswerCallback(id, text string) error {
 	f.mu.Lock()
@@ -117,6 +123,13 @@ func (f *fakeAPI) buttons() map[string]string {
 		for _, r := range in {
 			for _, b := range r {
 				out[b.Text] = b.Data
+			}
+		}
+	}
+	if kb, ok := f.last().markup.(tg.ReplyKB); ok { // klawiatura pod polem: naciśnięcie = wysłanie etykiety
+		for _, r := range kb {
+			for _, l := range r {
+				out[l] = "kb:" + l
 			}
 		}
 	}
@@ -201,6 +214,10 @@ func (e *env) clickLast(from int64, label string) {
 	data, ok := e.api.buttons()[label]
 	if !ok {
 		e.t.Fatalf("brak przycisku %q w: %q (%v)", label, e.api.lastText(), e.api.buttons())
+	}
+	if strings.HasPrefix(data, "kb:") {
+		e.say(from, label)
+		return
 	}
 	e.click(from, data, e.api.last().id)
 }
@@ -417,17 +434,17 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 		t.Fatalf("klawiatura grup: %v", e.api.last().markup)
 	}
 	e.say(annaI, "📝 Wpisy")
-	for _, l := range []string{"➕ Dodaj nowy", "🕘 Pokaż ostatni", "↩️ Cofnij ostatni", "🧹 Usuń historię"} {
+	for _, l := range []string{"➕ Nowy wpis", "🕘 Ostatni wpis", "↩️ Cofnij wpis", "🧹 Usuń historię", kbBack} {
 		if _, ok := e.api.buttons()[l]; !ok {
 			t.Fatalf("brak %q w menu Wpisy: %v", l, e.api.buttons())
 		}
 	}
-	e.clickLast(annaI, "➕ Dodaj nowy")
+	e.clickLast(annaI, "➕ Nowy wpis")
 	if _, ok := e.api.buttons()["👥 Razem"]; !ok {
 		t.Fatalf("Dodaj nowy otwiera wybór rodzaju wpisu: %q", e.api.lastText())
 	}
 	e.say(annaI, "📈 Statystyki")
-	e.clickLast(annaI, "Kwartał")
+	e.clickLast(annaI, "📈 Kwartał")
 	if !strings.Contains(e.api.lastText(), "4 kwartał 2026") {
 		t.Fatalf("statystyki kwartału: %q", e.api.lastText())
 	}
@@ -777,18 +794,12 @@ func TestAdminPrivateMenuButtons(t *testing.T) {
 	}
 	e.priv(admin, kbPrivAdmin)
 	btns := e.api.buttons()
-	for _, want := range []string{"a:przeglad_grup", "a:odswiez_dane", "a:aktualizuj", "a:id"} {
-		found := false
-		for _, d := range btns {
-			found = found || d == want
-		}
-		if !found {
-			t.Fatalf("menu administracji bez %s: %v", want, btns)
+	for _, want := range []string{"📋 Przegląd grup", "🔄 Odśwież dane", "⬆️ Aktualizuj", "🆔 Moje ID", kbBack} {
+		if _, ok := btns[want]; !ok {
+			t.Fatalf("podmenu administracji bez %s: %v", want, btns)
 		}
 	}
-	e.uid++
-	e.b.ProcessUpdate(tg.Update{UpdateID: e.uid, CallbackQuery: &tg.CallbackQuery{ID: "p", From: e.user(admin), Data: "a:id",
-		Message: &tg.Message{MessageID: 1, Chat: tg.Chat{ID: admin, Type: "private"}}}})
+	e.priv(admin, "🆔 Moje ID")
 	if !strings.Contains(e.api.lastText(), "Twoje ID") {
 		t.Fatalf("przycisk Moje ID: %q", e.api.lastText())
 	}

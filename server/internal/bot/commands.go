@@ -468,12 +468,32 @@ func (b *Bot) handlePrivateText(from int64, text string) bool {
 	}
 	switch text {
 	case kbPrivAdmin:
-		t, kb := adminMenu()
-		b.send(from, t, kb)
+		t, inline := adminMenu()
+		var kb tg.ReplyKB
+		for _, row := range inline {
+			var r []string
+			for _, bt := range row {
+				r = append(r, bt.Text)
+			}
+			kb = append(kb, r)
+		}
+		b.swapMenuMsg(from, b.send(from, t, append(kb, []string{kbBack})))
+		return true
+	case kbBack:
+		b.swapMenuMsg(from, b.send(from, "📋 Menu administratora", privateKb()))
 		return true
 	case kbPrivHelp:
 		b.handlePrivate(from, "", "/pomoc", "")
 		return true
+	}
+	_, inline := adminMenu()
+	for _, row := range inline {
+		for _, bt := range row {
+			if bt.Text == text {
+				b.handlePrivate(from, "", "/"+bt.Data[2:], "")
+				return true
+			}
+		}
 	}
 	return false
 }

@@ -128,7 +128,7 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	if in.ActorID != nil {
 		actor = *in.ActorID
 	}
-	if in.Status == core.StatusActive && !special {
+	if in.Status == core.StatusActive && (!special || in.Type == core.TypeOff) {
 		if c := core.EntryConflict(st, in.Date, in.Type, actor, in.ID, b.name); c != "" {
 			fail(w, 409, c)
 			return

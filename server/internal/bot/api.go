@@ -52,7 +52,6 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("POST /api/entry", b.apiPostEntry)
 	mux.HandleFunc("POST /api/entry/delete", b.apiDeleteEntry)
 	mux.HandleFunc("POST /api/history/clear", b.apiClearHistory)
-	mux.HandleFunc("POST /api/day/skip", b.apiSkipToday)
 	mux.HandleFunc("POST /api/event", b.apiPostEvent)
 	mux.HandleFunc("POST /api/event/delete", b.apiDeleteEvent)
 	mux.HandleFunc("GET /api/event/preview", b.apiEventPreview)
@@ -149,7 +148,7 @@ func instanceView(st *core.Instance) map[string]any {
 	}
 	return map[string]any{
 		"group_id": st.GroupID, "name": st.Name, "u1_id": st.U1ID, "u2_id": st.U2ID, "settling": st.Settling(), "members": members,
-		"active_days_mask": st.ActiveDaysMask, "prompt_time": st.PromptTime, "balance": st.Balance,
+		"active_days_mask": st.ActiveDaysMask, "prompt_time": st.PromptTime, "event_time": st.EventHM(), "balance": st.Balance,
 		"cycle_start_date": st.CycleStartDate, "initial_balance": st.InitialBalance,
 		"crew_on": st.CrewOn, "crew_on_u1": st.CrewAsks(st.U1ID), "crew_on_u2": st.CrewAsks(st.U2ID), "crew_def_u1": st.CrewDefU1, "crew_def_u2": st.CrewDefU2,
 		"ask_on_holidays": st.AskOnHolidays, "days_off": daysOff, "balance_alert": st.BalanceAlert, "monthly_on": !st.MonthlyOff,
@@ -191,7 +190,9 @@ func (b *Bot) apiState(w http.ResponseWriter, r *http.Request) {
 	}
 	insts := []map[string]any{}
 	for _, st := range b.sortedInstances() {
-		insts = append(insts, instanceView(st))
+		v := instanceView(st)
+		v["bot_can_delete"] = b.botCanDelete(st.GroupID)
+		insts = append(insts, v)
 	}
 	for len(insts) < 3 || (len(insts) < MaxInstances && insts[len(insts)-1]["group_id"].(int64) != 0) {
 		insts = append(insts, instanceView(core.NewInstance(0)))
@@ -288,11 +289,14 @@ func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
+var hmRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+
 type instCfg struct {
 	GroupID        int64     `json:"group_id"`
 	U1ID           int64     `json:"u1_id"`
 	U2ID           int64     `json:"u2_id"`
 	PromptTime     string    `json:"prompt_time"`
+	EventTime      string    `json:"event_time"`
 	ActiveDays     []int     `json:"active_days"`
 	ActiveDaysMask *int      `json:"active_days_mask"`
 	InitialBalance *int      `json:"initial_balance"`
@@ -349,6 +353,9 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			if ic.PromptTime != "" {
 				st.PromptTime = ic.PromptTime
+			}
+			if hmRe.MatchString(ic.EventTime) {
+				st.EventTime = ic.EventTime
 			}
 			if ic.ActiveDays != nil {
 				var mask uint8
@@ -657,6 +664,15 @@ func (b *Bot) cfgFields(st *core.Instance) []core.Field {
 		}
 		return b.name(id)
 	}
-	return core.SettingsFields(nm(st.U1ID), nm(st.U2ID), st.PromptTime, st.ActiveDaysMask, st.InitialBalance,
-		st.CrewAsks(st.U1ID), st.CrewAsks(st.U2ID), st.CrewDefU1, st.CrewDefU2, st.AskOnHolidays, st.DaysOff, st.BalanceAlert, !st.MonthlyOff)
+	return append(core.SettingsFields(nm(st.U1ID), nm(st.U2ID), st.PromptTime, st.ActiveDaysMask, st.InitialBalance,
+		st.CrewAsks(st.U1ID), st.CrewAsks(st.U2ID), st.CrewDefU1, st.CrewDefU2, st.AskOnHolidays, st.DaysOff, st.BalanceAlert, !st.MonthlyOff),
+		core.Field{Label: "Godzina przypomnień o wydarzeniach", Value: st.EventHM()})
+}
+
+// botCanDelete — czy bot może usuwać wiadomości w grupie: true/false albo nil, gdy jeszcze nie wiadomo.
+func (b *Bot) botCanDelete(group int64) any {
+	if v, ok := b.canDel.Load(group); ok {
+		return v
+	}
+	return nil
 }

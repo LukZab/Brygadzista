@@ -464,11 +464,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	if strings.HasPrefix(data, "m:") { // przycisk czynności z menu grupy
 		b.answer(cq.ID, "")
-		if data == "m:rozlicz_dni" {
-			b.askSettleDays(st, from)
-			return
-		}
-		b.handleGroupCommand(st, from, "/"+data[2:], "")
+		b.menuAction(st, from, data)
 		return
 	}
 	if strings.HasPrefix(data, "t:") && !strings.HasPrefix(data, "t:s:") { // lista notatek: wykonano, edycja, usuwanie
@@ -485,7 +481,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	}
 	if len(data) > 2 && strings.HasPrefix(data, "s:") {
 		b.answer(cq.ID, "")
-		b.handleGroupCommand(st, from, "/statystyki", data[2:])
+		b.menuAction(st, from, data)
 		return
 	}
 	if len(data) > 2 && strings.HasPrefix(data, "r:") {

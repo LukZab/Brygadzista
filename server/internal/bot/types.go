@@ -104,6 +104,7 @@ type Bot struct {
 	aw      map[awKey]*await
 	pending map[int64]*pendingAction
 	kbSent  map[int64]bool
+	canDel  sync.Map        // grupa → czy bot ma prawo usuwania wiadomości (bool; brak wpisu = nieznane)
 	kbMsg   map[int64]int64 // ostatnia wiadomość odświeżająca klawiaturę w grupie (kasowana przy kolejnym odświeżeniu)
 	debt    map[int64]bool  // czy bilans grupy jest niezerowy (ostatnio zsynchronizowane menu „/”)
 
