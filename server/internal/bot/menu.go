@@ -294,7 +294,7 @@ func groupMenu(group string, st *core.Instance) (string, tg.Inline) {
 			{btn("🗒 Notatnik", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")},
 		}
 	case grpNotes:
-		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż notatki", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")}, {btn("🏗 Lista budów", "m:lista_budow"), btn("📍 Nawiguj", "m:nawiguj")}}
+		return "🗒 Notatnik — co zrobić?", tg.Inline{{btn("📋 Pokaż notatki", "m:notatnik"), btn("➕ Nowa notatka", "m:nowa_notatka")}}
 	}
 	return "", nil
 }
