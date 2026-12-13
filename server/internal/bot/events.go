@@ -205,14 +205,21 @@ func (b *Bot) sendEventReminders(st *core.Instance, today string) {
 	if len(due) == 0 {
 		return
 	}
+	changed := false
 	for _, r := range due {
 		when := "za 3 dni robocze"
 		if r.Days == 1 {
 			when = "jutro"
 		}
-		b.send(st.GroupID, "📅 Przypomnienie — "+when+": "+b.eventLine(st, r.Event)+"\nDodał(a): "+b.name(r.Event.CreatedBy), nil)
+		// Przypomnienie uznajemy za wysłane dopiero po udanej wysyłce — przy błędzie Telegrama próbujemy przy następnym sprawdzeniu.
+		if b.send(st.GroupID, "📅 Przypomnienie — "+when+": "+b.eventLine(st, r.Event)+"\nDodał(a): "+b.name(r.Event.CreatedBy), nil) > 0 {
+			r.MarkReminded()
+			changed = true
+		}
 	}
-	b.save(st)
+	if changed {
+		b.save(st)
+	}
 }
 
 // eventsDayNote — wiersz „Dziś w planie” do wieczornego pytania (pusty, gdy nic nie zaplanowano na dziś).

@@ -32,6 +32,10 @@ func (b *Bot) apiPostEvent(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "niepoprawna data")
 		return
 	}
+	if st.U1ID == 0 || st.U2ID == 0 {
+		fail(w, 409, "najpierw wybierz dwie osoby rozliczane (przypomnienia wysyła bot tylko dla grup z wybraną parą)")
+		return
+	}
 	var e *core.Event
 	if in.ID == 0 {
 		var msg string
@@ -105,7 +109,11 @@ func (b *Bot) apiEventPreview(w http.ResponseWriter, r *http.Request) {
 	d3, d1 := core.ReminderDates(st, date)
 	cp := *st // kopia robocza: AddEvent ustala, które przypomnienia jeszcze zdążą wyjść, bez zmiany prawdziwych danych
 	cp.Events = nil
-	tmp, _ := cp.AddEvent(date, "x", 0, 0, b.Now())
+	tmp, msg := cp.AddEvent(date, "x", 0, 0, b.Now())
+	if tmp == nil {
+		fail(w, 400, msg)
+		return
+	}
 	text := core.ReminderPlanText(st, tmp, b.today())
 	writeJSON(w, 200, map[string]any{"ok": true, "remind3": d3, "remind1": d1, "text": text})
 }

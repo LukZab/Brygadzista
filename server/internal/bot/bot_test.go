@@ -37,11 +37,16 @@ type fakeAPI struct {
 	log    []sent
 	docs   []string
 	answer []string
+
+	failSend bool // symulacja błędu wysyłki do Telegrama (Send zwraca 0 i błąd)
 }
 
 func (f *fakeAPI) Send(chat int64, text string, m any) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.failSend {
+		return 0, fmt.Errorf("symulowany błąd Telegrama")
+	}
 	f.next++
 	f.log = append(f.log, sent{chat, f.next, text, m, false})
 	return f.next, nil

@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -64,25 +65,34 @@ func ParsePlanDate(raw, today string) (string, error) {
 	}
 	s = strings.NewReplacer("/", ".", "-", ".", " ", ".").Replace(strings.TrimSuffix(s, "."))
 	parts := strings.Split(s, ".")
-	var d, m, y int
-	switch len(parts) {
-	case 2:
-		if _, err := fmt.Sscanf(s, "%d.%d", &d, &m); err != nil {
+	nums := make([]int, len(parts))
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n <= 0 || len(p) > 4 {
 			return "", fmt.Errorf("nie rozumiem daty")
 		}
-		t := time.Date(now.Year(), time.Month(m), d, 0, 0, 0, 0, time.UTC)
-		if t.Before(now) {
-			t = time.Date(now.Year()+1, time.Month(m), d, 0, 0, 0, 0, time.UTC)
+		nums[i] = n
+	}
+	switch len(nums) {
+	case 2: // DD.MM: najbliższe takie wystąpienie nie wcześniej niż dziś (29.02 — najbliższy rok przestępny)
+		for y := now.Year(); y <= now.Year()+8; y++ {
+			t := time.Date(y, time.Month(nums[1]), nums[0], 0, 0, 0, 0, time.UTC)
+			if t.Day() != nums[0] || int(t.Month()) != nums[1] {
+				if nums[1] == 2 && nums[0] == 29 {
+					continue
+				}
+				return "", fmt.Errorf("taka data nie istnieje")
+			}
+			if !t.Before(now) {
+				return t.Format(dateLayout), nil
+			}
 		}
-		return checkCal(t, d, m)
 	case 3:
-		if _, err := fmt.Sscanf(s, "%d.%d.%d", &d, &m, &y); err != nil {
-			return "", fmt.Errorf("nie rozumiem daty")
-		}
+		y := nums[2]
 		if y < 100 {
 			y += 2000
 		}
-		return checkCal(time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC), d, m)
+		return checkCal(time.Date(y, time.Month(nums[1]), nums[0], 0, 0, 0, 0, time.UTC), nums[0], nums[1])
 	}
 	return "", fmt.Errorf("nie rozumiem daty")
 }
@@ -238,7 +248,7 @@ type EventReminder struct {
 }
 
 // DueReminders zwraca przypomnienia przypadające na today (każde wydarzenie najwyżej raz; gdy oba wypadają tego
-// samego dnia, wychodzi jedno — „jutro”) i oznacza je jako wysłane.
+// samego dnia, wychodzi jedno — „jutro”). Niczego nie oznacza: po udanej wysyłce wywołaj MarkReminded.
 func (st *Instance) DueReminders(today string) []EventReminder {
 	var out []EventReminder
 	for i := range st.Events {
@@ -247,18 +257,20 @@ func (st *Instance) DueReminders(today string) []EventReminder {
 			continue
 		}
 		d3, d1 := ReminderDates(st, e.Date)
-		due3 := !e.Remind3Sent && d3 == today
-		due1 := !e.Remind1Sent && d1 == today
 		switch {
-		case due1:
-			e.Remind1Sent, e.Remind3Sent = true, e.Remind3Sent || due3
+		case !e.Remind1Sent && d1 == today:
 			out = append(out, EventReminder{Event: e, Days: 1})
-		case due3:
-			e.Remind3Sent = true
+		case !e.Remind3Sent && d3 == today:
 			out = append(out, EventReminder{Event: e, Days: 3})
 		}
 	}
 	return out
+}
+
+// MarkReminded oznacza przypomnienie jako wysłane (przypomnienie „jutro” zamyka też „3 dni robocze przed”).
+func (r EventReminder) MarkReminded() {
+	r.Event.Remind1Sent = r.Event.Remind1Sent || r.Days == 1
+	r.Event.Remind3Sent = true
 }
 
 // ReminderPlanText opisuje, kiedy przyjdą przypomnienia o wydarzeniu (dla potwierdzenia przy dodaniu); today to dziś.

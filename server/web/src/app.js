@@ -242,7 +242,7 @@
         const d = await r.json();
         if (seq !== planPreviewSeq) return;
         out.textContent = d.ok ? d.text : (d.err || "");
-      } catch { out.textContent = ""; }
+      } catch { if (seq === planPreviewSeq) out.textContent = ""; }
     }
 
     function resetPlanForm() {
@@ -299,6 +299,7 @@
         const res = await fetch("/api/event/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), id: Number(id) }) });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.err || "Błąd usuwania");
+        if (document.getElementById("planSave").dataset.id === String(id)) resetPlanForm(); // usunięto wydarzenie otwarte w formularzu
         await loadState("data").catch(() => {});
         renderAll();
         showToast("Usunięto wydarzenie");
@@ -328,6 +329,8 @@
 
     function onInstanceChanged() {
       const inst = getActiveInstance() || {};
+      resetPlanForm(); // formularz planu dotyczył poprzedniej instancji
+      renderPlan();
       {
         const bal = Number(inst.balance ?? 0);
         document.getElementById("kpiBalance").textContent = String(Math.abs(bal));

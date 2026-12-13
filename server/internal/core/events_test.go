@@ -37,13 +37,13 @@ func TestReminderDates(t *testing.T) {
 }
 
 func TestParsePlanDate(t *testing.T) {
-	ok := map[string]string{"2026-12-20": "2026-12-20", "20.12": "2026-12-20", "20.12.2026": "2026-12-20", "5.1": "2027-01-05", "05-01-27": "2027-01-05", "10.12": "2026-12-10"}
+	ok := map[string]string{"2026-12-20": "2026-12-20", "20.12": "2026-12-20", "20.12.2026": "2026-12-20", "5.1": "2027-01-05", "05-01-27": "2027-01-05", "10.12": "2026-12-10", "29.02": "2028-02-29"}
 	for in, want := range ok {
 		if got, err := ParsePlanDate(in, "2026-12-10"); err != nil || got != want {
 			t.Errorf("%q → %q %v, chciałem %s", in, got, err, want)
 		}
 	}
-	for _, bad := range []string{"", "jutro", "31.02", "32.1", "1.2.3.4"} {
+	for _, bad := range []string{"", "jutro", "31.02", "32.1", "1.2.3.4", "20.12 abc", "20.12.2026x", "0.1"} {
 		if _, err := ParsePlanDate(bad, "2026-12-10"); err == nil {
 			t.Errorf("%q powinno być błędem", bad)
 		}
@@ -66,15 +66,22 @@ func TestEventLifecycleAndDue(t *testing.T) {
 	if got := st.DueReminders("2026-12-13"); len(got) != 0 {
 		t.Fatal("za wcześnie")
 	}
-	if got := st.DueReminders("2026-12-14"); len(got) != 1 || got[0].Days != 3 {
+	got := st.DueReminders("2026-12-14")
+	if len(got) != 1 || got[0].Days != 3 {
 		t.Fatalf("3 dni robocze: %+v", got)
 	}
+	if len(st.DueReminders("2026-12-14")) != 1 {
+		t.Fatal("bez oznaczenia (nieudana wysyłka) przypomnienie ma wrócić")
+	}
+	got[0].MarkReminded()
 	if got := st.DueReminders("2026-12-14"); len(got) != 0 {
 		t.Fatal("tylko raz")
 	}
-	if got := st.DueReminders("2026-12-16"); len(got) != 1 || got[0].Days != 1 {
+	got = st.DueReminders("2026-12-16")
+	if len(got) != 1 || got[0].Days != 1 {
 		t.Fatalf("1 dzień: %+v", got)
 	}
+	got[0].MarkReminded()
 	if got := st.DueReminders("2026-12-17"); len(got) != 0 {
 		t.Fatal("w dniu wydarzenia nic")
 	}
@@ -112,5 +119,7 @@ func TestDueRemindersSameDay(t *testing.T) {
 	st.Events = []Event{{ID: 1, Date: "2026-12-16"}}
 	if got := st.DueReminders("2026-12-15"); len(got) != 1 || got[0].Days != 1 {
 		t.Fatalf("%+v", got)
+	} else if got[0].MarkReminded(); !st.Events[0].Remind3Sent || len(st.DueReminders("2026-12-15")) != 0 {
+		t.Fatal("jedna wiadomość zamyka oba przypomnienia")
 	}
 }

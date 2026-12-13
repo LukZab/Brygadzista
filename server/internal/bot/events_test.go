@@ -143,3 +143,31 @@ func TestPlanDayPanelAPI(t *testing.T) {
 		t.Fatalf("usunięcie: %d", code)
 	}
 }
+
+func TestPlanDayReminderRetriedAfterFailedSend(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	st.AddEvent("2026-12-17", "Odbiór", 0, annaI, e.now)
+	e.now = time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)
+	e.api.failSend = true
+	e.b.CheckSchedule()
+	if st.Events[0].Remind3Sent {
+		t.Fatal("nieudana wysyłka nie może zużyć przypomnienia")
+	}
+	e.api.failSend = false
+	e.b.CheckSchedule()
+	if !st.Events[0].Remind3Sent || !strings.Contains(e.api.lastText(), "za 3 dni robocze") && !strings.Contains(e.api.log[len(e.api.log)-2].text, "za 3 dni robocze") {
+		t.Fatalf("ponowna próba: %+v", st.Events[0])
+	}
+}
+
+func TestPlanDayPanelNeedsPair(t *testing.T) {
+	e := newEnv(t)
+	e.priv(admin, "/start 123456")
+	e.say(admin, "/start")
+	code, _, _ := e.http("POST", "/api/event", map[string]any{"group_id": gid, "date": "2026-12-17", "title": "X"})
+	if code != 409 {
+		t.Fatalf("bez pary: %d", code)
+	}
+}
