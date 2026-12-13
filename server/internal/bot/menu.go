@@ -152,16 +152,23 @@ func kbLayoutHash(kb tg.ReplyKB) string {
 }
 
 // deleteMsg kasuje wiadomość, jeśli się da (błąd — np. brak prawa usuwania w grupie — jest bez znaczenia).
+// Kasowanie idzie w tle, żeby nie opóźniać obsługi kolejnych zdarzeń.
 func (b *Bot) deleteMsg(chat, msg int64) {
-	if msg > 0 {
+	if msg <= 0 {
+		return
+	}
+	_, group := b.inst[chat]
+	b.bg.Add(1)
+	go func() {
+		defer b.bg.Done()
 		if err := b.api.DeleteMessage(chat, msg); err != nil {
-			if _, group := b.inst[chat]; group {
+			if group {
 				b.canDel.Store(chat, false) // brak prawa (albo wiadomość za stara): panel ostrzeże
 			}
 		} else {
 			b.canDel.Store(chat, true)
 		}
-	}
+	}()
 }
 
 // refreshKeyboards wysyła do grup, w których klawiatura pod polem ma nieaktualny układ (zmiana liczby oznaczonych
@@ -183,8 +190,7 @@ func (b *Bot) refreshKeyboards(includeNew bool) {
 		if mid == 0 {
 			continue // brak możliwości wysyłki: spróbujemy przy następnej synchronizacji
 		}
-		b.deleteMsg(id, b.kbMsg[id])
-		b.kbMsg[id] = mid
+		b.swapMenuMsg(id, mid)
 		b.kbSent[id] = true
 		st.KbHash = h
 		b.save(st)
@@ -382,7 +388,10 @@ func (b *Bot) swapMenuMsg(chat, mid int64) {
 		return
 	}
 	b.deleteMsg(chat, b.kbMsg[chat])
-	b.kbMsg[chat] = mid
+	delete(b.kbMsg, chat)
+	// Klawiatura pod polem zostaje po skasowaniu wiadomości, która ją ustawiła, więc wiadomość znika od razu
+	// (Telegram nie pozwala zmienić klawiatury bez wiadomości).
+	b.deleteMsg(chat, mid)
 }
 
 // menuAction wykonuje czynność z menu grupy: dane jak w przyciskach „m:<komenda>” i „s:<okres>”.
@@ -422,7 +431,7 @@ func (b *Bot) RefreshKeyboards() {
 
 func (b *Bot) sendWithReplyKb(st *core.Instance, text string) {
 	kb := replyKb(st)
-	b.send(st.GroupID, text, kb)
+	b.swapMenuMsg(st.GroupID, b.send(st.GroupID, text, kb))
 	b.kbSent[st.GroupID] = true
 	if h := kbLayoutHash(kb); st.KbHash != h {
 		st.KbHash = h

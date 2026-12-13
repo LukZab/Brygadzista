@@ -494,8 +494,8 @@
       renderSitesCard();
       refreshTypeOptions();
       const ia = document.getElementById("instAvatar"); if (ia) ia.innerHTML = avImg(inst.group_id, 30, false);
-      document.getElementById("kpiSchedule").textContent =
-        `pytam o ${inst.prompt_time || "20:00"}, powiadamiam o ${inst.event_time || "07:00"}`;
+      document.getElementById("kpiSchedule").innerHTML =
+        `pytam o ${escapeHtml(inst.prompt_time || "20:00")}<br>powiadamiam o ${escapeHtml(inst.event_time || "07:00")}`;
       renderCalendar();
     }
 
@@ -1697,7 +1697,7 @@
       const $ = (id) => document.getElementById(id);
       let t = `zainstalowana ${d.version || "?"}`;
       if (app.error) t += ` — nie udało się sprawdzić wydań (${app.error})`;
-      else if (app.latest) t += app.available ? ` — dostępna nowsza: ${app.latest.tag}` : ` — to najnowsza wersja (${app.latest.tag})`;
+      else if (app.latest) t += app.available ? ` — dostępna nowsza: ${app.latest.tag}` : " — to najnowsza wersja";
       else t += " — kliknij „Sprawdź aktualizacje”";
       if (app.checked_at) t += ` (sprawdzono ${app.checked_at})`;
       if (!app.supported) t = `zainstalowana ${d.version || "?"} — aktualizacja programu niedostępna w tej instalacji`;

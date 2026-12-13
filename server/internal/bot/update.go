@@ -178,6 +178,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 	}
 	if chat.Type == "private" {
 		if kind == 1 {
+			b.deleteMsg(chat.ID, msg.MessageID) // wpisana komenda znika od razu
 			b.handlePrivate(fromID, fname, cmd, arg)
 		} else {
 			if b.handlePrivateText(fromID, text) {
@@ -187,6 +188,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		return
 	}
 	if kind == 1 && cmd == "/id" {
+		b.deleteMsg(chat.ID, msg.MessageID)
 		b.sendIDInfo(chat.ID, chat.Title, st, fromID, fname)
 		return
 	}
@@ -227,6 +229,7 @@ func (b *Bot) processMessage(msg *tg.Message) {
 		b.sweepTemp(chat.ID, 0) // podpowiedzi i odmowy z poprzedniej interakcji znikają
 	}
 	if kind == 1 {
+		b.deleteMsg(chat.ID, msg.MessageID) // wpisana komenda znika od razu
 		b.handleGroupCommand(st, fromID, cmd, arg)
 	} else if g := groupForLabel(text); g != "" {
 		b.deleteMsg(chat.ID, msg.MessageID) // naciśnięcie przycisku klawiatury nie zaśmieca czatu
