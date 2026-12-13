@@ -41,6 +41,9 @@ func (b *Bot) Handler() http.Handler {
 		writeJSON(w, 200, map[string]any{"ok": true})
 	})
 	mux.HandleFunc("POST /api/config", b.apiPostConfig)
+	mux.HandleFunc("POST /api/token/reveal", b.apiRevealToken)
+	mux.HandleFunc("POST /api/admin/change", b.apiChangeAdmin)
+	mux.HandleFunc("GET /api/audit.csv", b.apiAuditExport)
 	mux.HandleFunc("POST /api/entry", b.apiPostEntry)
 	mux.HandleFunc("POST /api/entry/delete", b.apiDeleteEntry)
 	mux.HandleFunc("POST /api/site", b.apiPostSite)
@@ -247,7 +250,7 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 				st = b.adoptGroup(ic.GroupID, title)
 			}
 			prevInitial := st.InitialBalance
-			prevSnap := b.cfgSnap(st)
+			prevSnap := b.cfgFields(st)
 			st.U1ID, st.U2ID = ic.U1ID, ic.U2ID
 			if st.U2ID == st.U1ID {
 				st.U2ID = 0
@@ -307,8 +310,8 @@ func (b *Bot) apiPostConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			b.recalc(st)
 			b.save(st)
-			if snap := b.cfgSnap(st); snap != prevSnap {
-				b.audit("panel", 0, st.GroupID, "ustawienia", "było: "+prevSnap+" → jest: "+snap)
+			if diff := core.DiffFields(prevSnap, b.cfgFields(st)); diff != "" {
+				b.audit("panel", 0, st.GroupID, "ustawienia", diff)
 			}
 			if st.InitialBalance != prevInitial {
 				b.send(st.GroupID, fmt.Sprintf("🖥 Panel WWW — ustawiono bilans początkowy: %d.\nBilans: %s", st.InitialBalance, b.balanceText(st)), nil)
@@ -745,9 +748,14 @@ func (b *Bot) apiRestoreInstance(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// cfgSnap — czytelny skrót ustawień instancji (do dziennika zmian).
-func (b *Bot) cfgSnap(st *core.Instance) string {
-	return fmt.Sprintf("osoby %s/%s, godz. %s, dni %v, bilans pocz. %d, pracownicy %v/%v (dom. %d/%d), święta %v, wolne %v, próg %d, miesięczne %v",
-		b.name(st.U1ID), b.name(st.U2ID), st.PromptTime, st.ActiveDaysMask, st.InitialBalance,
+// cfgFields — ustawienia instancji w czytelnej postaci (do dziennika zmian).
+func (b *Bot) cfgFields(st *core.Instance) []core.Field {
+	nm := func(id int64) string {
+		if id == 0 {
+			return ""
+		}
+		return b.name(id)
+	}
+	return core.SettingsFields(nm(st.U1ID), nm(st.U2ID), st.PromptTime, st.ActiveDaysMask, st.InitialBalance,
 		st.CrewAsks(st.U1ID), st.CrewAsks(st.U2ID), st.CrewDefU1, st.CrewDefU2, st.AskOnHolidays, st.DaysOff, st.BalanceAlert, !st.MonthlyOff)
 }

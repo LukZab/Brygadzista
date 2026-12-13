@@ -22,7 +22,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if err := migrate(db); err != nil {
+	if err := migrate(db, path); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -37,15 +37,58 @@ var migrations = []string{
 	 CREATE TABLE IF NOT EXISTS instances (group_id INTEGER PRIMARY KEY, data TEXT NOT NULL);`,
 	`CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, source TEXT NOT NULL, actor TEXT NOT NULL DEFAULT '', group_id INTEGER NOT NULL DEFAULT 0, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
 	 CREATE INDEX IF NOT EXISTS audit_group ON audit (group_id, id);`,
+	`SELECT 1;`, // v3: dziennik zmian — przekształcenie starych wpisów „ustawienia” (goMigrations)
 }
 
-func migrate(db *sql.DB) error {
+// goMigrations — dodatkowe kroki w Go wykonywane w tej samej transakcji co SQL migracji o danym indeksie.
+var goMigrations = map[int]func(tx *sql.Tx) error{
+	2: convertLegacyAudit, // v3: wpisy „ustawienia” z dziennika w czytelnej postaci (tylko różnice)
+}
+
+// convertLegacyAudit zamienia stare wpisy „było: … → jest: …” na listę zmian; nierozpoznanych nie rusza.
+func convertLegacyAudit(tx *sql.Tx) error {
+	rows, err := tx.Query(`SELECT id, detail FROM audit WHERE action = 'ustawienia' AND detail LIKE 'było: %'`)
+	if err != nil {
+		return err
+	}
+	type upd struct {
+		id     int64
+		detail string
+	}
+	var ups []upd
+	for rows.Next() {
+		var id int64
+		var d string
+		if err := rows.Scan(&id, &d); err != nil {
+			rows.Close()
+			return err
+		}
+		if nd, ok := core.ConvertLegacySettingsDetail(d); ok {
+			ups = append(ups, upd{id, nd})
+		}
+	}
+	rows.Close()
+	for _, u := range ups {
+		if _, err := tx.Exec(`UPDATE audit SET detail = ? WHERE id = ?`, u.detail, u.id); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+func migrate(db *sql.DB, path string) error {
 	var v int
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
 		return err
 	}
 	if v > len(migrations) {
 		return fmt.Errorf("baza ma nowszy schemat (%d) niż ten program (%d) — zaktualizuj program", v, len(migrations))
+	}
+	if v == 2 { // przed zmianą danych dziennika: kopia pliku bazy obok (VACUUM INTO)
+		var n int
+		if db.QueryRow(`SELECT COUNT(*) FROM audit WHERE action = 'ustawienia' AND detail LIKE 'było: %'`).Scan(&n) == nil && n > 0 {
+			_, _ = db.Exec(`VACUUM INTO ?`, path+".przed-v3")
+		}
 	}
 	for i := v; i < len(migrations); i++ {
 		tx, err := db.Begin()
@@ -55,6 +98,12 @@ func migrate(db *sql.DB) error {
 		if _, err := tx.Exec(migrations[i]); err != nil {
 			tx.Rollback()
 			return fmt.Errorf("migracja %d: %w", i+1, err)
+		}
+		if fn := goMigrations[i]; fn != nil {
+			if err := fn(tx); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("migracja %d: %w", i+1, err)
+			}
 		}
 		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
 			tx.Rollback()

@@ -333,3 +333,21 @@ func TestPartialSettlementDelta(t *testing.T) {
 		t.Fatalf("po cofnięciu: %d", st.Balance)
 	}
 }
+
+func TestConvertLegacySettingsDetail(t *testing.T) {
+	old := "było: osoby Łukasz Zabawiński/ID 0, godz. 18:30, dni 62, bilans pocz. -5, pracownicy false/false (dom. 0/0), święta false, wolne [], próg 0, miesięczne true → jest: osoby Łukasz Zabawiński/ID 0, godz. 17:30, dni 62, bilans pocz. -5, pracownicy true/false (dom. 0/0), święta false, wolne [], próg 0, miesięczne true"
+	got, ok := ConvertLegacySettingsDetail(old)
+	if !ok {
+		t.Fatal("powinno się rozpoznać")
+	}
+	want := "Godzina pytania: 18:30 → 17:30; Pytanie o pracowników (Łukasz Zabawiński): nie → tak"
+	if got != want {
+		t.Fatalf("got %q", got)
+	}
+	if _, ok := ConvertLegacySettingsDetail("coś innego"); ok {
+		t.Fatal("nierozpoznany tekst zostaje")
+	}
+	if DaysMaskText(62) != "pn–pt" || DaysMaskText(0b11111110) != "codziennie" || DaysMaskText(0b10100) != "wt, cz" {
+		t.Fatalf("dni: %s %s %s", DaysMaskText(62), DaysMaskText(0b11111110), DaysMaskText(0b10100))
+	}
+}
