@@ -59,6 +59,7 @@ func (b *Bot) adoptGroup(id int64, title string) *core.Instance {
 		return nil
 	}
 	st := core.NewInstance(id)
+	st.Reg = b.store.Registry()
 	st.Name = title
 	st.CycleStartDate = b.today()
 	b.inst[id] = st

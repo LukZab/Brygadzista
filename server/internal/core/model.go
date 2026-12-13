@@ -78,9 +78,10 @@ type Site struct {
 	ID      uint16 `json:"id"`
 	Name    string `json:"name"`
 	Norm    string `json:"norm"`
-	OwnerID int64  `json:"owner"`  // właściciel; przy budowie wspólnej: osoba, która ją założyła
-	Shared  bool   `json:"shared"` // budowa wspólna: widoczna u obu osób, praca na niej nie tworzy długu
-	LastSeq uint32 `json:"seq"`    // ostatnie użycie (sortowanie podpowiedzi)
+	OwnerID int64  `json:"owner"`          // właściciel; przy budowie wspólnej: osoba, która ją założyła
+	Shared  bool   `json:"shared"`         // budowa wspólna: widoczna u obu osób, praca na niej nie tworzy długu
+	Pair    string `json:"pair,omitempty"` // klucz pary (numery obu osób) przy budowie wspólnej — idzie za parą między grupami
+	LastSeq uint32 `json:"seq"`            // ostatnie użycie (sortowanie podpowiedzi)
 }
 
 // Instance — jedna grupa Telegrama z parą osób rozliczanych.
@@ -116,17 +117,20 @@ type Instance struct {
 	CrewDefU1  uint8 `json:"crew_def_u1"`
 	CrewDefU2  uint8 `json:"crew_def_u2"`
 
-	Entries    []Entry `json:"entries"`
-	Sites      []Site  `json:"sites"`
-	NextSiteID uint16  `json:"next_site_id"`
+	Entries []Entry `json:"entries"`
+	// Budowy i notatki żyją w Registry (wspólnym dla wszystkich grup); pola poniżej służą tylko do wczytania starego formatu.
+	LegacySites      []Site `json:"sites,omitempty"`
+	LegacyNextSiteID uint16 `json:"next_site_id,omitempty"`
 
 	// Plan dnia: wydarzenia wpisane z wyprzedzeniem (przypomnienia 3 dni robocze i 1 dzień przed).
 	Events      []Event `json:"events"`
 	NextEventID uint32  `json:"next_event_id"`
 
-	// Notatnik: notatki przypięte do budów (albo bez budowy), widoczne dla wszystkich w grupie.
-	Notes      []Note `json:"notes"`
-	NextNoteID uint32 `json:"next_note_id"`
+	LegacyNotes      []Note `json:"notes,omitempty"`
+	LegacyNextNoteID uint32 `json:"next_note_id,omitempty"`
+
+	// Reg — budowy i notatki osób oraz par (nie zapisuje się w instancji).
+	Reg *Registry `json:"-"`
 
 	// Stan harmonogramu dnia.
 	KbHash            string `json:"kb_hash,omitempty"` // skrót układu klawiatury pod polem ostatnio wysłanej do grupy
@@ -141,15 +145,15 @@ type Instance struct {
 type Namer func(userID int64) string
 
 const (
-	MaxSitesPerInstance = 60
-	MaxCrew             = 9
-	SuggestSitesMax     = 5
-	SearchSitesMax      = 8
+	MaxSitesPerOwner = 60 // budów prywatnych osoby albo wspólnych pary
+	MaxCrew          = 9
+	SuggestSitesMax  = 5
+	SearchSitesMax   = 8
 )
 
 // NewInstance tworzy pustą instancję.
 func NewInstance(groupID int64) *Instance {
-	return &Instance{GroupID: groupID, ActiveDaysMask: 0b00111110, PromptTime: "20:00", NextSiteID: 1}
+	return &Instance{GroupID: groupID, ActiveDaysMask: 0b00111110, PromptTime: "20:00", Reg: &Registry{}}
 }
 
 // OtherUser zwraca drugą osobę pary.

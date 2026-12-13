@@ -14,7 +14,12 @@ import (
 )
 
 // Store — baza SQLite.
-type Store struct{ db *sql.DB }
+type Store struct {
+	db  *sql.DB
+	reg *core.Registry
+}
+
+const registryKey = "registry"
 
 // Open otwiera (i w razie potrzeby tworzy) bazę.
 func Open(path string) (*Store, error) {
@@ -27,7 +32,21 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db}, nil
+	st := &Store{db: db, reg: &core.Registry{}}
+	if _, err := st.GetJSON(registryKey, st.reg); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("rejestr budów: %w", err)
+	}
+	return st, nil
+}
+
+// Registry — budowy i notatki wspólne dla wszystkich grup (jeden obiekt w pamięci, zapisywany razem z instancją).
+func (s *Store) Registry() *core.Registry { return s.reg }
+
+// SetRegistry podmienia zawartość rejestru (przywracanie z kopii) i zapisuje ją.
+func (s *Store) SetRegistry(r core.Registry) error {
+	*s.reg = r
+	return s.SetJSON(registryKey, s.reg)
 }
 
 // migrations — kolejne wersje schematu (PRAGMA user_version = liczba zastosowanych). Zmiany schematu tylko przez DOPISANIE
@@ -39,11 +58,64 @@ var migrations = []string{
 	`CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, source TEXT NOT NULL, actor TEXT NOT NULL DEFAULT '', group_id INTEGER NOT NULL DEFAULT 0, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
 	 CREATE INDEX IF NOT EXISTS audit_group ON audit (group_id, id);`,
 	`SELECT 1;`, // v3: dziennik zmian — przekształcenie starych wpisów „ustawienia” (goMigrations)
+	`SELECT 1;`, // v4: budowy i notatki przy osobach i parach, nie przy grupach (goMigrations)
 }
 
 // goMigrations — dodatkowe kroki w Go wykonywane w tej samej transakcji co SQL migracji o danym indeksie.
 var goMigrations = map[int]func(tx *sql.Tx) error{
-	2: convertLegacyAudit, // v3: wpisy „ustawienia” z dziennika w czytelnej postaci (tylko różnice)
+	2: convertLegacyAudit,  // v3: wpisy „ustawienia” z dziennika w czytelnej postaci (tylko różnice)
+	3: moveSitesToRegistry, // v4: budowy i notatki z grup do wspólnego rejestru
+}
+
+// moveSitesToRegistry przenosi budowy i notatki zapisane w grupach do rejestru (klucz „registry”): prywatne budowy osoby
+// o tej samej nazwie z różnych grup scala w jedną, wspólne — w obrębie pary.
+func moveSitesToRegistry(tx *sql.Tx) error {
+	rows, err := tx.Query(`SELECT group_id, data FROM instances ORDER BY group_id`)
+	if err != nil {
+		return err
+	}
+	var insts []*core.Instance
+	for rows.Next() {
+		var raw string
+		var gid int64
+		if err := rows.Scan(&gid, &raw); err != nil {
+			rows.Close()
+			return err
+		}
+		in := core.NewInstance(gid)
+		if err := json.Unmarshal([]byte(raw), in); err != nil {
+			rows.Close()
+			return err
+		}
+		insts = append(insts, in)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	reg := &core.Registry{}
+	var raw string
+	if tx.QueryRow(`SELECT value FROM kv WHERE key = ?`, registryKey).Scan(&raw) == nil {
+		_ = json.Unmarshal([]byte(raw), reg)
+	}
+	if reg.MigrateLegacy(insts) == 0 {
+		return nil
+	}
+	for _, in := range insts {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE instances SET data = ? WHERE group_id = ?`, string(b), in.GroupID); err != nil {
+			return err
+		}
+	}
+	b, err := json.Marshal(reg)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, registryKey, string(b))
+	return err
 }
 
 // convertLegacyAudit zamienia stare wpisy „było: … → jest: …” na listę zmian; nierozpoznanych nie rusza.
@@ -91,6 +163,16 @@ func migrate(db *sql.DB, path string) error {
 			if _, err := db.Exec(`VACUUM INTO ?`, path+".przed-v3"); err != nil {
 				if _, statErr := os.Stat(path + ".przed-v3"); statErr != nil { // brak kopii (a nie „już istnieje”) — nie ruszamy danych
 					return fmt.Errorf("kopia bazy przed migracją 3: %w", err)
+				}
+			}
+		}
+	}
+	if v <= 3 { // przed przeniesieniem budów i notatek do rejestru: kopia pliku bazy obok
+		var n int
+		if db.QueryRow(`SELECT COUNT(*) FROM instances`).Scan(&n) == nil && n > 0 {
+			if _, err := db.Exec(`VACUUM INTO ?`, path+".przed-v4"); err != nil {
+				if _, statErr := os.Stat(path + ".przed-v4"); statErr != nil {
+					return fmt.Errorf("kopia bazy przed migracją 4: %w", err)
 				}
 			}
 		}
@@ -170,8 +252,23 @@ func (s *Store) SaveInstance(in *core.Instance) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`INSERT INTO instances(group_id, data) VALUES(?, ?) ON CONFLICT(group_id) DO UPDATE SET data = excluded.data`, in.GroupID, string(b))
-	return err
+	rb, err := json.Marshal(s.reg)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO instances(group_id, data) VALUES(?, ?) ON CONFLICT(group_id) DO UPDATE SET data = excluded.data`, in.GroupID, string(b)); err != nil {
+		tx.Rollback()
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, registryKey, string(rb)); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 // DeleteInstance usuwa instancję.
@@ -197,6 +294,7 @@ func (s *Store) LoadInstances() ([]*core.Instance, error) {
 		if err := json.Unmarshal([]byte(raw), in); err != nil {
 			return nil, err
 		}
+		in.Reg = s.reg
 		in.MigrateStatuses()
 		out = append(out, in)
 	}

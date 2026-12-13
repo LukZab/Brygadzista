@@ -69,17 +69,17 @@ func TestMoveSite(t *testing.T) {
 	st := inst()
 	pa := st.GetOrCreateSite(A, "Dom")
 	st.GetOrCreateSite(B, "Dom")
-	if msg := st.MoveSite(pa.ID, B, false); msg == "" {
+	if msg := st.MoveSite(pa.ID, B, false, st.SharedSiteUsed(pa.ID)); msg == "" {
 		t.Error("kolizja nazwy u B")
 	}
-	if msg := st.MoveSite(pa.ID, 0, true); msg != "" || !st.FindSite(pa.ID).Shared {
+	if msg := st.MoveSite(pa.ID, 0, true, st.SharedSiteUsed(pa.ID)); msg != "" || !st.FindSite(pa.ID).Shared {
 		t.Fatalf("do wspólnych: %q", msg)
 	}
 	add(st, Entry{Date: "2026-12-01", Type: TypeJoint, ActorID: A, SiteID: pa.ID})
-	if msg := st.MoveSite(pa.ID, A, false); msg == "" {
+	if msg := st.MoveSite(pa.ID, A, false, st.SharedSiteUsed(pa.ID)); msg == "" {
 		t.Error("budowa z wpisami joint zostaje wspólna")
 	}
-	if msg := st.MoveSite(pa.ID, C, false); msg == "" {
+	if msg := st.MoveSite(pa.ID, C, false, st.SharedSiteUsed(pa.ID)); msg == "" {
 		t.Error("osoba spoza pary")
 	}
 }

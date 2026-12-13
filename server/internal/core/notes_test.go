@@ -38,7 +38,7 @@ func TestNotes(t *testing.T) {
 
 	// lista: niewykonane najpierw, od najnowszej; wykonane na końcu
 	st.SetNoteDone(n1.ID, true, 2, now)
-	got := st.NotesOf(NoteFilterAll)
+	got := st.NotesOf(NoteFilterAll, 0)
 	if len(got) != 3 || got[0].Text != "Od osoby spoza pary" || got[2].ID != n1.ID || !got[2].Done || got[2].DoneBy != 2 {
 		t.Fatalf("kolejność: %+v", got)
 	}
@@ -46,7 +46,7 @@ func TestNotes(t *testing.T) {
 	if f := st.FindNote(n1.ID); f.Done || f.DoneBy != 0 || f.DoneAt != "" {
 		t.Fatalf("cofnięcie: %+v", f)
 	}
-	if st.NoteCount(int(site.ID)) != 1 || st.NoteCount(0) != 2 || st.NoteCount(NoteFilterAll) != 3 {
+	if st.NoteCount(int(site.ID), 0) != 1 || st.NoteCount(0, 0) != 2 || st.NoteCount(NoteFilterAll, 0) != 3 {
 		t.Fatal("liczniki")
 	}
 
@@ -76,14 +76,18 @@ func TestNotes(t *testing.T) {
 	}
 
 	// limit
-	st.Notes = make([]Note, MaxNotesPerInstance)
+	st.Reg.Notes = make([]Note, MaxNotesPerBucket)
+	for i := range st.Reg.Notes {
+		st.Reg.Notes[i].By = 1
+	}
 	if n, msg := st.AddNote(0, "x", 1, now); n != nil || !strings.Contains(msg, "pełny") {
 		t.Fatalf("limit: %q", msg)
 	}
 
-	// usunięcie historii kasuje notatki
-	st.Notes = []Note{{ID: 1}, {ID: 2}}
-	if _, _, nt := st.ClearHistory("2026-12-14"); nt != 2 || len(st.Notes) != 0 {
-		t.Fatalf("ClearHistory: %d %+v", nt, st.Notes)
+	// usunięcie historii nie kasuje notatek: idą za budowami i osobami
+	st.Reg.Notes = []Note{{ID: 1}, {ID: 2}}
+	st.ClearHistory("2026-12-14")
+	if len(st.Reg.Notes) != 2 {
+		t.Fatalf("ClearHistory: %+v", st.Reg.Notes)
 	}
 }

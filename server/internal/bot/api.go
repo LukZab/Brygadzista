@@ -65,6 +65,7 @@ func (b *Bot) Handler() http.Handler {
 	mux.HandleFunc("GET /api/audit", b.apiAudit)
 	mux.HandleFunc("POST /api/config/restore", b.apiRestoreConfig)
 	mux.HandleFunc("POST /api/restore", b.apiRestoreInstance)
+	mux.HandleFunc("POST /api/registry/restore", b.apiRestoreRegistry)
 	mux.HandleFunc("GET /api/diag", b.apiDiag)
 	mux.HandleFunc("GET /api/backup/status", b.apiBackupStatus)
 	mux.HandleFunc("POST /api/backup/config", b.apiBackupConfig)
@@ -134,18 +135,12 @@ func instanceView(st *core.Instance) map[string]any {
 	if daysOff == nil {
 		daysOff = []string{}
 	}
-	sites := st.Sites
-	if sites == nil {
-		sites = []core.Site{}
-	}
+	sites := st.VisibleSites()
 	events := st.Events
 	if events == nil {
 		events = []core.Event{}
 	}
-	notes := st.Notes
-	if notes == nil {
-		notes = []core.Note{}
-	}
+	notes := st.PanelNotes()
 	return map[string]any{
 		"group_id": st.GroupID, "name": st.Name, "u1_id": st.U1ID, "u2_id": st.U2ID, "settling": st.Settling(), "members": members,
 		"active_days_mask": st.ActiveDaysMask, "prompt_time": st.PromptTime, "event_time": st.EventHM(), "balance": st.Balance,
@@ -506,7 +501,7 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 			if owner == 0 {
 				owner = s.OwnerID
 			}
-			if msg := st.MoveSite(s.ID, owner, *body.Shared); msg != "" {
+			if msg := st.MoveSite(s.ID, owner, *body.Shared, b.jointUsed(s.ID)); msg != "" {
 				fail(w, 409, msg)
 				return
 			}
@@ -517,9 +512,14 @@ func (b *Bot) apiPostSite(w http.ResponseWriter, r *http.Request) {
 			b.audit("panel", 0, st.GroupID, "przeniesienie budowy", s.Name+" → "+where)
 		}
 		s.Name, s.Norm = name, core.NormalizeName(name)
-		for i := range st.Entries {
-			if st.Entries[i].SiteID == body.ID {
-				st.Entries[i].Note = name
+		for _, o := range b.inst { // budowa jest wspólna dla grup: kopia nazwy we wpisach wszystkich grup
+			for i := range o.Entries {
+				if o.Entries[i].SiteID == body.ID {
+					o.Entries[i].Note = name
+				}
+			}
+			if o != st {
+				b.save(o)
 			}
 		}
 	} else {
@@ -562,20 +562,11 @@ func (b *Bot) apiDeleteSite(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "nieznana instancja")
 		return
 	}
-	for _, e := range st.Entries {
-		if e.SiteID == body.ID {
-			fail(w, 409, "budowa ma wpisy")
-			return
-		}
+	if b.siteUsed(body.ID) {
+		fail(w, 409, "budowa ma wpisy")
+		return
 	}
-	moved := 0
-	for i := range st.Sites {
-		if st.Sites[i].ID == body.ID {
-			moved = st.DetachSiteNotes(body.ID, st.Sites[i].Name) // notatki przechodzą do „Bez budowy”
-			st.Sites = append(st.Sites[:i], st.Sites[i+1:]...)
-			break
-		}
-	}
+	moved := st.DeleteSite(body.ID) // notatki przechodzą do „Bez budowy” u autorów
 	b.save(st)
 	writeJSON(w, 200, map[string]any{"ok": true, "notes_moved": moved})
 }
@@ -633,6 +624,22 @@ func (b *Bot) apiRestoreConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "restarting": false})
 }
 
+// apiRestoreRegistry przywraca budowy i notatki (registry.json z kopii ZIP). Należy go użyć przed przywróceniem grup.
+func (b *Bot) apiRestoreRegistry(w http.ResponseWriter, r *http.Request) {
+	var in core.Registry
+	if !readBody(w, r, &in) {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.store.SetRegistry(in); err != nil {
+		fail(w, 500, "zapis rejestru: "+err.Error())
+		return
+	}
+	b.audit("panel", 0, 0, "przywrócenie budów i notatek", strconv.Itoa(len(in.Sites))+" budów, "+strconv.Itoa(len(in.Notes))+" notatek z pliku ZIP")
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
 func (b *Bot) apiRestoreInstance(w http.ResponseWriter, r *http.Request) {
 	gid, err := strconv.ParseInt(r.URL.Query().Get("group_id"), 10, 64)
 	if err != nil || gid == 0 {
@@ -646,6 +653,8 @@ func (b *Bot) apiRestoreInstance(w http.ResponseWriter, r *http.Request) {
 	in.GroupID = gid
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	in.Reg = b.store.Registry()
+	in.Reg.MigrateLegacy([]*core.Instance{in}) // kopia w starym formacie: budowy i notatki trafiają do rejestru
 	if in.Name == "" {
 		in.Name = b.cfg.Groups[gid]
 	}
@@ -675,4 +684,26 @@ func (b *Bot) botCanDelete(group int64) any {
 		return v
 	}
 	return nil
+}
+
+// siteUsed — czy budowa ma wpisy w którejkolwiek grupie (budowy są wspólne dla grup).
+func (b *Bot) siteUsed(id uint16) bool {
+	for _, o := range b.inst {
+		for _, e := range o.Entries {
+			if e.SiteID == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// jointUsed — czy budowa ma wpisy „razem na wspólnej budowie” w którejkolwiek grupie.
+func (b *Bot) jointUsed(id uint16) bool {
+	for _, o := range b.inst {
+		if o.SharedSiteUsed(id) {
+			return true
+		}
+	}
+	return false
 }

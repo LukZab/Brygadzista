@@ -32,7 +32,7 @@ func TestSoloEntryWithoutPartner(t *testing.T) {
 	if _, ok := btn["👥 Razem"]; ok {
 		t.Fatal("bez pary nie ma „Razem”")
 	}
-	e.clickLast(annaI, "➕ Dodaj wpis")
+	e.clickLast(annaI, "👤 Sam dla siebie")
 	e.clickLast(annaI, "Dom Anny")
 	if len(st.Entries) != 1 || st.Entries[0].Type != core.TypeSolo || st.Entries[0].Delta != 0 || st.Balance != 0 {
 		t.Fatalf("wpis solo: %+v", st.Entries)
@@ -62,8 +62,8 @@ func TestSoloSiteWithoutKindQuestion(t *testing.T) {
 	e, st := soloEnv(t)
 	e.say(annaI, "/nowa_budowa")
 	e.say(annaI, "Magazyn")
-	if len(st.Sites) != 1 || st.Sites[0].Shared || st.Sites[0].OwnerID != annaI {
-		t.Fatalf("budowa: %+v", st.Sites)
+	if len(st.Reg.Sites) != 1 || st.Reg.Sites[0].Shared || st.Reg.Sites[0].OwnerID != annaI {
+		t.Fatalf("budowa: %+v", st.Reg.Sites)
 	}
 }
 
@@ -167,7 +167,7 @@ func TestSoloTextsHaveNoPartnerOrBalance(t *testing.T) {
 	// potwierdzenie wpisu i /pomoc
 	st.GetOrCreateSite(annaI, "Dom Anny")
 	e.say(annaI, "/nowy_wpis")
-	e.clickLast(annaI, "➕ Dodaj wpis")
+	e.clickLast(annaI, "👤 Sam dla siebie")
 	e.clickLast(annaI, "Dom Anny")
 	if got := e.api.lastText(); !strings.Contains(got, "Zapisane") || strings.Contains(got, "Bilans") {
 		t.Fatalf("potwierdzenie: %q", got)
