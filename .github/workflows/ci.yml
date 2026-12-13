@@ -1,0 +1,25 @@
+name: Testy
+
+# Sprawdzenie każdego PR-a i każdej zmiany na main: vet, formatowanie i testy z wykrywaniem wyścigów.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+      - name: Formatowanie
+        run: test -z "$(gofmt -l server)"
+      - name: Vet
+        run: cd server && go vet ./...
+      - name: Testy
+        run: cd server && go test -race ./...

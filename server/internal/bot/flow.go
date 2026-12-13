@@ -25,7 +25,7 @@ func (b *Bot) typeKb() tg.Inline {
 
 // menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innego dnia.
 func (b *Bot) menuKb() tg.Inline {
-	return append(b.typeKb(), []tg.Button{{Text: "📅 Inny dzień", Data: "e:d"}})
+	return append(b.typeKb(), []tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inny dzień", Data: "e:d"}})
 }
 
 // maxBackDays — jak daleko wstecz można dopisać wpis z poziomu bota.
@@ -328,6 +328,45 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 	}
 }
 
+// repeatLastEntry — „Jak ostatnio”: zapisuje na dziś wpis o tych samych parametrach co ostatni wpis osoby
+// (typ, osoba, budowa, pracownicy), bez dalszych pytań.
+func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid int64) {
+	a := b.awFor(st, from)
+	if a == nil || st.U1ID == 0 || st.U2ID == 0 {
+		b.answer(cbID, "Wpisy dodają tylko osoby rozliczane w tej grupie.")
+		return
+	}
+	var last *core.Entry
+	for i := len(st.Entries) - 1; i >= 0; i-- {
+		e := &st.Entries[i]
+		if e.ActorID == from && e.Status == core.StatusActive && !e.AutoPending &&
+			(e.Type == core.TypeTogether || e.Type == core.TypeAlone || e.Type == core.TypeSolo || e.Type == core.TypeJoint) {
+			last = e
+			break
+		}
+	}
+	if last == nil {
+		b.answer(cbID, "Nie masz jeszcze żadnego wpisu do powtórzenia.")
+		return
+	}
+	today := b.today()
+	kind := map[string]byte{core.TypeTogether: 's', core.TypeAlone: 'o', core.TypeSolo: 'x', core.TypeJoint: 'j'}[last.Type]
+	if dup := b.duplicateReason(st, today, from, kind); kind != 'j' && dup != "" {
+		b.answer(cbID, "")
+		b.send(st.GroupID, dup, nil)
+		return
+	}
+	*a = await{}
+	core.ApprovePendingAutos(st, today)
+	a.active, a.actor, a.targetDate, a.promptMsg = true, from, today, mid
+	a.typ, a.target, a.crew, a.crewHost = last.Type, last.TargetID, last.Crew, last.CrewHost
+	if s := st.FindSite(last.SiteID); s != nil && s.Shared {
+		a.sharedOnly = true
+	}
+	b.answer(cbID, "")
+	b.finalizeEntry(st, a, last.Note)
+}
+
 func (b *Bot) duplicateReason(st *core.Instance, date string, actor int64, kind byte) string {
 	typ := map[byte]string{'s': core.TypeTogether, 'o': core.TypeAlone}[kind]
 	if typ == "" {
@@ -368,6 +407,10 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		*a = await{active: true, step: awDay, actor: from, promptMsg: mid}
 		b.answer(cq.ID, "")
 		b.edit(chat, mid, b.name(from)+", za który dzień dopisać wpis? (do "+strconv.Itoa(maxBackDays)+" dni wstecz)", kb)
+		return
+	}
+	if data == "e:r" { // powtórz własny ostatni wpis na dziś
+		b.repeatLastEntry(st, from, cq.ID, mid)
 		return
 	}
 	if len(data) == 3 && strings.HasPrefix(data, "e:") {

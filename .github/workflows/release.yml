@@ -19,7 +19,7 @@ jobs:
         with:
           go-version-file: server/go.mod
       - name: Testy
-        run: cd server && go test ./...
+        run: cd server && go test -race ./...
       - name: Paczka
         run: VERSION="${GITHUB_REF_NAME}" bash server/deploy/make-bundle.sh "$PWD/brygadzista-bundle.tar.gz"
       - name: Wydanie

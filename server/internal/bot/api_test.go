@@ -432,3 +432,12 @@ func TestAPIPartialSettlement(t *testing.T) {
 		t.Fatalf("nowe rozliczenie częściowe: %+v", last)
 	}
 }
+
+func TestStateHidesToken(t *testing.T) {
+	if got := maskToken("123456789:AAEhBP0abcd"); got != "••••abcd" {
+		t.Fatalf("maska: %q", got)
+	}
+	if maskToken("abc") != "" || maskToken("") != "" {
+		t.Fatal("krótki token nie ma podpowiedzi")
+	}
+}
