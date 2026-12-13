@@ -410,7 +410,7 @@
         <div class="field">
           <label for="tgToken">Token bota (od @BotFather)</label>
           <div class="token-wrap">
-            <input type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" spellcheck="false" />
+            <input type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" spellcheck="false" oninput="this.dataset.revealed = ''" />
             <button type="button" class="ghost" id="tgTokenToggle" onclick="toggleToken()">Pokaż</button>
             <button type="button" class="ghost" onclick="copyToken()">Kopiuj</button>
           </div>

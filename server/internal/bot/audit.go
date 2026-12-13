@@ -73,7 +73,7 @@ func (b *Bot) apiAuditExport(w http.ResponseWriter, r *http.Request) {
 	cw.Comma = ';'
 	_ = cw.Write([]string{"Data i godzina", "Źródło", "Kto", "Grupa", "Akcja", "Szczegóły"})
 	for _, x := range rows {
-		_ = cw.Write([]string{x.TS, src(x.Source), x.Actor, b.groupTitleFor(x.GroupID), x.Action, x.Detail})
+		_ = cw.Write([]string{x.TS, src(x.Source), csvSafe(x.Actor), csvSafe(b.groupTitleFor(x.GroupID)), x.Action, csvSafe(x.Detail)})
 	}
 	cw.Flush()
 }
@@ -92,4 +92,12 @@ func (b *Bot) groupTitleFor(gid int64) string {
 		return t
 	}
 	return strconv.FormatInt(gid, 10)
+}
+
+// csvSafe — komórka zaczynająca się od = + - @ (lub tabulatora/CR) bywa w Excelu wykonana jako formuła; dopisujemy apostrof.
+func csvSafe(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 
 	"brygadzista/internal/core"
 
@@ -87,7 +88,11 @@ func migrate(db *sql.DB, path string) error {
 	if v == 2 { // przed zmianą danych dziennika: kopia pliku bazy obok (VACUUM INTO)
 		var n int
 		if db.QueryRow(`SELECT COUNT(*) FROM audit WHERE action = 'ustawienia' AND detail LIKE 'było: %'`).Scan(&n) == nil && n > 0 {
-			_, _ = db.Exec(`VACUUM INTO ?`, path+".przed-v3")
+			if _, err := db.Exec(`VACUUM INTO ?`, path+".przed-v3"); err != nil {
+				if _, statErr := os.Stat(path + ".przed-v3"); statErr != nil { // brak kopii (a nie „już istnieje”) — nie ruszamy danych
+					return fmt.Errorf("kopia bazy przed migracją 3: %w", err)
+				}
+			}
 		}
 	}
 	for i := v; i < len(migrations); i++ {

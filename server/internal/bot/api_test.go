@@ -508,3 +508,11 @@ func TestAuditSettingsDiffAndExport(t *testing.T) {
 		t.Fatalf("txt: %q", string(txt))
 	}
 }
+
+func TestCSVSafe(t *testing.T) {
+	for in, want := range map[string]string{"=1+1": "'=1+1", "+x": "'+x", "-x": "'-x", "@a": "'@a", "zwykły": "zwykły", "": ""} {
+		if got := csvSafe(in); got != want {
+			t.Errorf("%q → %q", in, got)
+		}
+	}
+}
