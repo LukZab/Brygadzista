@@ -168,7 +168,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Budowy | `/lista_budow` | uprawnieni (także spoza pary) | lista budów: 🤝 wspólne i prywatne każdej osoby, (same nazwy; nawigacja: `/nawiguj`) |
 | Budowy | `/nowa_budowa` | rozliczani | dodanie budowy; po nazwie pytanie „👤 Moja” albo „🤝 Wspólna” |
 | Budowy | `/nawiguj` | uprawnieni (także spoza pary) | przyciski z linkami Google Maps do budów z adresem; przycisk „📍 Nawiguj” w menu Budowy |
-| Budowy | `/adres_budowy` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
+| Budowy | `/edytuj_adres` | właściciel budowy | adres budowy (tekst, współrzędne, link Google Maps lub wysłana lokalizacja; „-” usuwa) → bot dołącza link do nawigacji w Google Maps |
 | Budowy | `/nowa_notatka` | uprawnieni (także spoza pary) | notatka do budowy: wybór budowy (lub „Bez budowy”) → treść (do 1000 znaków) |
 | Budowy | `/notatnik` | uprawnieni (także spoza pary) | od razu notatki ze wszystkich budów, po 6 na stronę („🔎 Wybierz budowę” zawęża); przyciski: ✅ wykonano (ponowne kliknięcie cofa), ✏️ edytuj, 🗑 usuń (z potwierdzeniem) |
 | Pomoc | `/pomoc` | uprawnieni | opis i lista komend (też `/start` w znanej grupie) |
@@ -342,7 +342,7 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ## 13. Historia wersji
 
 ### 2.16.2
-Panel: nazwę i adres budowy edytuje się w jednym oknie; usunięto napisy „link do mapy” i „Nawiguj” pod budową (nawiguje pinezka). Bot: naprawa — pierwsze naciśnięcie przycisku klawiatury (np. „🏗 Budowy”) otwiera podmenu; przycisk „📍 Adres budowy” nazywa się „✏️ Edytuj adres”; usunięto podmenu Notatnika („🗒 Pokaż notatki” i /notatnik od razu pokazują notatki); nazwy przycisków mówią wprost, co robią; wiadomość z klawiaturą zostaje w czacie do następnej zmiany menu.
+Panel: nazwę i adres budowy edytuje się w jednym oknie; usunięto napisy „link do mapy” i „Nawiguj” pod budową (nawiguje pinezka). Bot: naprawa — pierwsze naciśnięcie przycisku klawiatury (np. „🏗 Budowy”) otwiera podmenu; przycisk „📍 Adres budowy” nazywa się „✏️ Edytuj adres”, a komenda /adres_budowy to teraz /edytuj_adres; usunięto podmenu Notatnika („🗒 Pokaż notatki” i /notatnik od razu pokazują notatki); nazwy przycisków mówią wprost, co robią; wiadomość z klawiaturą zostaje w czacie do następnej zmiany menu.
 
 ### 2.16.1
 Nawigacja: `/nawiguj` i przycisk „📍 Nawiguj” na klawiaturze Budowy (także w Notatniku dla osób spoza pary) wysyłają przyciski otwierające Google Maps z trasą do budowy z adresem. Panel: ołówek przy budowie zmienia nazwę i adres, pinezka otwiera nawigację do adresu (nieaktywna bez adresu).
