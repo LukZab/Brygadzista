@@ -43,6 +43,8 @@ var commandTable = []cmdDef{
 	{grpWpisy, "nowy_wpis", "Dodaj nowy wpis", "", "dodaj wpis za dziś lub do 7 dni wstecz (razem, sam: dla siebie lub dla drugiej osoby, albo 🤝 wspólna budowa)", scopeGroup},
 	{grpWpisy, "ostatni_wpis", "Pokaż ostatni wpis", "", "pokaż ostatni wpis", scopeGroup},
 	{grpWpisy, "cofnij_wpis", "Cofnij ostatni wpis", "", "cofnij ostatni wpis", scopeGroup},
+	{grpWpisy, "zaplanuj_dzien", "Zaplanuj wydarzenie na wybrany dzień", "", "dodaj wydarzenie z wyprzedzeniem; przypomnę o nim 3 dni robocze i 1 dzień przed, o godzinie wieczornego pytania", scopeGroup},
+	{grpWpisy, "plan_dni", "Pokaż zaplanowane wydarzenia", "", "lista nadchodzących wydarzeń z możliwością usunięcia", scopeGroup},
 	{grpWpisy, "usun_historie", "Usuń całą historię wpisów (zgoda obu osób)", "", "usuń całą historię wpisów (zgoda obu osób)", scopeGroup},
 	{grpStat, "statystyki", "Pokaż statystyki: tydzień, miesiąc, kwartał, rok lub X dni", "[tydzień|miesiąc|kwartał|rok|X]", "dni robocze na budowach i podział wpisów w bieżącym okresie albo w ostatnich X dniach", scopeGroup},
 	{grpStat, "eksport_wpisow", "Eksportuj wpisy do pliku CSV lub TXT", "[dni] [txt]", "plik z zestawieniem wpisów (domyślnie 14 dni)", scopeGroup},
@@ -144,6 +146,7 @@ func groupMenu(group string) (string, tg.Inline) {
 		return "📝 Wpisy — co zrobić?", tg.Inline{
 			{btn("➕ Dodaj nowy", "m:nowy_wpis"), btn("🕘 Pokaż ostatni", "m:ostatni_wpis")},
 			{btn("↩️ Cofnij ostatni", "m:cofnij_wpis"), btn("🧹 Usuń historię", "m:usun_historie")},
+			{btn("📅 Zaplanuj dzień", "m:zaplanuj_dzien"), btn("📋 Plan dni", "m:plan_dni")},
 		}
 	case grpStat:
 		return "📈 Statystyki — za jaki okres?", tg.Inline{

@@ -36,6 +36,7 @@ func (b *Bot) CheckSchedule() {
 		if st.LastSchedDate != today {
 			st.LastSchedDate = today
 			st.RemindedT, st.RemindedT1, st.AutoT2Done, st.YesterdayPrompted = false, false, false, false
+			st.PruneEvents(today)
 			b.save(st)
 		}
 
@@ -62,6 +63,11 @@ func (b *Bot) CheckSchedule() {
 		}
 
 		b.checkMonthly(st, now, nowMin)
+
+		// Przypomnienia o wydarzeniach: o godzinie pytania, także w dniu wolnym (1 dzień kalendarzowy przed).
+		if nowMin >= parseHM(st.PromptTime) {
+			b.sendEventReminders(st, today)
+		}
 
 		if !core.IsWorkday(st, today) {
 			continue
@@ -94,9 +100,9 @@ func (b *Bot) CheckSchedule() {
 		case !st.RemindedT && nowMin >= tMin:
 			st.RemindedT = true
 			if m1 && m2 {
-				b.sendReminder(st, "Cześć "+b.name(st.U1ID)+" i "+b.name(st.U2ID)+"! 👷 Jak minął dzisiejszy dzień? Zgłoście wpis poniżej.")
+				b.sendReminder(st, "Cześć "+b.name(st.U1ID)+" i "+b.name(st.U2ID)+"! 👷 Jak minął dzisiejszy dzień? Zgłoście wpis poniżej."+b.eventsDayNote(st, today))
 			} else if m1 || m2 {
-				b.sendReminder(st, b.missingNames(st, m1, m2)+", jak minął Twój dzień? Brakuje dzisiejszego wpisu.")
+				b.sendReminder(st, b.missingNames(st, m1, m2)+", jak minął Twój dzień? Brakuje dzisiejszego wpisu."+b.eventsDayNote(st, today))
 			}
 			b.save(st)
 		}

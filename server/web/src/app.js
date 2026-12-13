@@ -203,6 +203,106 @@
     function renderAll() {
       renderInstanceSelector();
       renderCalendar();
+      renderPlan();
+    }
+
+    // ---- Plan dni („Zaplanuj dzień”): te same wydarzenia i te same przypomnienia co w bocie ----
+    function planSiteName(inst, id) {
+      const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
+      return s ? s.name : "";
+    }
+
+    function renderPlan() {
+      const inst = getActiveInstance();
+      const box = document.getElementById("planList");
+      if (!inst) { box.innerHTML = ""; return; }
+      const today = formatDateYMD(new Date());
+      const sel = document.getElementById("planSite");
+      const keep = sel.value;
+      sel.innerHTML = `<option value="0">— bez budowy —</option>` + (inst.sites || []).map((s) => `<option value="${s.id}">${s.shared ? "🤝 " : ""}${escapeHtml(s.name)}</option>`).join("");
+      if (keep) sel.value = keep;
+      const ev = (inst.events || []).filter((e) => e.date >= today);
+      if (!ev.length) { box.innerHTML = `<div class="hint">Brak zaplanowanych wydarzeń.</div>`; return; }
+      box.innerHTML = ev.map((e) => {
+        const site = planSiteName(inst, e.site_id);
+        return `<div class="day-entry-row"><div><div style="font-weight:700;">${escapeHtml(e.title)}</div><div style="color:var(--muted);">${escapeHtml(e.date)}${site ? " · budowa: " + escapeHtml(site) : ""}${e.created_by ? " · dodał(a): " + escapeHtml(userLabelById(e.created_by)) : ""}</div></div>
+          <div style="display:flex;gap:6px;flex-shrink:0;"><button type="button" onclick='editPlan(${JSON.stringify(e.id)})'>Edytuj</button><button type="button" onclick='deletePlan(${JSON.stringify(e.id)})'>Usuń</button></div></div>`;
+      }).join("");
+    }
+
+    let planPreviewSeq = 0;
+    async function previewPlan() {
+      const inst = getActiveInstance();
+      const date = document.getElementById("planDate").value;
+      const out = document.getElementById("planPreview");
+      if (!inst || !date) { out.textContent = ""; return; }
+      const seq = ++planPreviewSeq;
+      try {
+        const r = await fetch(`/api/event/preview?group_id=${encodeURIComponent(inst.group_id)}&date=${encodeURIComponent(date)}`);
+        const d = await r.json();
+        if (seq !== planPreviewSeq) return;
+        out.textContent = d.ok ? d.text : (d.err || "");
+      } catch { out.textContent = ""; }
+    }
+
+    function resetPlanForm() {
+      document.getElementById("planDate").value = "";
+      document.getElementById("planTitle").value = "";
+      document.getElementById("planSite").value = "0";
+      document.getElementById("planSave").dataset.id = "";
+      document.getElementById("planSave").textContent = "➕ Zaplanuj";
+      document.getElementById("planCancel").classList.add("hidden");
+      document.getElementById("planPreview").textContent = "";
+    }
+
+    function editPlan(id) {
+      const inst = getActiveInstance();
+      const e = inst && (inst.events || []).find((x) => Number(x.id) === Number(id));
+      if (!e) return;
+      document.getElementById("planDate").value = e.date;
+      document.getElementById("planTitle").value = e.title;
+      document.getElementById("planSite").value = String(e.site_id || 0);
+      const btn = document.getElementById("planSave");
+      btn.dataset.id = String(e.id);
+      btn.textContent = "💾 Zapisz zmiany";
+      document.getElementById("planCancel").classList.remove("hidden");
+      previewPlan();
+      document.getElementById("planCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    async function savePlan() {
+      const inst = getActiveInstance();
+      if (!inst) return;
+      const btn = document.getElementById("planSave");
+      const body = {
+        group_id: Number(inst.group_id), id: Number(btn.dataset.id || 0),
+        date: document.getElementById("planDate").value,
+        title: document.getElementById("planTitle").value,
+        site_id: Number(document.getElementById("planSite").value || 0),
+      };
+      if (!body.date || !body.title.trim()) { showToast("Podaj datę i nazwę wydarzenia"); return; }
+      try {
+        const res = await fetch("/api/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.err || "Błąd zapisu wydarzenia");
+        resetPlanForm();
+        await loadState("data").catch(() => {});
+        renderAll();
+        showToast("Zapisano wydarzenie");
+      } catch (err) { showToast(err.message || "Nie udało się zapisać wydarzenia"); }
+    }
+
+    async function deletePlan(id) {
+      const inst = getActiveInstance();
+      if (!inst) return;
+      try {
+        const res = await fetch("/api/event/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), id: Number(id) }) });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.err || "Błąd usuwania");
+        await loadState("data").catch(() => {});
+        renderAll();
+        showToast("Usunięto wydarzenie");
+      } catch (err) { showToast(err.message || "Nie udało się usunąć wydarzenia"); }
     }
 
     function renderInstanceSelector() {
@@ -315,6 +415,8 @@
           return `<div class="${cls}"><div style="font-weight:700;">${escapeHtml(item.note || "(bez nazwy budowy)")}</div><div style="font-size:0.72rem;opacity:0.8;">${escapeHtml(shortType)}</div></div>`;
         }).join("");
 
+        const planChips = (inst.events || []).filter((e) => e.date === ymd).map((e) => `<div class="entry-chip plan"><div style="font-weight:700;">📅 ${escapeHtml(e.title)}</div></div>`).join("");
+
         html += `
           <div class="day-cell ${isToday} ${isFree}" title="${holiday}" onclick="openDayModal('${ymd}')">
             <div class="day-head">
@@ -322,6 +424,7 @@
               <span style="font-size:0.7rem; color:var(--muted);">${dayItems.length ? dayItems.length : ""}</span>
             </div>
             ${holiday ? `<div class="day-holiday">${holiday}</div>` : ""}
+            ${planChips}
             ${chips}
           </div>
         `;

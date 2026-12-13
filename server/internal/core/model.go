@@ -88,6 +88,10 @@ type Instance struct {
 	Sites      []Site  `json:"sites"`
 	NextSiteID uint16  `json:"next_site_id"`
 
+	// Plan dnia: wydarzenia wpisane z wyprzedzeniem (przypomnienia 3 dni robocze i 1 dzień przed).
+	Events      []Event `json:"events"`
+	NextEventID uint32  `json:"next_event_id"`
+
 	// Stan harmonogramu dnia.
 	RemindedT         bool   `json:"reminded_t"`
 	RemindedT1        bool   `json:"reminded_t1"`

@@ -60,7 +60,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 
 	if st.U1ID == 0 || st.U2ID == 0 {
 		switch cmd {
-		case "/bilans", "/rozlicz", "/nowy_wpis", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki":
+		case "/bilans", "/rozlicz", "/nowy_wpis", "/zaplanuj_dzien", "/plan_dni", "/ostatni_wpis", "/cofnij_wpis", "/usun_historie", "/eksport_wpisow", "/statystyki":
 			b.send(st.GroupID, "Nie wiem jeszcze, które dwie osoby się rozliczają. Widzę tu: "+b.membersText(st)+".\nAdministrator może to ustawić komendą /wybierz_osoby albo w panelu: "+b.PanelURL, nil)
 			return
 		}
@@ -73,6 +73,10 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			return
 		}
 		b.sendMenu(st, b.name(uid)+", co wpisać za dzisiaj?")
+	case "/zaplanuj_dzien":
+		b.cmdPlanStart(st, uid, participant)
+	case "/plan_dni":
+		b.cmdPlanList(st)
 	case "/bilans":
 		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate+b.lastSettleLine(st), nil)
 	case "/statystyki":
@@ -246,6 +250,9 @@ func (b *Bot) cmdReport(st *core.Instance, arg string) {
 func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 	a := b.awFor(st, from)
 	if a == nil || !a.active {
+		return
+	}
+	if b.handlePlanText(st, a, text) {
 		return
 	}
 	switch a.step {
