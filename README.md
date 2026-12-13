@@ -147,7 +147,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | ⚖️ Bilans | 📊 Pokaż bilans · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
 | 📝 Wpisy | ➕ Nowy wpis · 🕘 Ostatni wpis · ↩️ Cofnij wpis · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
 | 📈 Statystyki | 📈 Tydzień · 📈 Miesiąc · 📈 Kwartał · 📈 Rok · 📄 Eksport do pliku |
-| 🏗 Budowy | 📋 Lista budów · ➕ Nowa budowa · 🗒 Notatnik · ➕ Nowa notatka |
+| 🏗 Budowy | 📋 Lista budów · ➕ Nowa budowa · 📍 Nawiguj · 📍 Edytuj adres · 🗒 Notatnik · ➕ Nowa notatka |
 
 **Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera podmenu (klawiatura pod polem, `⬅️ Wróć`): 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
 
