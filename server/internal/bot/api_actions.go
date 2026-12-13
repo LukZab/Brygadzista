@@ -27,12 +27,12 @@ func (b *Bot) apiClearHistory(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "nieznana instancja")
 		return
 	}
-	n, ev := st.ClearHistory(b.today())
+	n, ev, nt := st.ClearHistory(b.today())
 	b.recalc(st)
 	b.save(st)
-	b.audit("panel", 0, st.GroupID, "wyczyszczenie historii", "usunięto wpisów: "+itoa(n)+", wydarzeń: "+itoa(ev))
-	b.send(st.GroupID, "🖥 Panel WWW — 🧹 historia usunięta (wpisy: "+itoa(n)+", wydarzenia: "+itoa(ev)+"). Zaczynamy od nowa, od "+st.CycleStartDate+".", nil)
-	writeJSON(w, 200, map[string]any{"ok": true, "removed": n, "removed_events": ev})
+	b.audit("panel", 0, st.GroupID, "wyczyszczenie historii", "usunięto wpisów: "+itoa(n)+", wydarzeń: "+itoa(ev)+", notatek: "+itoa(nt))
+	b.send(st.GroupID, "🖥 Panel WWW — 🧹 historia usunięta (wpisy: "+itoa(n)+", wydarzenia: "+itoa(ev)+", notatki: "+itoa(nt)+"). Zaczynamy od nowa, od "+st.CycleStartDate+".", nil)
+	writeJSON(w, 200, map[string]any{"ok": true, "removed": n, "removed_events": ev, "removed_notes": nt})
 }
 
 // apiSkipToday — jak przycisk „🚫 Dziś bez pracy”: koniec przypomnień i wpisu automatycznego na dziś.

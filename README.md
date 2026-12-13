@@ -146,7 +146,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | ⚖️ Bilans | 📊 Pokaż · 💸 Rozlicz (pyta o liczbę dni) · 0️⃣ Wyzeruj |
 | 📝 Wpisy | ➕ Dodaj nowy · 🕘 Pokaż ostatni · ↩️ Cofnij ostatni · 🧹 Usuń historię · 📅 Zaplanuj dzień · 📋 Plan dni |
 | 📈 Statystyki | Tydzień · Miesiąc · Kwartał · Rok · 📄 Eksport do pliku |
-| 🏗 Budowy | 📋 Lista · ➕ Nowa |
+| 🏗 Budowy | 📋 Lista · ➕ Nowa · 🗒 Notatnik · ➕ Notatka |
 
 **Czat prywatny administratora** ma własną klawiaturę: `🛠 Administracja` · `❓ Pomoc` (wysyłaną przy `/start`, `/pomoc` i `/menu`). `🛠 Administracja` otwiera przyciski czynności: 📋 Przegląd grup · 🔄 Odśwież dane · ⬆️ Aktualizuj · 🆔 Moje ID; `❓ Pomoc` pokazuje przegląd grup i listę komend czatu prywatnego. Wybór osób i bilans początkowy ustawia się w grupie (komendy z tabeli niżej) albo w panelu.
 
@@ -166,6 +166,8 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 | Statystyki | `/eksport_wpisow [dni] [txt]` | uprawnieni | czytelne zestawienie: CSV do Excela (`;`, BOM, polskie nagłówki: data, dzień tygodnia, rodzaj, kto, dla kogo, budowa, pracownicy, zmiana i bilans po wpisie; cofnięte wpisy pominięte) albo `txt` do czytania |
 | Budowy | `/lista_budow` | uprawnieni | lista budów: 🤝 wspólne i prywatne każdej osoby |
 | Budowy | `/nowa_budowa` | rozliczani | dodanie budowy; po nazwie pytanie „👤 Moja” albo „🤝 Wspólna” |
+| Budowy | `/nowa_notatka` | uprawnieni (także spoza pary) | notatka do budowy: wybór budowy (lub „Bez budowy”) → treść (do 1000 znaków) |
+| Budowy | `/notatnik` | uprawnieni (także spoza pary) | notatki wybranej budowy (lub wszystkich), po 6 na stronę; przyciski: ✅ wykonano (ponowne kliknięcie cofa), ✏️ edytuj, 🗑 usuń (z potwierdzeniem) |
 | Pomoc | `/pomoc` | uprawnieni | opis i lista komend (też `/start` w znanej grupie) |
 | Pomoc | `/menu` | uprawnieni | klawiatura pod polem wpisywania |
 | Pomoc | `/anuluj` | rozliczani | przerwij bieżący krok (w każdej części menu) |
@@ -180,13 +182,15 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 
 **Menu „/” Telegrama** jest ustawiane przy starcie usługi, po sparowaniu admina i po dodaniu grupy, osobno dla zakresów: wszystkie grupy (komendy bez Administracji), administrator w każdej znanej grupie (`chat_member` — komplet), czat prywatny administratora (Administracja z czatu prywatnego + `/pomoc`, `/menu`, `/id`). Komendy administracji widzi więc tylko administrator.
 
-**Menu dopasowane do użytkownika:** każdy widzi w menu „/” i na klawiaturze tylko to, z czego może skorzystać. Osoba spoza pary w grupie (bot ją ignoruje) widzi tylko `/id`, `/anuluj` oraz planowanie dnia (`/zaplanuj_dzien`, `/plan_dni` — każda osoba w grupie może zaplanować wydarzenie i je usunąć); osoby rozliczane — komendy grupy; administrator — komplet z Administracją. Dopóki administrator nie wybierze pary osób, komendy wymagające pary (bilans, wpisy, statystyki, budowy…) są w menu ukryte, a klawiatura pod polem wpisywania ma tylko `❓ Pomoc`. `/rozlicz` oraz przyciski „Rozlicz” i „Wyzeruj” są ukryte, gdy bilans wynosi 0 (menu odświeża się samo, gdy bilans przechodzi przez zero). Po wyborze pary menu i klawiatura rozszerzają się same.
+**Menu dopasowane do użytkownika:** każdy widzi w menu „/” i na klawiaturze tylko to, z czego może skorzystać. Osoba spoza pary w grupie (bot ją ignoruje) widzi tylko `/id`, `/anuluj`, planowanie dnia (`/zaplanuj_dzien`, `/plan_dni` — każda osoba w grupie może zaplanować wydarzenie i je usunąć) oraz notatnik (`/nowa_notatka`, `/notatnik`); osoby rozliczane — komendy grupy; administrator — komplet z Administracją. Dopóki administrator nie wybierze pary osób, komendy wymagające pary (bilans, wpisy, statystyki, budowy…) są w menu ukryte, a klawiatura pod polem wpisywania ma tylko `📅 Plan dni`, `🗒 Notatnik` i `❓ Pomoc`. `/rozlicz` oraz przyciski „Rozlicz” i „Wyzeruj” są ukryte, gdy bilans wynosi 0 (menu odświeża się samo, gdy bilans przechodzi przez zero). Po wyborze pary menu i klawiatura rozszerzają się same.
 
 „Uprawnieni” = dwie osoby rozliczane i admin; reszta grupy jest ignorowana. Komendy w czacie prywatnym obsługuje tylko admin.
 
 **Przepływ wpisu:** typ (`👥 Razem` / `🔧 Sam, dla …`) → przy „Sam, dla …”: `👤 Siebie (solo)` albo imię drugiej osoby (sam dla drugiego) → przy „razem”: „dla kogo dziś pracowaliście?” → *(gdy włączono pracowników)* „ilu pracowników?” (`Brak`, `+1`…`+5`, `Jak zwykle: +N`) → budowa → zapis „✅ Zapisane (data): … Bilans: …”. Lista budowy: 5 ostatnio użytych budów właściciela, `🔍 Szukaj budowy`, `➕ Nowa budowa`, `Bez budowy`. Wyszukiwanie po fragmencie nazwy ignoruje wielkość liter i polskie znaki („mlynow” znajdzie „Młynów”), do 8 wyników.
 
 **Cofanie** (`/cofnij_wpis`): swój wpis cofa autor; wspólny — każda z dwóch osób; cudzy — admin od razu, osoba rozliczana tylko **za zgodą autora** (przyciski Zgoda / Odmowa).
+
+**Notatnik:** notatki przypięte do budowy (albo „Bez budowy”); zapisuje je każda znana osoba w grupie, także spoza pary, a widzą i zmieniają je wszyscy (ślad w dzienniku zmian: kto i co). Notatka ma autora, datę, znacznik „(edytowano)” i oznaczenie „wykonano” (✅, tekst skreślony; wykonane są na liście po niewykonanych). Limity: 1000 znaków na notatkę, 500 notatek na grupę, bez automatycznego czyszczenia. Notatki nie wpływają na bilans ani statystyki i niczego nie przypominają. Usunięcie budowy przenosi jej notatki do „Bez budowy” z nazwą budowy na początku treści; „Usuń historię grupy” kasuje też wszystkie notatki. Zapis z panelu jest ogłaszany w grupie jednym wierszem, notatka z bota ma tylko potwierdzenie dla piszącego. Panel: karta „🗒 Notatnik” w zakładce Budowy (filtr budowy i „Niewykonane”, zielony ptaszek, edycja, usuwanie, „➕ Nowa notatka”) oraz licznik 🗒 przy budowie; API: `POST /api/note`, `/api/note/done`, `/api/note/delete`, notatki są w `GET /api/state`. Zdjęcia przy notatkach: opcja rozwoju.
 
 **Plan dni:** wydarzenie widzą wszyscy w grupie (dodać lub usunąć może każda osoba w grupie, także spoza pary — w bocie i w panelu). Przypomnienie jest wysyłane raz (flagi `remind3_sent` / `remind1_sent` przeżywają restart); gdy termin jest za blisko, wychodzą tylko te przypomnienia, których pora jeszcze nie minęła, a bot mówi przy dodaniu, kiedy przyjdą. Zmiana daty w panelu przelicza przypomnienia. Wydarzenia nie wpływają na bilans ani statystyki; wydarzenia starsze niż 30 dni po terminie są usuwane. Powtarzanie wydarzeń: opcja rozbudowy na później.
 
@@ -332,6 +336,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 ---
 
 ## 13. Historia wersji
+
+### 2.10.0
+Notatnik: notatki przypięte do budów, które zapisuje każda znana osoba w grupie (także spoza pary). Bot: `/nowa_notatka` i `/notatnik` (przyciski: wykonano, edytuj, usuń; w grupie bez pary przycisk „🗒 Notatnik” na klawiaturze), panel: karta „Notatnik” w zakładce Budowy. „Usuń historię grupy” kasuje też notatki; usunięcie budowy przenosi jej notatki do „Bez budowy”.
 
 ### 2.9.6
 „Usuń historię grupy” usuwa teraz wszystko z grupy: wpisy pracy i wydarzenia z planu dni (bilans wraca do 0, nowy cykl od dziś); działa tak samo w panelu i w bocie (`/usun_historie`). W panelu grupę wybiera się z listy obok przycisku w nowej karcie „Strefa ryzyka” (Konfiguracja). Style inline panelu przeniesione do klas CSS; z nagłówka panelu usunięto podtytuł.

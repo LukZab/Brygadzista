@@ -1,0 +1,180 @@
+package bot
+
+import (
+	"strings"
+	"testing"
+
+	"brygadzista/internal/core"
+)
+
+func TestNotebookFlow(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.b.mu.Lock()
+	st.GetOrCreateSite(annaI, "Hala X")
+	e.b.mu.Unlock()
+
+	// dodanie notatki do budowy (osoba z pary)
+	e.say(annaI, "/nowa_notatka")
+	if !strings.Contains(e.api.lastText(), "do której budowy") {
+		t.Fatalf("pytanie o budowę: %q", e.api.lastText())
+	}
+	e.clickLast(annaI, "Hala X")
+	if !strings.Contains(e.api.lastText(), "Napisz notatkę") {
+		t.Fatalf("pytanie o treść: %q", e.api.lastText())
+	}
+	e.say(annaI, "Zamówić beton")
+	if len(st.Notes) != 1 || st.Notes[0].Text != "Zamówić beton" || st.Notes[0].By != annaI || st.Notes[0].SiteID == 0 {
+		t.Fatalf("notatka: %+v", st.Notes)
+	}
+	if !strings.Contains(e.api.lastText(), "Zapisano notatkę (budowa: Hala X)") {
+		t.Fatalf("potwierdzenie: %q", e.api.lastText())
+	}
+
+	// osoba spoza pary też zapisuje, bez budowy
+	e.say(celiI, "/nowa_notatka")
+	e.clickLast(celiI, "Bez budowy")
+	e.say(celiI, "Klucze u kierownika")
+	if len(st.Notes) != 2 || st.Notes[1].By != celiI || st.Notes[1].SiteID != 0 {
+		t.Fatalf("notatka osoby spoza pary: %+v", st.Notes)
+	}
+	// zwykły tekst bez kroku jest ignorowany
+	n := len(e.api.log)
+	e.say(celiI, "Hala X")
+	if len(e.api.log) != n {
+		t.Fatal("zwykły tekst osoby spoza pary jest ignorowany")
+	}
+
+	// lista: wybór budowy, potem wszystkie
+	e.say(bartI, "/notatnik")
+	if _, ok := e.api.buttons()["Wszystkie (2)"]; !ok {
+		t.Fatalf("wybór budowy: %q %v", e.api.lastText(), e.api.buttons())
+	}
+	e.clickLast(bartI, "Wszystkie (2)")
+	txt := e.api.lastText()
+	if !strings.Contains(txt, "Zamówić beton") || !strings.Contains(txt, "[Hala X]") || !strings.Contains(txt, "Klucze u kierownika") {
+		t.Fatalf("lista: %q", txt)
+	}
+
+	// wykonano: ✅ i skreślony tekst, wykonane na końcu; ponowne kliknięcie cofa
+	// (najnowsza notatka — Klucze — jest pod numerem 1)
+	e.clickLast(bartI, "✅ 1")
+	txt = e.api.lastText()
+	if !strings.Contains(txt, "✅ 2.") || !strings.Contains(txt, "K̶l̶u̶c̶z̶e̶") || !st.Notes[1].Done {
+		t.Fatalf("wykonano: %q %+v", txt, st.Notes)
+	}
+	e.clickLast(bartI, "↩️ 2")
+	if st.Notes[1].Done || strings.Contains(e.api.lastText(), "✅ 2.") {
+		t.Fatalf("cofnięcie: %q", e.api.lastText())
+	}
+
+	// edycja cudzej notatki
+	e.clickLast(bartI, "✏️ 2") // 2. = starsza, Zamówić beton
+	if !strings.Contains(e.api.lastText(), "nową treść") {
+		t.Fatalf("edycja: %q", e.api.lastText())
+	}
+	e.say(bartI, "Zamówić beton B25")
+	if st.Notes[0].Text != "Zamówić beton B25" || st.Notes[0].Edited == "" || st.Notes[0].By != annaI {
+		t.Fatalf("po edycji: %+v", st.Notes[0])
+	}
+
+	// usuwanie z potwierdzeniem
+	e.say(bartI, "/notatnik")
+	e.clickLast(bartI, "Wszystkie (2)")
+	e.clickLast(bartI, "🗑 2")
+	if !strings.Contains(e.api.lastText(), "Usunąć notatkę?") || len(st.Notes) != 2 {
+		t.Fatalf("pytanie o usunięcie: %q", e.api.lastText())
+	}
+	e.clickLast(bartI, "🗑 Usuń")
+	if len(st.Notes) != 1 || st.Notes[0].Text != "Klucze u kierownika" {
+		t.Fatalf("po usunięciu: %+v", st.Notes)
+	}
+	// anulowanie w trakcie dodawania
+	e.say(annaI, "/nowa_notatka")
+	e.clickLast(annaI, "Anuluj")
+	if !strings.Contains(e.api.lastText(), "Anulowane") {
+		t.Fatalf("anulowanie: %q", e.api.lastText())
+	}
+
+	// za długa treść: pytanie zostaje
+	e.say(annaI, "/nowa_notatka")
+	e.clickLast(annaI, "Bez budowy")
+	e.say(annaI, strings.Repeat("a", 1001))
+	if !strings.Contains(e.api.lastText(), "za długa") || len(st.Notes) != 1 {
+		t.Fatalf("za długa: %q", e.api.lastText())
+	}
+	e.say(annaI, "/anuluj")
+}
+
+func TestNotebookMenuAndKeyboard(t *testing.T) {
+	for _, c := range commandsFor(scopeMember, false, true) {
+		if c.Command == "nowa_notatka" {
+			goto ok
+		}
+	}
+	t.Fatal("osoba spoza pary ma /nowa_notatka w menu")
+ok:
+	found := false
+	for _, row := range replyKb(core.NewInstance(1)) {
+		for _, b := range row {
+			found = found || b == kbNotes
+		}
+	}
+	if !found {
+		t.Fatal("klawiatura bez pary ma przycisk Notatnik")
+	}
+}
+
+func TestPanelNotes(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.b.mu.Lock()
+	site := st.GetOrCreateSite(annaI, "Hala X")
+	e.b.mu.Unlock()
+
+	if code, _, _ := e.http("POST", "/api/note", map[string]any{"group_id": gid, "text": "x", "person_id": 12345}); code != 400 {
+		t.Fatalf("nieznana osoba: %d", code)
+	}
+	if code, _, _ := e.http("POST", "/api/note", map[string]any{"group_id": 777, "text": "x", "person_id": annaI}); code != 404 {
+		t.Fatalf("nieznana grupa: %d", code)
+	}
+	code, m, _ := e.http("POST", "/api/note", map[string]any{"group_id": gid, "site_id": site.ID, "text": "Odebrać klucze", "person_id": annaI})
+	if code != 200 || len(st.Notes) != 1 || st.Notes[0].SiteID != site.ID {
+		t.Fatalf("dodanie: %d %v %+v", code, m, st.Notes)
+	}
+	if !strings.Contains(e.api.lastText(), "Panel WWW — notatka (Hala X) Odebrać klucze") {
+		t.Fatalf("ogłoszenie: %q", e.api.lastText())
+	}
+	id := st.Notes[0].ID
+	if code, _, _ := e.http("POST", "/api/note", map[string]any{"group_id": gid, "id": id, "site_id": 0, "text": "Odebrać klucze od Jana"}); code != 200 || st.Notes[0].Text != "Odebrać klucze od Jana" || st.Notes[0].Edited == "" {
+		t.Fatalf("zmiana: %+v", st.Notes)
+	}
+	if code, _, _ := e.http("POST", "/api/note/done", map[string]any{"group_id": gid, "id": id, "done": true, "person_id": bartI}); code != 200 || !st.Notes[0].Done || st.Notes[0].DoneBy != bartI {
+		t.Fatalf("wykonano: %+v", st.Notes)
+	}
+	if code, _, body := e.http("GET", "/api/state", nil); code != 200 || !strings.Contains(string(body), `"notes":[{`) {
+		t.Fatalf("stan: %d", code)
+	}
+
+	// usunięcie budowy przenosi notatki do „Bez budowy”
+	if code, _, _ := e.http("POST", "/api/note", map[string]any{"group_id": gid, "site_id": site.ID, "text": "Przy budowie", "person_id": annaI}); code != 200 {
+		t.Fatal("dodanie 2")
+	}
+	if code, m, _ := e.http("POST", "/api/site/delete", map[string]any{"group_id": gid, "id": site.ID}); code != 200 || m["notes_moved"].(float64) != 1 {
+		t.Fatalf("usunięcie budowy: %d %v", code, m)
+	}
+	if st.Notes[1].SiteID != 0 || st.Notes[1].Text != "[Hala X] Przy budowie" {
+		t.Fatalf("przeniesiona: %+v", st.Notes[1])
+	}
+
+	if code, _, _ := e.http("POST", "/api/note/delete", map[string]any{"group_id": gid, "id": id}); code != 200 || len(st.Notes) != 1 {
+		t.Fatalf("usunięcie: %+v", st.Notes)
+	}
+	if code, _, _ := e.http("POST", "/api/note/delete", map[string]any{"group_id": gid, "id": id}); code != 404 {
+		t.Fatalf("podwójne usunięcie: %d", code)
+	}
+	// usunięcie historii grupy kasuje też notatki
+	if code, m, _ := e.http("POST", "/api/history/clear", map[string]any{"group_id": gid}); code != 200 || m["removed_notes"].(float64) != 1 || len(st.Notes) != 0 {
+		t.Fatalf("historia: %d %v %+v", code, m, st.Notes)
+	}
+}

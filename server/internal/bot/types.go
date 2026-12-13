@@ -55,6 +55,9 @@ const (
 	awEventTitle  // „Zaplanuj dzień”: nazwa wydarzenia
 	awEventWho    // „Zaplanuj dzień”: czyj dzień (osoba albo wszyscy)
 	awEventSite   // „Zaplanuj dzień”: budowa (opcjonalnie)
+	awNoteSite    // Notatnik: budowa nowej notatki
+	awNoteText    // Notatnik: treść nowej notatki
+	awNoteEdit    // Notatnik: nowa treść istniejącej notatki
 )
 
 // await — stan wpisu w toku dla jednej osoby (tylko w pamięci).
@@ -75,6 +78,8 @@ type await struct {
 	crewSecond      bool   // joint: pytanie o pracowników drugiej osoby
 	eventTitle      string // „Zaplanuj dzień”: nazwa wydarzenia w toku
 	eventPerson     int64  // „Zaplanuj dzień”: czyj dzień (0 = wszyscy)
+	noteSite        uint16 // Notatnik: budowa nowej notatki
+	noteID          uint32 // Notatnik: edytowana notatka
 }
 
 type pendingAction struct {

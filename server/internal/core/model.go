@@ -92,6 +92,10 @@ type Instance struct {
 	Events      []Event `json:"events"`
 	NextEventID uint32  `json:"next_event_id"`
 
+	// Notatnik: notatki przypięte do budów (albo bez budowy), widoczne dla wszystkich w grupie.
+	Notes      []Note `json:"notes"`
+	NextNoteID uint32 `json:"next_note_id"`
+
 	// Stan harmonogramu dnia.
 	RemindedT         bool   `json:"reminded_t"`
 	RemindedT1        bool   `json:"reminded_t1"`

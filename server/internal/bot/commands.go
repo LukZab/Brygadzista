@@ -78,6 +78,10 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 		b.cmdPlanStart(st, uid)
 	case "/plan_dni":
 		b.cmdPlanList(st)
+	case "/nowa_notatka":
+		b.cmdNoteStart(st, uid)
+	case "/notatnik":
+		b.cmdNotebook(st)
 	case "/bilans":
 		b.send(st.GroupID, "📊 "+b.groupLabel(st)+"\nBilans: "+b.balanceText(st)+"\nLiczony od: "+st.CycleStartDate+b.lastSettleLine(st), nil)
 	case "/statystyki":
@@ -124,7 +128,7 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 			any := false
 			for _, s := range st.Sites {
 				if (o == 0 && s.Shared) || (o != 0 && !s.Shared && s.OwnerID == o) {
-					t += "\n• " + s.Name
+					t += "\n• " + s.Name + noteSiteSuffix(st, s.ID)
 					any = true
 				}
 			}
@@ -253,7 +257,7 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string) {
 	if a == nil || !a.active {
 		return
 	}
-	if b.handlePlanText(st, a, text) {
+	if b.handlePlanText(st, a, text) || b.handleNoteText(st, a, text) {
 		return
 	}
 	switch a.step {

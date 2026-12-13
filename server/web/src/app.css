@@ -370,3 +370,19 @@
     .pre-hint { white-space: pre-wrap !important; }
     .kpi .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; }
     .card .hint.hint-top10 { margin: -4px 0 10px !important; } .card .hint.my-6 { margin: 6px 0 !important; } .card .hint.mt-6 { margin-top: 6px !important; }
+    /* Notatnik */
+    .mt-14 { margin-top: 14px !important; }
+    .notes-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .notes-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+    .note-row { display: flex; align-items: flex-start; gap: 10px; background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .note-check { flex-shrink: 0; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: transparent; color: transparent; border: 2px solid var(--border); }
+    .note-check:hover { border-color: var(--ok); }
+    .note-check.done { background: var(--ok); border-color: var(--ok); color: #04210f; }
+    .note-body { flex: 1; min-width: 0; }
+    .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .note-meta { font-size: 0.74rem; color: var(--muted); margin-top: 3px; }
+    .note-row.done .note-text { text-decoration: line-through; color: var(--muted); }
+    .note-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .note-badge { padding: 2px 8px; font-size: 0.78rem; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+    @media (max-width: 640px) { .note-row { flex-wrap: wrap; } .note-actions { width: 100%; justify-content: flex-end; } }

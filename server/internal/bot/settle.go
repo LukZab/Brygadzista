@@ -135,8 +135,8 @@ func (b *Bot) confirmTwoPerson(st *core.Instance, uid int64) {
 		b.audit("telegram", uid, st.GroupID, "rozliczenie częściowe", fmt.Sprintf("%s: %s dla %s", core.PlDays(p.days), b.name(debtor), b.name(creditor)))
 		b.send(st.GroupID, "✅ Rozliczono "+core.PlDays(p.days)+": "+b.name(debtor)+" dla "+b.name(creditor)+".\nBilans: "+b.balanceText(st), nil)
 	default:
-		_, ev := st.ClearHistory(b.today())
-		b.audit("telegram", uid, st.GroupID, "wyczyszczenie historii", "za zgodą obu osób, wydarzeń: "+itoa(ev))
+		_, ev, nt := st.ClearHistory(b.today())
+		b.audit("telegram", uid, st.GroupID, "wyczyszczenie historii", "za zgodą obu osób, wydarzeń: "+itoa(ev)+", notatek: "+itoa(nt))
 		b.send(st.GroupID, "🧹 Historia usunięta. Zaczynamy od nowa, od "+st.CycleStartDate+".", nil)
 	}
 	b.save(st)
