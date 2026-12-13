@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -130,5 +131,24 @@ func TestCommandReplyHasClose(t *testing.T) {
 	e.clickLast(annaI, "✖ Zamknij")
 	if !wasDeleted(e, id) {
 		t.Fatal("lista budów powinna mieć działające „Zamknij”")
+	}
+}
+
+// Dodanie budowy: pytanie o nazwę znika, odpowiedzią jest „Dodano budowę” z „Zamknij”.
+func TestNewSiteReplacesPrompt(t *testing.T) {
+	e, _ := soloEnv(t)
+	e.say(annaI, "/nowa_budowa")
+	pid := e.api.last().id
+	e.say(annaI, "Testowa")
+	if !wasDeleted(e, pid) {
+		t.Fatal("pytanie o nazwę powinno zniknąć")
+	}
+	last := e.api.last()
+	if !strings.Contains(last.text, "Dodano budowę: Testowa") {
+		t.Fatalf("brak potwierdzenia: %q", last.text)
+	}
+	e.clickLast(annaI, "✖ Zamknij")
+	if !wasDeleted(e, last.id) {
+		t.Fatal("potwierdzenie powinno mieć działające „Zamknij”")
 	}
 }

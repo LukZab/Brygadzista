@@ -745,7 +745,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		if s.Shared {
 			whose = "🤝 Budowa wspólna — widzą ją obie osoby"
 		}
-		b.edit(chat, mid, "✅ Dodano budowę: "+s.Name+"\n"+whose+". Będzie dostępna przy kolejnych wpisach.", nil)
+		b.edit(chat, mid, "✅ Dodano budowę: "+s.Name+"\n"+whose+".", tg.Inline{closeRow()})
 	case strings.HasPrefix(data, "h:") && a.step == awHost:
 		a.typ = core.TypeTogether
 		if data == "h:1" {
