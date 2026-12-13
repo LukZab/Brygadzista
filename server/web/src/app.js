@@ -764,10 +764,8 @@
           ${[...people, ...(settling ? [0] : [])].map((u) => `<option value="${u}" ${Number(u) === Number(col) ? "selected" : ""}>${u ? escapeHtml(userLabelById(u)) : "🤝 Wspólne"}</option>`).join("")}</select>`;
       const q = normSearch(document.getElementById("siteFilter")?.value || "");
       const siteMatch = (s) => !q || normSearch(s.name).includes(q) || (s.addr && !/^https?:/i.test(s.addr) && normSearch(s.addr).includes(q));
-      const mapsNav = (a) => /^https?:/i.test(a) ? a : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
-      const addrBlock = (s) => s.addr
-        ? `<div class="hint">📍 ${/^https?:/i.test(s.addr) ? "link do mapy" : escapeHtml(s.addr)} · <a href="${escapeHtml(mapsNav(s.addr))}" target="_blank" rel="noopener">Nawiguj</a></div>`
-        : "";
+      // Adres tekstowy pokazujemy pod nazwą; link z Google Maps otwiera sama pinezka.
+      const addrBlock = (s) => s.addr && !/^https?:/i.test(s.addr) ? `<div class="hint">📍 ${escapeHtml(s.addr)}</div>` : "";
       const ownerBlock = (uid) => {
         // jedna osoba: wszystkie budowy w jednej liście (dawne wspólne też), bez kolumny „Wspólne”
         const list = (inst.sites || []).filter((s) => uid ? ((!settling && s.shared) || (!s.shared && Number(s.owner) === Number(uid))) : s.shared).filter(siteMatch);
@@ -775,7 +773,7 @@
         return `<div style="margin-bottom:12px;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${head}</div>
           ${list.map((s) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0;"><span style="flex:1;">${escapeHtml(s.name)}${addrBlock(s)}${noteCountFor(inst, s.id) ? ` <button type="button" class="ghost note-badge" title="Pokaż notatki tej budowy" onclick="filterNotesBySite(${s.id})">🗒 ${noteCountFor(inst, s.id)}</button>` : ""}</span>
-            ${moveSelect(s, uid)}${s.addr ? `<a class="btn-link" href="${escapeHtml(mapsNav(s.addr))}" target="_blank" rel="noopener" title="Nawiguj do adresu"><button type="button">📍</button></a>` : `<button type="button" disabled title="Brak adresu — ustaw go przyciskiem ✏️">📍</button>`}<button type="button" title="Zmień nazwę i adres" onclick="editSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
+            ${moveSelect(s, uid)}<button type="button" ${s.addr ? `title="Nawiguj do adresu" onclick="navSite(${s.id})"` : `disabled title="Brak adresu — ustaw go przyciskiem ✏️"`}>📍</button><button type="button" title="Zmień nazwę i adres" onclick="editSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
           <div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="newSite_${uid}" placeholder="${uid ? "Nowa budowa" : "Nowa wspólna budowa"}" style="flex:1;" /><button type="button" class="primary" onclick="addSite(${uid})">Dodaj</button></div>
         </div>`;
       };
@@ -909,11 +907,12 @@
       try {
         const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), ...body }) });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) { showToast(data.err ? `Błąd: ${data.err}` : "Nie udało się zapisać budowy"); return; }
+        if (!res.ok || !data.ok) { showToast(data.err ? `Błąd: ${data.err}` : "Nie udało się zapisać budowy"); return false; }
         await loadState("data").catch(() => {});
         renderCalendar(); renderSitesCard();
         showToast(okMsg);
-      } catch { showToast("Brak połączenia z urządzeniem"); }
+        return true;
+      } catch { showToast("Brak połączenia z urządzeniem"); return false; }
     }
 
     function addSite(uid) {
@@ -931,15 +930,30 @@
     function normSearch(t) {
       return String(t || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
     }
-    async function editSite(id) {
-      const inst = getActiveInstance() || {};
-      const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
+    function navSite(id) {
+      const s = ((getActiveInstance() || {}).sites || []).find((x) => Number(x.id) === Number(id));
+      if (!s || !s.addr) return;
+      window.open(/^https?:/i.test(s.addr) ? s.addr : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(s.addr), "_blank", "noopener");
+    }
+    // Edycja budowy: nazwa i adres w jednym oknie.
+    function editSite(id) {
+      const s = ((getActiveInstance() || {}).sites || []).find((x) => Number(x.id) === Number(id));
       if (!s) return;
-      const name = await askText("Nazwa budowy:", s.name, "Dalej");
-      if (name === null || !name.trim()) return;
-      const addr = await askText(`Adres budowy „${name.trim()}” (adres, współrzędne albo link z Google Maps; puste usuwa):`, s.addr || "", "Zapisz");
-      if (addr === null) return;
-      sitePost("/api/site", { id, name: name.trim(), addr: addr.trim() }, "Zapisano budowę");
+      document.getElementById("siteEditId").value = String(s.id);
+      document.getElementById("siteName").value = s.name;
+      document.getElementById("siteAddr").value = s.addr || "";
+      document.getElementById("siteModalBackdrop").classList.remove("hidden");
+      document.getElementById("siteName").focus();
+    }
+    function closeSiteModal() {
+      document.getElementById("siteModalBackdrop").classList.add("hidden");
+    }
+    async function submitSite() {
+      const id = Number(document.getElementById("siteEditId").value);
+      const name = document.getElementById("siteName").value.trim();
+      const addr = document.getElementById("siteAddr").value.trim();
+      if (!name) { showToast("Wpisz nazwę budowy"); return; }
+      if (await sitePost("/api/site", { id, name, addr }, "Zapisano budowę")) closeSiteModal();
     }
     async function deleteSite(id) {
       if (await askConfirm("Usunąć budowę? (możliwe tylko, gdy nie ma przy niej wpisów)", "Usuń", true)) sitePost("/api/site/delete", { id }, "Usunięto budowę");
@@ -1777,19 +1791,6 @@
       });
     }
 
-    // Własne okienko z polem tekstowym zamiast prompt(); zwraca wpisany tekst albo null po anulowaniu.
-    async function askText(text, value = "", okLabel = "OK") {
-      const input = document.getElementById("confirmInput");
-      input.value = value;
-      input.classList.remove("hidden");
-      const p = askConfirm(text, okLabel);
-      input.focus(); input.select();
-      const ok = await p;
-      const v = input.value;
-      input.classList.add("hidden");
-      return ok ? v : null;
-    }
-
     function closeConfirm(result) {
       document.getElementById("confirmBackdrop").classList.add("hidden");
       const r = confirmResolve; confirmResolve = null;
@@ -1798,7 +1799,7 @@
 
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && confirmResolve) closeConfirm(false);
-      else if (ev.key === "Escape") closeNoteModal();
+      else if (ev.key === "Escape") { closeNoteModal(); closeSiteModal(); }
     });
 
     async function postJson(url, body) {

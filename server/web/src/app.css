@@ -130,6 +130,7 @@
 
     .card .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
     .card .hint.warn { color: var(--warn); }
+    .modal .field .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
 
     .card.danger-zone { border-color: rgba(255, 93, 93, 0.45); background: linear-gradient(180deg, rgba(255,93,93,0.06), transparent 60%), var(--card); }
     .card.danger-zone h2::before { background: var(--bad); }
@@ -373,7 +374,7 @@
     .w-auto { width: auto !important; } .minw-130 { min-width: 130px !important; } .minw-180 { min-width: 180px !important; } .minw-200 { min-width: 200px !important; } .minw-210 { min-width: 210px !important; } .minw-240 { min-width: 240px !important; } .minw-300 { min-width: 300px !important; }
     .maxw-220 { max-width: 220px !important; } .maxw-440 { max-width: 440px !important; } .ta-center { text-align: center !important; } .jc-center { justify-content: center !important; } .wrap { flex-wrap: wrap !important; }
     .fs-095 { font-size: 0.95rem !important; } .fs-098 { font-size: 0.98rem !important; } .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; } .bar-pad { padding: 12px 16px !important; }
-    .hint-top10 { margin: -4px 0 10px !important; } .confirm-text { margin: 0 0 16px !important; line-height: 1.45 !important; } .confirm-input { margin: -6px 0 16px !important; }
+    .hint-top10 { margin: -4px 0 10px !important; } .confirm-text { margin: 0 0 16px !important; line-height: 1.45 !important; }
     .pre-hint { white-space: pre-wrap !important; }
     .kpi .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; }
     .card .hint.hint-top10 { margin: -4px 0 10px !important; } .card .hint.my-6 { margin: 6px 0 !important; } .card .hint.mt-6 { margin-top: 6px !important; }
@@ -390,7 +391,6 @@
     .note-meta { font-size: 0.74rem; color: var(--muted); margin-top: 3px; }
     .note-row.done .note-text { text-decoration: line-through; color: var(--muted); }
     .note-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .btn-link { text-decoration: none; }
     .note-badge { padding: 2px 8px; font-size: 0.78rem; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 640px) { .note-row { flex-wrap: wrap; } .note-actions { width: 100%; justify-content: flex-end; } }

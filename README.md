@@ -341,6 +341,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.16.2
+Panel: nazwę i adres budowy edytuje się w jednym oknie; usunięto napisy „link do mapy” i „Nawiguj” pod budową (nawiguje pinezka).
+
 ### 2.16.1
 Nawigacja: `/nawiguj` i przycisk „📍 Nawiguj” na klawiaturze Budowy (także w Notatniku dla osób spoza pary) wysyłają przyciski otwierające Google Maps z trasą do budowy z adresem. Panel: ołówek przy budowie zmienia nazwę i adres, pinezka otwiera nawigację do adresu (nieaktywna bez adresu).
 

@@ -268,10 +268,22 @@
   <div id="confirmBackdrop" class="modal-backdrop hidden" style="z-index:80;" onclick="if (event.target === this) closeConfirm(false)">
     <div class="modal maxw-440" role="dialog" aria-modal="true" aria-labelledby="confirmText">
       <div id="confirmText" class="confirm-text"></div>
-      <input type="text" id="confirmInput" class="hidden confirm-input" maxlength="100" onkeydown="if (event.key === 'Enter') closeConfirm(true)" />
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
         <button type="button" class="ghost" id="confirmCancel" onclick="closeConfirm(false)">Anuluj</button>
         <button type="button" class="primary" id="confirmOk" onclick="closeConfirm(true)">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="siteModalBackdrop" class="modal-backdrop hidden" onclick="if (event.target === this) closeSiteModal()">
+    <div class="modal maxw-440" role="dialog" aria-modal="true" aria-labelledby="siteModalTitle">
+      <h3 id="siteModalTitle" class="m0 mb-10">Edycja budowy</h3>
+      <input type="hidden" id="siteEditId" />
+      <div class="field"><label for="siteName">Nazwa</label><input type="text" id="siteName" maxlength="100" onkeydown="if (event.key === 'Enter') submitSite()" /></div>
+      <div class="field"><label for="siteAddr">Adres</label><input type="text" id="siteAddr" placeholder="adres, współrzędne albo link z Google Maps" onkeydown="if (event.key === 'Enter') submitSite()" /><div class="hint">Puste pole usuwa adres.</div></div>
+      <div class="modal-actions">
+        <button type="button" class="ghost" onclick="closeSiteModal()">Anuluj</button>
+        <button type="button" class="primary" onclick="submitSite()">Zapisz</button>
       </div>
     </div>
   </div>

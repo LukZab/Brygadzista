@@ -137,6 +137,7 @@
 
     .card .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
     .card .hint.warn { color: var(--warn); }
+    .modal .field .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
 
     .card.danger-zone { border-color: rgba(255, 93, 93, 0.45); background: linear-gradient(180deg, rgba(255,93,93,0.06), transparent 60%), var(--card); }
     .card.danger-zone h2::before { background: var(--bad); }
@@ -380,7 +381,7 @@
     .w-auto { width: auto !important; } .minw-130 { min-width: 130px !important; } .minw-180 { min-width: 180px !important; } .minw-200 { min-width: 200px !important; } .minw-210 { min-width: 210px !important; } .minw-240 { min-width: 240px !important; } .minw-300 { min-width: 300px !important; }
     .maxw-220 { max-width: 220px !important; } .maxw-440 { max-width: 440px !important; } .ta-center { text-align: center !important; } .jc-center { justify-content: center !important; } .wrap { flex-wrap: wrap !important; }
     .fs-095 { font-size: 0.95rem !important; } .fs-098 { font-size: 0.98rem !important; } .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; } .bar-pad { padding: 12px 16px !important; }
-    .hint-top10 { margin: -4px 0 10px !important; } .confirm-text { margin: 0 0 16px !important; line-height: 1.45 !important; } .confirm-input { margin: -6px 0 16px !important; }
+    .hint-top10 { margin: -4px 0 10px !important; } .confirm-text { margin: 0 0 16px !important; line-height: 1.45 !important; }
     .pre-hint { white-space: pre-wrap !important; }
     .kpi .kpi-big { font-size: 2.6rem !important; line-height: 1.1 !important; }
     .card .hint.hint-top10 { margin: -4px 0 10px !important; } .card .hint.my-6 { margin: 6px 0 !important; } .card .hint.mt-6 { margin-top: 6px !important; }
@@ -397,7 +398,6 @@
     .note-meta { font-size: 0.74rem; color: var(--muted); margin-top: 3px; }
     .note-row.done .note-text { text-decoration: line-through; color: var(--muted); }
     .note-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .btn-link { text-decoration: none; }
     .note-badge { padding: 2px 8px; font-size: 0.78rem; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 640px) { .note-row { flex-wrap: wrap; } .note-actions { width: 100%; justify-content: flex-end; } }
@@ -663,10 +663,22 @@
   <div id="confirmBackdrop" class="modal-backdrop hidden" style="z-index:80;" onclick="if (event.target === this) closeConfirm(false)">
     <div class="modal maxw-440" role="dialog" aria-modal="true" aria-labelledby="confirmText">
       <div id="confirmText" class="confirm-text"></div>
-      <input type="text" id="confirmInput" class="hidden confirm-input" maxlength="100" onkeydown="if (event.key === 'Enter') closeConfirm(true)" />
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
         <button type="button" class="ghost" id="confirmCancel" onclick="closeConfirm(false)">Anuluj</button>
         <button type="button" class="primary" id="confirmOk" onclick="closeConfirm(true)">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="siteModalBackdrop" class="modal-backdrop hidden" onclick="if (event.target === this) closeSiteModal()">
+    <div class="modal maxw-440" role="dialog" aria-modal="true" aria-labelledby="siteModalTitle">
+      <h3 id="siteModalTitle" class="m0 mb-10">Edycja budowy</h3>
+      <input type="hidden" id="siteEditId" />
+      <div class="field"><label for="siteName">Nazwa</label><input type="text" id="siteName" maxlength="100" onkeydown="if (event.key === 'Enter') submitSite()" /></div>
+      <div class="field"><label for="siteAddr">Adres</label><input type="text" id="siteAddr" placeholder="adres, współrzędne albo link z Google Maps" onkeydown="if (event.key === 'Enter') submitSite()" /><div class="hint">Puste pole usuwa adres.</div></div>
+      <div class="modal-actions">
+        <button type="button" class="ghost" onclick="closeSiteModal()">Anuluj</button>
+        <button type="button" class="primary" onclick="submitSite()">Zapisz</button>
       </div>
     </div>
   </div>
@@ -1545,10 +1557,8 @@
           ${[...people, ...(settling ? [0] : [])].map((u) => `<option value="${u}" ${Number(u) === Number(col) ? "selected" : ""}>${u ? escapeHtml(userLabelById(u)) : "🤝 Wspólne"}</option>`).join("")}</select>`;
       const q = normSearch(document.getElementById("siteFilter")?.value || "");
       const siteMatch = (s) => !q || normSearch(s.name).includes(q) || (s.addr && !/^https?:/i.test(s.addr) && normSearch(s.addr).includes(q));
-      const mapsNav = (a) => /^https?:/i.test(a) ? a : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
-      const addrBlock = (s) => s.addr
-        ? `<div class="hint">📍 ${/^https?:/i.test(s.addr) ? "link do mapy" : escapeHtml(s.addr)} · <a href="${escapeHtml(mapsNav(s.addr))}" target="_blank" rel="noopener">Nawiguj</a></div>`
-        : "";
+      // Adres tekstowy pokazujemy pod nazwą; link z Google Maps otwiera sama pinezka.
+      const addrBlock = (s) => s.addr && !/^https?:/i.test(s.addr) ? `<div class="hint">📍 ${escapeHtml(s.addr)}</div>` : "";
       const ownerBlock = (uid) => {
         // jedna osoba: wszystkie budowy w jednej liście (dawne wspólne też), bez kolumny „Wspólne”
         const list = (inst.sites || []).filter((s) => uid ? ((!settling && s.shared) || (!s.shared && Number(s.owner) === Number(uid))) : s.shared).filter(siteMatch);
@@ -1556,7 +1566,7 @@
         return `<div style="margin-bottom:12px;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${head}</div>
           ${list.map((s) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0;"><span style="flex:1;">${escapeHtml(s.name)}${addrBlock(s)}${noteCountFor(inst, s.id) ? ` <button type="button" class="ghost note-badge" title="Pokaż notatki tej budowy" onclick="filterNotesBySite(${s.id})">🗒 ${noteCountFor(inst, s.id)}</button>` : ""}</span>
-            ${moveSelect(s, uid)}${s.addr ? `<a class="btn-link" href="${escapeHtml(mapsNav(s.addr))}" target="_blank" rel="noopener" title="Nawiguj do adresu"><button type="button">📍</button></a>` : `<button type="button" disabled title="Brak adresu — ustaw go przyciskiem ✏️">📍</button>`}<button type="button" title="Zmień nazwę i adres" onclick="editSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
+            ${moveSelect(s, uid)}<button type="button" ${s.addr ? `title="Nawiguj do adresu" onclick="navSite(${s.id})"` : `disabled title="Brak adresu — ustaw go przyciskiem ✏️"`}>📍</button><button type="button" title="Zmień nazwę i adres" onclick="editSite(${s.id})">✏️</button><button type="button" class="danger" onclick="deleteSite(${s.id})">🗑</button></div>`).join("") || `<div class="hint">brak budów</div>`}
           <div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="newSite_${uid}" placeholder="${uid ? "Nowa budowa" : "Nowa wspólna budowa"}" style="flex:1;" /><button type="button" class="primary" onclick="addSite(${uid})">Dodaj</button></div>
         </div>`;
       };
@@ -1690,11 +1700,12 @@
       try {
         const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id: Number(inst.group_id), ...body }) });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) { showToast(data.err ? `Błąd: ${data.err}` : "Nie udało się zapisać budowy"); return; }
+        if (!res.ok || !data.ok) { showToast(data.err ? `Błąd: ${data.err}` : "Nie udało się zapisać budowy"); return false; }
         await loadState("data").catch(() => {});
         renderCalendar(); renderSitesCard();
         showToast(okMsg);
-      } catch { showToast("Brak połączenia z urządzeniem"); }
+        return true;
+      } catch { showToast("Brak połączenia z urządzeniem"); return false; }
     }
 
     function addSite(uid) {
@@ -1712,15 +1723,30 @@
     function normSearch(t) {
       return String(t || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
     }
-    async function editSite(id) {
-      const inst = getActiveInstance() || {};
-      const s = (inst.sites || []).find((x) => Number(x.id) === Number(id));
+    function navSite(id) {
+      const s = ((getActiveInstance() || {}).sites || []).find((x) => Number(x.id) === Number(id));
+      if (!s || !s.addr) return;
+      window.open(/^https?:/i.test(s.addr) ? s.addr : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(s.addr), "_blank", "noopener");
+    }
+    // Edycja budowy: nazwa i adres w jednym oknie.
+    function editSite(id) {
+      const s = ((getActiveInstance() || {}).sites || []).find((x) => Number(x.id) === Number(id));
       if (!s) return;
-      const name = await askText("Nazwa budowy:", s.name, "Dalej");
-      if (name === null || !name.trim()) return;
-      const addr = await askText(`Adres budowy „${name.trim()}” (adres, współrzędne albo link z Google Maps; puste usuwa):`, s.addr || "", "Zapisz");
-      if (addr === null) return;
-      sitePost("/api/site", { id, name: name.trim(), addr: addr.trim() }, "Zapisano budowę");
+      document.getElementById("siteEditId").value = String(s.id);
+      document.getElementById("siteName").value = s.name;
+      document.getElementById("siteAddr").value = s.addr || "";
+      document.getElementById("siteModalBackdrop").classList.remove("hidden");
+      document.getElementById("siteName").focus();
+    }
+    function closeSiteModal() {
+      document.getElementById("siteModalBackdrop").classList.add("hidden");
+    }
+    async function submitSite() {
+      const id = Number(document.getElementById("siteEditId").value);
+      const name = document.getElementById("siteName").value.trim();
+      const addr = document.getElementById("siteAddr").value.trim();
+      if (!name) { showToast("Wpisz nazwę budowy"); return; }
+      if (await sitePost("/api/site", { id, name, addr }, "Zapisano budowę")) closeSiteModal();
     }
     async function deleteSite(id) {
       if (await askConfirm("Usunąć budowę? (możliwe tylko, gdy nie ma przy niej wpisów)", "Usuń", true)) sitePost("/api/site/delete", { id }, "Usunięto budowę");
@@ -2558,19 +2584,6 @@
       });
     }
 
-    // Własne okienko z polem tekstowym zamiast prompt(); zwraca wpisany tekst albo null po anulowaniu.
-    async function askText(text, value = "", okLabel = "OK") {
-      const input = document.getElementById("confirmInput");
-      input.value = value;
-      input.classList.remove("hidden");
-      const p = askConfirm(text, okLabel);
-      input.focus(); input.select();
-      const ok = await p;
-      const v = input.value;
-      input.classList.add("hidden");
-      return ok ? v : null;
-    }
-
     function closeConfirm(result) {
       document.getElementById("confirmBackdrop").classList.add("hidden");
       const r = confirmResolve; confirmResolve = null;
@@ -2579,7 +2592,7 @@
 
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && confirmResolve) closeConfirm(false);
-      else if (ev.key === "Escape") closeNoteModal();
+      else if (ev.key === "Escape") { closeNoteModal(); closeSiteModal(); }
     });
 
     async function postJson(url, body) {
