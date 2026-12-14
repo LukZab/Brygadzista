@@ -339,7 +339,7 @@ func (b *Bot) handleFreeText(st *core.Instance, from int64, text string, msgID i
 		}
 		pid := a.promptMsg
 		*a = await{}
-		b.edit(st.GroupID, pid, "Rozliczenie "+core.PlDays(n)+" — czekam na zgodę.", nil)
+		b.deleteMsg(st.GroupID, pid) // zastąpione pytaniem o zgodę
 		b.startTwoPerson(st, from, actPart, n, true)
 	case awNewSite:
 		name := core.TruncateName(text, 60)

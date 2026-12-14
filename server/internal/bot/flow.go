@@ -531,6 +531,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			arg = "całość"
 		}
 		b.handleGroupCommand(st, from, "/eksport_wpisow", arg)
+		b.deleteMsg(chat, mid) // „przygotowuję…” niepotrzebne, gdy plik już jest
 		return
 	}
 	if strings.HasPrefix(data, "k:") && len(data) > 4 { // zgoda autora na cofnięcie jego wpisu

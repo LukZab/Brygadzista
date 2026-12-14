@@ -115,7 +115,7 @@ func (b *Bot) confirmTwoPerson(st *core.Instance, uid int64) {
 		p.confirmedA, p.confirm2 = true, true
 	}
 	if !(p.confirmedA && p.confirm2) {
-		b.send(st.GroupID, "✓ "+b.name(uid)+". Czeka "+b.name(st.OtherUser(uid))+".", nil)
+		b.sendTemp(st.GroupID, "✓ "+b.name(uid)+". Czeka "+b.name(st.OtherUser(uid))+".", nil)
 		return
 	}
 	delete(b.pending, st.GroupID)
@@ -162,14 +162,14 @@ func (b *Bot) handleSettleCallback(st *core.Instance, cq *tg.CallbackQuery) {
 	switch cq.Data {
 	case "z:n":
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Anulowane — bilans bez zmian.", nil)
+		b.deleteMsg(chat, mid) // anulowane pytanie znika
 	case "z:0":
 		b.answer(cq.ID, "")
 		if st.Balance == 0 {
 			b.edit(chat, mid, "Bilans jest już wyrównany.", nil)
 			return
 		}
-		b.edit(chat, mid, "Rozliczenie bilansu na 0 — czekam na zgodę obu osób.", nil)
+		b.deleteMsg(chat, mid) // zastąpione pytaniem o zgodę
 		b.startTwoPerson(st, from, actZero, 0, true)
 	case "q:y", "q:n":
 		p := b.pending[st.GroupID]
