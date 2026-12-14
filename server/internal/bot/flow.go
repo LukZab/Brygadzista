@@ -77,10 +77,7 @@ func (b *Bot) crewDefault(st *core.Instance, uid int64) uint8 {
 
 // crewOwner — osoba, o której pracowników bot właśnie pyta (together: gość; joint: autor, potem druga osoba).
 func crewOwner(st *core.Instance, a *await) int64 {
-	if a.typ == core.TypeTogether {
-		return st.OtherUser(a.target)
-	}
-	if a.typ == core.TypeJoint && a.crewSecond {
+	if (a.typ == core.TypeTogether || a.typ == core.TypeJoint) && a.crewSecond {
 		return st.OtherUser(a.actor)
 	}
 	return a.actor
@@ -137,13 +134,14 @@ func (b *Bot) prompt(st *core.Instance, a *await, text string, kb tg.Inline) {
 
 func (b *Bot) afterTypeChosen(st *core.Instance, a *await) {
 	a.crew, a.crewHost, a.crewSecond = 0, 0, false
-	if a.typ == core.TypeJoint && !st.CrewAsks(a.actor) && st.CrewAsks(st.OtherUser(a.actor)) {
+	two := a.typ == core.TypeJoint || a.typ == core.TypeTogether
+	if two && !st.CrewAsks(a.actor) && st.CrewAsks(st.OtherUser(a.actor)) {
 		a.crewSecond = true // autor bez pytania o ekipę — od razu druga osoba
 	}
+	if a.typ == core.TypeTogether && !st.CrewAsks(a.target) {
+		a.crewHost = b.crewDefault(st, a.target) // gospodarz bez pytania: ekipa domyślna, tylko statystyki
+	}
 	if st.CrewAsks(crewOwner(st, a)) {
-		if a.typ == core.TypeTogether {
-			a.crewHost = b.crewDefault(st, a.target) // ekipa gospodarza: tylko statystyki
-		}
 		b.showCrewPrompt(st, a)
 		return
 	}
@@ -311,7 +309,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	b.edit(st.GroupID, pid, done, nil) // bez przycisku „Cofnij” pod wpisem (łatwo kliknąć przez pomyłkę); cofanie: „⋯ Więcej” albo /cofnij_wpis
 }
 
-func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID string) {
+func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID string, mid int64) {
 	a := b.awFor(st, from)
 	if a == nil {
 		b.answer(cbID, "Wpisy dodają tylko oznaczone osoby w tej grupie.")
@@ -346,6 +344,9 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 	}
 	a.active = true
 	a.actor = from
+	if a.promptMsg <= 0 {
+		a.promptMsg = mid // pytanie „Co wpisać za dziś?” staje się krokiem wpisu (edytowane, a na końcu zamienione w potwierdzenie)
+	}
 	b.answer(cbID, "")
 	switch kind {
 	case 's':
@@ -488,7 +489,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		return
 	}
 	if len(data) == 3 && strings.HasPrefix(data, "e:") {
-		b.handleMenuChoice(st, from, data[2], cq.ID)
+		b.handleMenuChoice(st, from, data[2], cq.ID, mid)
 		return
 	}
 	if strings.HasPrefix(data, "g:") { // wybór budowy w pytaniu „Dokąd nawigować?”
@@ -777,11 +778,12 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		n, _ := strconv.Atoi(data[2:])
 		c := uint8(max(0, min(n, core.MaxCrew)))
 		b.answer(cq.ID, "")
-		if a.typ == core.TypeJoint && a.crewSecond {
+		two := a.typ == core.TypeJoint || a.typ == core.TypeTogether
+		if two && a.crewSecond {
 			a.crewHost = c
 		} else {
 			a.crew = c
-			if a.typ == core.TypeJoint && st.CrewAsks(st.OtherUser(a.actor)) {
+			if two && st.CrewAsks(st.OtherUser(a.actor)) {
 				a.crewSecond = true
 				b.showCrewPrompt(st, a)
 				return

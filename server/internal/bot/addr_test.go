@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"brygadzista/internal/tg"
 	"strings"
 	"testing"
 )
@@ -70,25 +71,28 @@ func TestSiteAddressFlow(t *testing.T) {
 		t.Fatalf("lista dla osoby spoza pary (adres bez linku): %q", e.api.lastText())
 	}
 
-	// /nawiguj: jedna budowa z adresem — od razu odpowiedź z linkiem; kilka — pytanie, które po wyborze staje się odpowiedzią
+	// /nawiguj: przyciski URL otwierają Google Maps od razu, bez linku w czacie
+	navURLs := func() map[string]string {
+		out := map[string]string{}
+		if in, ok := e.api.last().markup.(tg.Inline); ok {
+			for _, r := range in {
+				for _, b := range r {
+					out[b.Text] = b.URL
+				}
+			}
+		}
+		return out
+	}
 	e.say(celiI, "/nawiguj")
-	if !strings.Contains(e.api.lastText(), "maps/dir/?api=1&destination=") {
-		t.Fatalf("nawiguj (jedna): %q", e.api.lastText())
+	if u := navURLs()["📍 Hala X"]; !strings.Contains(u, "maps/dir/?api=1&destination=") || strings.Contains(e.api.lastText(), "maps/dir") {
+		t.Fatalf("nawiguj (jedna): %q %v", e.api.lastText(), navURLs())
 	}
 	e.b.mu.Lock()
 	s2 := st.GetOrCreateSite(bartI, "Dom Y")
 	s2.Addr = "ul. Krótka 1, Łódź"
 	e.b.mu.Unlock()
 	e.say(celiI, "/nawiguj")
-	if !strings.Contains(e.api.lastText(), "Dokąd nawigować?") {
-		t.Fatalf("nawiguj (kilka): %q", e.api.lastText())
-	}
-	if _, ok := e.api.buttons()["Anuluj"]; !ok {
-		t.Fatalf("pytanie o cel ma „Anuluj”: %v", e.api.buttons())
-	}
-	qid := e.api.last().id
-	e.clickLast(celiI, "📍 Dom Y")
-	if !strings.Contains(e.api.lastText(), "ul. Krótka 1, Łódź") || !strings.Contains(e.api.lastText(), "maps/dir") || wasDeleted(e, qid) {
-		t.Fatalf("odpowiedź zamiast pytania: %q", e.api.lastText())
+	if !strings.Contains(e.api.lastText(), "Dokąd nawigować?") || !strings.Contains(navURLs()["📍 Dom Y"], "maps/dir") || strings.Contains(e.api.lastText(), "maps/dir") {
+		t.Fatalf("nawiguj (kilka): %q %v", e.api.lastText(), navURLs())
 	}
 }

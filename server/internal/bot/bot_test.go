@@ -332,6 +332,33 @@ func TestTogetherNoCrewQuestion(t *testing.T) {
 	}
 }
 
+// Pytanie o pracowników gospodarza, gdy pyta tylko on (gość bez pytania), a menu staje się krokiem wpisu.
+func TestTogetherAsksHostCrewAndReusesMenu(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	st.CrewOn, st.CrewSkipU1, st.CrewSkipU2 = true, false, false
+	st.CrewSkipU1 = st.U1ID == bartI // gość (Bart) bez pytania, gospodarz (Anna) z pytaniem
+	st.CrewSkipU2 = st.U2ID == bartI
+	if st.CrewAsks(bartI) || !st.CrewAsks(annaI) {
+		t.Fatal("ustawienie testu")
+	}
+	e.say(bartI, "/nowy_wpis")
+	menuID := e.api.last().id
+	e.clickLast(bartI, "👥 Razem")
+	e.clickLast(bartI, "Dla: Anna")
+	if !strings.Contains(e.api.lastText(), "Ilu pracowników") || !strings.Contains(e.api.lastText(), "Anna") {
+		t.Fatalf("pytanie o pracowników gospodarza: %q", e.api.lastText())
+	}
+	if e.api.last().id != menuID {
+		t.Fatal("pytania edytują wiadomość z menu zamiast wysyłać nowe")
+	}
+	e.clickLast(bartI, "Brak")
+	e.say(bartI, "Dolnych Młynów 10")
+	if e.api.last().id != menuID || !strings.Contains(e.api.lastText(), "✅ Zapisane") {
+		t.Fatalf("potwierdzenie w miejscu menu: %q", e.api.lastText())
+	}
+}
+
 func TestUndoNeedsAuthorConsent(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
