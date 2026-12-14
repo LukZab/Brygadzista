@@ -234,6 +234,7 @@ func (b *Bot) handlePlanDelete(st *core.Instance, cq *tg.CallbackQuery) {
 	b.save(st)
 	b.audit("telegram", cq.From.ID, st.GroupID, "plan dnia", "usunięto: "+line)
 	b.answer(cq.ID, "Usunięto.")
+	b.deleteMsg(cq.Message.Chat.ID, cq.Message.MessageID) // lista z już usuniętym wydarzeniem jest nieaktualna
 	b.send(st.GroupID, "🗑 "+b.name(cq.From.ID)+" usunął(-ęła) z planu: "+line, nil)
 }
 

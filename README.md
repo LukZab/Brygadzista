@@ -342,6 +342,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.17.4
+Poprawki: „Razem” pyta o pracowników każdą osobę, która ma włączone „Pytaj o pracowników” (także gospodarza, gdy gość nie ma pytania). Menu „Co wpisać za dziś?” staje się krokiem wpisu i na końcu potwierdzeniem, więc nie zostaje w czacie. „Nawiguj do budowy” pokazuje przyciski, które od razu otwierają Google Maps (bez linku w czacie). Sprzątanie czatu: znikają anulowane i zastąpione pytania rozliczeń („Anulowane”, „czekam na zgodę”), lista planu dni po usunięciu wydarzenia oraz „Eksport — przygotowuję…” po wysłaniu pliku.
+
 ### 2.17.3
 Czat prywatny administratora: odpowiedzi na komendy mają „✖ Zamknij”, menu „🛠 Administracja” znika po wyborze czynności i też ma „Zamknij”. Tekst „panel WWW” → „WebUI”. Klawiatura administratora w czacie prywatnym jest płaska (Przegląd grup, Odśwież dane, Aktualizuj, Moje ID, Pomoc), bez podmenu. `/wybierz_osoby` nie zeruje już wyboru od razu: przy istniejącym wyborze pokazuje go z „Zmień wybór” i „Zamknij”, a pytanie „Kogo oznaczyć?” ma „Anuluj”. Przypomnienie wieczorne wygasa, gdy przyjdzie kolejne (przypomnienie o pełnej godzinie, poranne pytanie o wczorajszy automat), po dopisaniu wpisu automatycznego i z początkiem nowego dnia. Pytania bota, przy których przez 10 minut nic się nie zmieniło, same znikają z czatu, a ich krok się kończy (zwykła wiadomość nie jest już brana za odpowiedź). Nowa komenda administratora `/wyczysc_czat` (i przycisk w panelu) kasuje z czatu grupy wiadomości bota; bot zapamiętuje je od tej wersji, starszych nie zna. Osoba spoza pary dostaje „Tylko oznaczone osoby.” po kliknięciu przycisku tylko dla pary.
 

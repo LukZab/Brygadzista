@@ -145,22 +145,19 @@ func (b *Bot) cmdNavigate(st *core.Instance) {
 			sites = append(sites, s)
 		}
 	}
-	switch len(sites) {
-	case 0:
+	if len(sites) == 0 {
 		b.sendTemp(st.GroupID, "Żadna budowa nie ma adresu.", nil)
 		return
-	case 1:
-		b.send(st.GroupID, navAnswer(&sites[0]), nil)
-		return
 	}
+	// przyciski URL otwierają Google Maps od razu (bez wiadomości z linkiem w czacie)
 	var kb tg.Inline
 	for i, s := range sites {
 		if i >= addrSiteButtons*2 {
 			break
 		}
-		kb = append(kb, []tg.Button{{Text: "📍 " + s.Name, Data: "g:" + strconv.Itoa(int(s.ID))}})
+		kb = append(kb, []tg.Button{{Text: "📍 " + s.Name, URL: core.MapsNavURL(s.Addr)}})
 	}
-	b.send(st.GroupID, "📍 Dokąd nawigować?", append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}}))
+	b.sendTemp(st.GroupID, "📍 Dokąd nawigować?", append(kb, closeRow()))
 }
 
 // handleNavCallback — wybór budowy w pytaniu „Dokąd nawigować?”: pytanie zostaje odpowiedzią (edycja wiadomości).
