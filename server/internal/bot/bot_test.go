@@ -866,60 +866,6 @@ func TestAdminPrivateMenuButtons(t *testing.T) {
 	}
 }
 
-func TestRepeatLastEntry(t *testing.T) {
-	e := newEnv(t)
-	st := e.setup()
-	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "🔁 Jak ostatnio")
-	if !strings.Contains(e.api.lastText()+strings.Join(e.api.answer, "|"), "Nie masz jeszcze") {
-		t.Fatalf("bez historii: %q %v", e.api.lastText(), e.api.answer)
-	}
-	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	st.Entries = append(st.Entries, core.Entry{ID: "y1", Date: yday, Time: "10:00", Type: core.TypeTogether, ActorID: bartI, TargetID: annaI, Note: "Dom", Status: core.StatusTelegram, Crew: 1})
-	e.b.recalc(st)
-	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "🔁 Jak ostatnio")
-	if !strings.Contains(e.api.lastText(), "Zapisane") {
-		t.Fatalf("powtórzenie: %q", e.api.lastText())
-	}
-	var n int
-	for _, en := range st.Entries {
-		if en.Date == e.b.today() && en.Type == core.TypeTogether && en.Note == "Dom" && en.Crew == 1 && en.ActorID == bartI {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Fatalf("wpis na dziś: %+v", st.Entries)
-	}
-	// drugi raz tego samego dnia: reguła dnia
-	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "🔁 Jak ostatnio")
-	if !strings.Contains(e.api.lastText(), "Na ten dzień jest już wpis") {
-		t.Fatalf("duplikat: %q", e.api.lastText())
-	}
-}
-
-func TestRepeatLastEntryRespectsRules(t *testing.T) {
-	e := newEnv(t)
-	st := e.setup()
-	today := e.b.today()
-	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	st.Entries = append(st.Entries,
-		core.Entry{ID: "j1", Date: yday, Time: "10:00", Type: core.TypeJoint, ActorID: bartI, Note: "Wspólna", Status: core.StatusTelegram},
-		core.Entry{ID: "a1", Date: today, Time: "09:00", Type: core.TypeSolo, ActorID: annaI, Note: "Inna", Status: core.StatusTelegram})
-	e.b.recalc(st)
-	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "🔁 Jak ostatnio")
-	if !strings.Contains(e.api.lastText(), "Nie można dodać wpisu wspólnego") {
-		t.Fatalf("wspólny wpis nie może przejść przez cudzy wpis: %q", e.api.lastText())
-	}
-	for _, en := range st.Entries {
-		if en.Date == today && en.ActorID == bartI {
-			t.Fatalf("nie powinno być wpisu: %+v", en)
-		}
-	}
-}
-
 func TestSiteListWithoutPair(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()

@@ -52,14 +52,13 @@ func (b *Bot) refreshReminder(st *core.Instance) {
 // menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innej daty.
 func (b *Bot) menuKb(st *core.Instance) tg.Inline {
 	return withCancel(append(b.typeKb(st, b.today()),
-		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inna data", Data: "e:d"}},
+		[]tg.Button{{Text: "📅 Inna data", Data: "e:d"}},
 		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
 }
 
 // todayKb — pytanie wyłącznie o dziś (przypomnienie wieczorne): jak menuKb, ale bez wyboru innej daty.
 func (b *Bot) todayKb(st *core.Instance) tg.Inline {
 	return withCancel(append(b.typeKb(st, b.today()),
-		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}},
 		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
 }
 
@@ -413,55 +412,6 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 	}
 }
 
-// repeatLastEntry — „Jak ostatnio”: zapisuje na dziś wpis o tych samych parametrach co ostatni wpis osoby
-// (typ, osoba, budowa, pracownicy), bez dalszych pytań.
-func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid int64) {
-	a := b.awFor(st, from)
-	if a == nil || !st.HasPeople() {
-		b.answer(cbID, "Wpisy dodają tylko oznaczone osoby w tej grupie.")
-		return
-	}
-	if a.active && (a.fixingYesterday || a.customDate) { // trwa poprawka wpisu z innego dnia — nie nadpisuj jej
-		b.answer(cbID, "Najpierw dokończ albo anuluj bieżący wpis za inny dzień.")
-		return
-	}
-	var last *core.Entry
-	for i := len(st.Entries) - 1; i >= 0; i-- {
-		e := &st.Entries[i]
-		if (e.ActorID == from || (st.Settling() && e.Type == core.TypeJoint)) && e.Status != core.StatusAuto && !e.AutoPending &&
-			(e.Type == core.TypeSolo || (st.Settling() && (e.Type == core.TypeTogether || e.Type == core.TypeAlone || e.Type == core.TypeJoint))) {
-			last = e
-			break
-		}
-	}
-	if last == nil {
-		b.answer(cbID, "Nie masz jeszcze żadnego wpisu do powtórzenia.")
-		return
-	}
-	today := b.today()
-	if r := core.EntryConflict(st, today, last.Type, from, "", b.name); r != "" {
-		b.answer(cbID, "")
-		b.sendTemp(st.GroupID, r, nil)
-		return
-	}
-	*a = await{}
-	core.ApprovePendingAutos(st, today)
-	a.active, a.actor, a.targetDate, a.promptMsg = true, from, today, mid
-	a.typ, a.target, a.crew, a.crewHost = last.Type, last.TargetID, last.Crew, last.CrewHost
-	if s := st.FindSite(last.SiteID); s != nil && s.Shared {
-		a.sharedOnly = true
-	}
-	if last.Type == core.TypeJoint && last.ActorID != from { // wspólny wpis partnera: jego pracownicy są „drugiej osoby”
-		a.crew, a.crewHost = last.CrewHost, last.Crew
-	}
-	note := last.Note
-	if last.SiteID != 0 && st.FindSite(last.SiteID) == nil {
-		note = "" // budowę usunięto — nie tworzymy jej po cichu od nowa
-	}
-	b.answer(cbID, "")
-	b.finalizeEntry(st, a, note)
-}
-
 func (b *Bot) duplicateReason(st *core.Instance, date string, actor int64, kind byte) string {
 	typ := map[byte]string{'s': core.TypeTogether, 'o': core.TypeAlone}[kind]
 	if typ == "" {
@@ -545,10 +495,6 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		} else if left := b.missingToday(st, date); left == "" { // wszyscy odpowiedzieli: przyciski pod pytaniem już niepotrzebne
 			b.dropReminder(chat)
 		}
-		return
-	}
-	if data == "e:r" { // powtórz własny ostatni wpis na dziś
-		b.repeatLastEntry(st, from, cq.ID, mid)
 		return
 	}
 	if len(data) == 3 && strings.HasPrefix(data, "e:") {
