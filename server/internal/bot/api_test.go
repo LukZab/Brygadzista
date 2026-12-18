@@ -636,3 +636,69 @@ func TestPanelEntryStatusIsSource(t *testing.T) {
 		t.Errorf("nowy wpis: %+v", last)
 	}
 }
+
+func TestAPIEntryValidation(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	post := func(entry map[string]any) int {
+		code, _, _ := e.http("POST", "/api/entry", map[string]any{"group_id": gid, "entry": entry})
+		return code
+	}
+	future := e.b.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	if c := post(map[string]any{"date": future, "type": "solo", "actor_id": annaI}); c != 400 {
+		t.Errorf("data z przyszłości: %d", c)
+	}
+	if c := post(map[string]any{"date": "2026-12-09", "type": "solo", "actor_id": 999}); c != 400 {
+		t.Errorf("autor spoza oznaczonych: %d", c)
+	}
+	if c := post(map[string]any{"date": "2026-12-09", "type": "together", "actor_id": annaI, "target_id": 999}); c != 400 {
+		t.Errorf("zły gospodarz: %d", c)
+	}
+	if c := post(map[string]any{"date": "2026-12-09", "type": "alone", "actor_id": annaI, "target_id": annaI}); c != 400 {
+		t.Errorf("sam dla siebie jako alone: %d", c)
+	}
+	if c := post(map[string]any{"date": "2026-12-09", "type": "solo", "actor_id": annaI, "site_id": 777}); c != 400 {
+		t.Errorf("nieistniejąca budowa: %d", c)
+	}
+	if len(st.Entries) != 0 {
+		t.Fatalf("żaden z odrzuconych wpisów nie powinien się zapisać: %+v", st.Entries)
+	}
+	// edycja dnia wolnego: „zmieniono”, nie „dodano”
+	day := "2026-12-09"
+	if c := post(map[string]any{"date": day, "type": "off", "actor_id": annaI}); c != 200 {
+		t.Fatalf("dzień wolny: %d", c)
+	}
+	id := st.Entries[0].ID
+	if c := post(map[string]any{"id": id, "date": day, "type": "solo", "actor_id": annaI}); c != 200 {
+		t.Fatalf("edycja dnia wolnego: %d", c)
+	}
+	if len(st.Entries) != 1 || st.Entries[0].ID != id || !strings.Contains(e.api.lastText(), "zmieniono") {
+		t.Errorf("edycja: %+v %q", st.Entries, e.api.lastText())
+	}
+}
+
+func TestTodayQuestionHasNoOtherDate(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	for _, row := range e.b.reminderKb(st) {
+		for _, bt := range row {
+			if bt.Data == "e:d" {
+				t.Fatal("pytanie wieczorne dotyczy tylko dziś — bez „Inna data”")
+			}
+		}
+	}
+}
+
+func TestFinalizeRechecksConflict(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.say(annaI, "/nowy_wpis")
+	e.clickLast(annaI, "🔧 Sam, dla …")
+	e.clickLast(annaI, "👤 Siebie (solo)")
+	// w trakcie pytań partner dopisuje wpis wspólny
+	st.Entries = append(st.Entries, core.Entry{ID: "j1", Date: e.b.today(), Type: core.TypeTogether, ActorID: bartI, TargetID: bartI, Status: core.StatusTelegram})
+	e.say(annaI, "Dolnych Młynów 10")
+	if len(st.Entries) != 1 || !strings.Contains(e.api.lastText(), "Nie zapisałem") {
+		t.Fatalf("konflikt przy zapisie: %+v %q", st.Entries, e.api.lastText())
+	}
+}

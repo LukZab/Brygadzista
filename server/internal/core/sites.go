@@ -53,6 +53,9 @@ func SiteViewForEntry(typ string, actor, target int64) SiteView {
 	return SiteView{Owner: owner, Private: true}
 }
 
+// InView — czy budowa należy do widoku (z kluczem pary grupy dla budów wspólnych).
+func (st *Instance) InView(v SiteView, s *Site) bool { return st.withPair(v).Has(s) }
+
 // Has — czy budowa należy do widoku.
 func (v SiteView) Has(s *Site) bool {
 	if s.Shared {

@@ -26,11 +26,26 @@ func (b *Bot) typeKb(st *core.Instance) tg.Inline {
 	}
 }
 
-// menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innego dnia.
+// menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innej daty.
 func (b *Bot) menuKb(st *core.Instance) tg.Inline {
 	return withCancel(append(b.typeKb(st),
-		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inny dzień", Data: "e:d"}},
+		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inna data", Data: "e:d"}},
 		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
+}
+
+// todayKb — pytanie wyłącznie o dziś (przypomnienie wieczorne): jak menuKb, ale bez wyboru innej daty.
+func (b *Bot) todayKb(st *core.Instance) tg.Inline {
+	return withCancel(append(b.typeKb(st),
+		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}},
+		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
+}
+
+// dayLabel — „dziś” albo „dnia RRRR-MM-DD” dla wpisu za inną datę (teksty pytań).
+func dayLabel(a *await) string {
+	if a.customDate || a.fixingYesterday {
+		return "dnia " + a.targetDate
+	}
+	return "dziś"
 }
 
 // maxBackDays — jak daleko wstecz można dopisać wpis z poziomu bota.
@@ -52,9 +67,9 @@ func (b *Bot) dayPickerKb(st *core.Instance) tg.Inline {
 	return append(kb, []tg.Button{{Text: "Anuluj", Data: "c"}})
 }
 
-// reminderKb — menu z przypomnienia: to samo co zwykłe menu wpisu (z „Dzień wolny” i „Anuluj”).
+// reminderKb — przypomnienie dotyczy tylko dziś, więc bez „Inna data”.
 func (b *Bot) reminderKb(st *core.Instance) tg.Inline {
-	return b.menuKb(st)
+	return b.todayKb(st)
 }
 
 func (b *Bot) sendReminder(st *core.Instance, text string) {
@@ -109,7 +124,7 @@ func (b *Bot) showHostPrompt(st *core.Instance, a *await) {
 		{{Text: "Dla: " + b.name(st.U2ID), Data: "h:2"}},
 		{{Text: "Anuluj", Data: "c"}},
 	}
-	b.prompt(st, a, "Dla kogo dziś pracowaliście?", kb)
+	b.prompt(st, a, "Dla kogo pracowaliście "+dayLabel(a)+"?", kb)
 }
 
 // showForWhomPrompt — „Sam, dla …”: dla siebie (solo) albo dla drugiej osoby.
@@ -159,7 +174,7 @@ func (b *Bot) showCrewPrompt(st *core.Instance, a *await) {
 	kb = append(kb,
 		[]tg.Button{{Text: "Brak", Data: "w:0"}, {Text: "+1", Data: "w:1"}, {Text: "+2", Data: "w:2"}, {Text: "+3", Data: "w:3"}},
 		[]tg.Button{{Text: "+4", Data: "w:4"}, {Text: "+5", Data: "w:5"}, {Text: "Anuluj", Data: "c"}})
-	b.prompt(st, a, "👷 Ilu pracowników dodatkowo pracowało dziś z: "+b.name(who)+"?", kb)
+	b.prompt(st, a, "👷 Ilu pracowników dodatkowo pracowało "+dayLabel(a)+" z: "+b.name(who)+"?", kb)
 }
 
 func (b *Bot) showNotePrompt(st *core.Instance, a *await) {
@@ -179,7 +194,7 @@ func (b *Bot) showNotePrompt(st *core.Instance, a *await) {
 	case a.typ == core.TypeSolo:
 		title = "👤 " + b.name(a.actor) + " — dzień solo"
 		if !st.Settling() {
-			title = "👤 " + b.name(a.actor) + " — wpis na dziś"
+			title = "👤 " + b.name(a.actor) + " — wpis na " + strings.TrimPrefix(dayLabel(a), "dnia ")
 		}
 	case a.typ == core.TypeTogether:
 		title = "👥 Wspólny dzień, dla " + b.name(a.target)
@@ -253,6 +268,12 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 		date = b.today()
 	}
 	actor := a.actor
+	if r := core.EntryConflict(st, date, a.typ, actor, a.targetEntryID, b.name); r != "" { // w trakcie pytań mógł pojawić się inny wpis
+		pid := a.promptMsg
+		*a = await{}
+		b.edit(st.GroupID, pid, "Nie zapisałem: "+r, tg.Inline{closeRow()})
+		return
+	}
 
 	var e *core.Entry
 	if a.fixingYesterday && a.targetEntryID != "" {
@@ -273,10 +294,11 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	if e != nil {
 		eid = e.ID
 	}
-	if core.IsJointDay(a.typ) { // zwykły wpis zastępuje dzień wolny (usuwanie przesuwa wpisy, więc wpis szukamy po id)
-		core.DropOff(st, date, st.U1ID, st.U2ID)
+	var replacedOff string // zwykły wpis zastępuje dzień wolny (usuwanie przesuwa wpisy, więc wpis szukamy po id)
+	if core.IsJointDay(a.typ) {
+		replacedOff = b.dropOffExcept(st, date, "", st.U1ID, st.U2ID)
 	} else {
-		core.DropOff(st, date, actor)
+		replacedOff = b.dropOffExcept(st, date, "", actor)
 	}
 	if eid != "" {
 		e = st.FindEntry(eid)
@@ -302,6 +324,9 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	b.recalc(st)
 	desc := core.Entry{Type: a.typ, ActorID: actor, TargetID: a.target, Note: note, Crew: a.crew, CrewHost: a.crewHost}
 	done := "✅ Zapisane (" + date + "): " + b.entryDesc(&desc, st) + b.balanceLine(st)
+	if replacedOff != "" {
+		done += "\n(zastąpiono dzień wolny: " + replacedOff + ")"
+	}
 	pid := a.promptMsg
 	*a = await{}
 	b.save(st)
@@ -326,7 +351,7 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 	today := b.today()
 	fixing := a.active && a.step == awType && (a.fixingYesterday || a.customDate)
 	if fixing && a.customDate {
-		if dup := b.duplicateReason(st, a.targetDate, from, kind); dup != "" {
+		if dup := b.duplicateReason(st, a.targetDate, from, kind); kind != 'j' && dup != "" {
 			b.answer(cbID, "")
 			b.sendTemp(st.GroupID, dup, nil)
 			return
@@ -378,7 +403,7 @@ func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid in
 	var last *core.Entry
 	for i := len(st.Entries) - 1; i >= 0; i-- {
 		e := &st.Entries[i]
-		if e.ActorID == from && e.Status != core.StatusAuto && !e.AutoPending &&
+		if (e.ActorID == from || (st.Settling() && e.Type == core.TypeJoint)) && e.Status != core.StatusAuto && !e.AutoPending &&
 			(e.Type == core.TypeSolo || (st.Settling() && (e.Type == core.TypeTogether || e.Type == core.TypeAlone || e.Type == core.TypeJoint))) {
 			last = e
 			break
@@ -401,8 +426,15 @@ func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid in
 	if s := st.FindSite(last.SiteID); s != nil && s.Shared {
 		a.sharedOnly = true
 	}
+	if last.Type == core.TypeJoint && last.ActorID != from { // wspólny wpis partnera: jego pracownicy są „drugiej osoby”
+		a.crew, a.crewHost = last.CrewHost, last.Crew
+	}
+	note := last.Note
+	if last.SiteID != 0 && st.FindSite(last.SiteID) == nil {
+		note = "" // budowę usunięto — nie tworzymy jej po cichu od nowa
+	}
 	b.answer(cbID, "")
-	b.finalizeEntry(st, a, last.Note)
+	b.finalizeEntry(st, a, note)
 }
 
 func (b *Bot) duplicateReason(st *core.Instance, date string, actor int64, kind byte) string {
@@ -457,7 +489,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 			return
 		}
 		date := b.today()
-		custom := false // „Inny dzień” → wybrany dzień → „Dzień wolny”: wpis na ten dzień
+		custom := false // „Inna data” → wybrany dzień → „Dzień wolny”: wpis na ten dzień
 		if a0 := b.aw[awKey{st.GroupID, from}]; a0 != nil && a0.active && a0.step == awType && a0.customDate && a0.promptMsg == mid {
 			date, custom = a0.targetDate, true
 		}

@@ -89,7 +89,7 @@ func TestDayOffFromKeyboard(t *testing.T) {
 		t.Fatalf("dzień wolny na dziś: %+v", st.Entries)
 	}
 	e.say(annaI, "➕ Dodaj wpis")
-	e.clickLast(annaI, "📅 Inny dzień")
+	e.clickLast(annaI, "📅 Inna data")
 	y := e.b.Now().AddDate(0, 0, -2).Format("2006-01-02")
 	for label := range e.api.buttons() {
 		if strings.HasPrefix(label, y) {

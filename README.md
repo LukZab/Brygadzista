@@ -144,7 +144,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 
 | Przycisk | Co otwiera (wiadomość inline) |
 |---|---|
-| ➕ Dodaj wpis | rodzaj wpisu · 🔁 Jak ostatnio · 📅 Inny dzień · 🚫 Dzień wolny (na dziś, a po „Inny dzień” także na wybrany dzień wstecz) |
+| ➕ Dodaj wpis | rodzaj wpisu · 🔁 Jak ostatnio · 📅 Inna data (tylko tu; wieczorne przypomnienie dotyczy wyłącznie dziś, więc jej nie ma) · 🚫 Dzień wolny (na dziś, a po „Inna data” także na wybrany dzień wstecz) |
 | 📊 Bilans | stan bilansu · 💸 Rozlicz dni · 0️⃣ Wyzeruj bilans |
 | 🏗 Budowy | 📋 Pokaż listę budów · ➕ Dodaj budowę · ✏️ Edytuj adres budowy |
 | ⋯ Więcej | 📈 Statystyki (okres, 📄 eksport) · 🕘 Pokaż ostatni wpis · ↩️ Cofnij ostatni wpis · 🧹 Usuń historię grupy · ❓ Pomoc |
@@ -157,7 +157,7 @@ Przykład: „user1 + 1 pracownik” pracuje dla user2 ⇒ 2 dni robocze ⇒ bil
 |---|---|---|---|
 | Bilans | `/bilans` | uprawnieni | bilans, kto komu, początek cyklu |
 | Bilans | `/rozlicz [X]` | rozliczani | bez liczby: pytanie „Rozliczyć bilans na 0?”, po potwierdzeniu — rozliczenie (zeruje bilans, nowy cykl); z liczbą X: rozliczenie częściowe X dni (1…\|bilans\|). Zawsze za zgodą obu osób |
-| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem”, „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby) albo „🤝 Wspólna budowa” (potem „kto był”: jedna z osób albo „👥 Obaj”; lista pokazuje tylko budowy wspólne, bilans się nie zmienia); przycisk „🔁 Jak ostatnio” zapisuje na dziś wpis o tych samych parametrach co Twój ostatni wpis (typ, osoba, budowa, pracownicy); przycisk „📅 Inny dzień” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
+| Wpisy | `/nowy_wpis` | rozliczani | dodaj wpis za dziś: „👥 Razem”, „🔧 Sam, dla …” (potem „👤 Siebie (solo)” albo imię drugiej osoby) albo „🤝 Wspólna budowa” (potem „kto był”: jedna z osób albo „👥 Obaj”; lista pokazuje tylko budowy wspólne, bilans się nie zmienia); przycisk „🔁 Jak ostatnio” zapisuje na dziś wpis o tych samych parametrach co Twój ostatni wpis (typ, osoba, budowa, pracownicy); przycisk „📅 Inna data” pozwala dopisać wpis do 7 dni wstecz (nie wcześniej niż data ostatniego rozliczenia, nigdy w przyszłość; obowiązuje reguła „jeden wpis na osobę dziennie”) |
 | Wpisy | `/ostatni_wpis` | uprawnieni | ostatni wpis |
 | Wpisy | `/cofnij_wpis` | uprawnieni | cofnięcie ostatniego wpisu |
 | Wpisy | `/zaplanuj_dzien` | rozliczani | wydarzenie wpisane z wyprzedzeniem (do ok. 4 lat naprzód; działa także w grupie bez wybranej pary — plan dni i jego przypomnienia nie zależą od wyboru osób rozliczanych): data (przycisk najbliższych dni albo wpisana: `18.12`, `18.12.2026`, `2026-12-18`) → nazwa → *(gdy są budowy)* opcjonalna budowa. Bot pyta, czyj to dzień (ja, dowolna znana osoba albo wszyscy), a przypomnienie mówi, kogo dotyczy. Przypomina w grupie **3 dni robocze** i **1 dzień (kalendarzowy)** przed, o godzinie wieczornego pytania; przypomnienie „1 dzień przed” wychodzi też w dzień wolny (np. w niedzielę przed poniedziałkowym wydarzeniem). Dni robocze liczy serwer tak jak pytanie dzienne: dni tygodnia instancji, święta ustawowe i własne dni wolne. W dniu wydarzenia pytanie wieczorne dopisuje „Dziś w planie” |
@@ -342,6 +342,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.18.0
+Wpisy: „Inny dzień” → „Inna data”; wieczorne przypomnienie („jak minął dzień?”) dotyczy tylko dziś i nie ma już tego przycisku, a pytania przy wpisie za inną datę mówią „dnia RRRR-MM-DD” zamiast „dziś”. Bot sprawdza regułę „jeden wpis na osobę dziennie” jeszcze raz przy zapisie (gdy w trakcie pytań partner albo WebUI dopisał wpis, zapis jest odrzucany z komunikatem). `/cofnij_wpis` cofa ostatni wpis tej osoby (także wspólny; bez rozliczeń), a gdy jej wpisu nie ma, pyta autora ostatniego wpisu grupy o zgodę. Wpis zastępujący „dzień wolny” dopisuje „(zastąpiono dzień wolny: …)”. „Jak ostatnio” widzi też wspólne wpisy partnera i nie tworzy od nowa usuniętej budowy. WebUI: serwer odrzuca daty z przyszłości, autora spoza oznaczonych osób, złego gospodarza (razem / sam dla) i budowę niepasującą do wpisu; edycja dnia wolnego jest „zmianą”, nie nowym wpisem; edytowany wpis osoby już nieoznaczonej nie zmienia autora.
+
 ### 2.17.4
 Poprawki: „Razem” pyta o pracowników każdą osobę, która ma włączone „Pytaj o pracowników” (także gospodarza, gdy gość nie ma pytania). Menu „Co wpisać za dziś?” staje się krokiem wpisu i na końcu potwierdzeniem, więc nie zostaje w czacie. „Nawiguj do budowy” pokazuje przyciski, które od razu otwierają Google Maps (bez linku w czacie). Sprzątanie czatu: znikają anulowane i zastąpione pytania rozliczeń („Anulowane”, „czekam na zgodę”), lista planu dni po usunięciu wydarzenia oraz „Eksport — przygotowuję…” po wysłaniu pliku.
 
@@ -355,7 +358,7 @@ Każda odpowiedź bota na komendę, która nie ma własnych przycisków (lista b
 Menu: przyciski w „⋯ Więcej” i „🏗 Budowy” są w osobnych wierszach (tekst się nie obcina); wiadomość z klawiaturą (`/menu`) nie jest już kasowana (skasowana mogła zabrać klawiaturę — kasowana jest dopiero poprzednia); „📍 Nawiguj do budowy” zadaje pytanie „Dokąd nawigować?” z „Anuluj”, a po wyborze edytuje je w odpowiedź z adresem i linkiem, która zostaje w czacie (przy jednej budowie z adresem od razu odpowiedź); pod zapisanym wpisem nie ma już przycisku „↩️ Cofnij” (cofanie: „⋯ Więcej” albo `/cofnij_wpis`). Teksty bota nie podpowiadają już komend tam, gdzie są przyciski (puste listy, błędy kroków, zduplikowany wpis, dzień wolny, próg bilansu).
 
 ### 2.17.0
-Menu bota: płaska klawiatura zamiast podmenu (koniec z przełączaniem klawiatury, które gubiło pierwsze kliknięcie i kasowało pytania). Rzadkie czynności są w „⋯ Więcej”, reszta w jednej wiadomości inline pod przyciskiem. Każde pytanie ma „Anuluj”, który kasuje wiadomość bota i kończy krok; wyniki i listy mają „✖ Zamknij”. „Dzień wolny” jest w pytaniu o rodzaj wpisu: na dziś i, po „Inny dzień”, na wybrany dzień wstecz. Czat prywatny administratora bez zmian.
+Menu bota: płaska klawiatura zamiast podmenu (koniec z przełączaniem klawiatury, które gubiło pierwsze kliknięcie i kasowało pytania). Rzadkie czynności są w „⋯ Więcej”, reszta w jednej wiadomości inline pod przyciskiem. Każde pytanie ma „Anuluj”, który kasuje wiadomość bota i kończy krok; wyniki i listy mają „✖ Zamknij”. „Dzień wolny” jest w pytaniu o rodzaj wpisu: na dziś i, po „Inna data”, na wybrany dzień wstecz. Czat prywatny administratora bez zmian.
 
 ### 2.16.2
 Komenda `/adres_budowy` nazywa się teraz `/edytuj_adres`. Klawiatura grupy (przy jednej i dwóch oznaczonych osobach) ma przycisk „📍 Nawiguj do budowy”, dostępny też dla osób spoza pary.

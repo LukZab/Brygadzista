@@ -968,16 +968,19 @@
         sel.innerHTML = `<option value="0">Najpierw oznacz przynajmniej jedną osobę w konfiguracji</option>`;
         return;
       }
-      sel.innerHTML = candidates
-        .map((uid) => `<option value="${uid}">${escapeHtml(userLabelById(uid))}</option>`)
+      // Edytowany wpis osoby, która nie jest już oznaczona: zostaje na liście, żeby edycja nie zmieniła autora.
+      const shown = selectedUid && !candidates.includes(Number(selectedUid)) ? [...candidates, Number(selectedUid)] : candidates;
+      sel.innerHTML = shown
+        .map((uid) => `<option value="${uid}">${escapeHtml(userLabelById(uid))}${candidates.includes(uid) ? "" : " (nieoznaczona)"}</option>`)
         .join("");
-      if (selectedUid && candidates.includes(Number(selectedUid))) sel.value = String(selectedUid);
+      if (selectedUid && shown.includes(Number(selectedUid))) sel.value = String(selectedUid);
       refreshForOptions();
     }
 
     function openDayModal(ymd) {
       selectedDateStr = ymd;
       document.getElementById("modalTitle").textContent = `Wpisy dnia ${ymd}`;
+      document.getElementById("entryDate").max = formatDateYMD(new Date());
       document.getElementById("entryDate").value = ymd;
       resetEntryForm();
       refreshEventOption();

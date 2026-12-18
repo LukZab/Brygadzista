@@ -471,7 +471,7 @@ func TestMenuGroupsAndScopes(t *testing.T) {
 		}
 	}
 	e.say(annaI, "➕ Dodaj wpis")
-	for _, l := range []string{"👥 Razem", "🚫 Dzień wolny", "📅 Inny dzień", "Anuluj"} {
+	for _, l := range []string{"👥 Razem", "🚫 Dzień wolny", "📅 Inna data", "Anuluj"} {
 		if _, ok := e.api.buttons()[l]; !ok {
 			t.Fatalf("brak %q przy dodawaniu wpisu: %v", l, e.api.buttons())
 		}
@@ -784,7 +784,7 @@ func TestBackdatedEntry(t *testing.T) {
 	st := e.setup()
 	yesterday := e.b.Now().AddDate(0, 0, -2).Format("2006-01-02")
 	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "📅 Inny dzień")
+	e.clickLast(bartI, "📅 Inna data")
 	e.click(bartI, "d:"+yesterday, e.api.last().id)
 	if !strings.Contains(e.api.lastText(), yesterday) {
 		t.Fatalf("po wyborze dnia: %q", e.api.lastText())
@@ -797,7 +797,7 @@ func TestBackdatedEntry(t *testing.T) {
 	}
 	// ten sam dzień drugi raz: reguła dnia
 	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "📅 Inny dzień")
+	e.clickLast(bartI, "📅 Inna data")
 	e.click(bartI, "d:"+yesterday, e.api.last().id)
 	e.clickLast(bartI, "🔧 Sam, dla …") // reguła dnia sprawdzana już przy wyborze rodzaju
 	if !strings.Contains(e.api.lastText(), "ma już wpis z tego dnia") {
@@ -805,7 +805,7 @@ func TestBackdatedEntry(t *testing.T) {
 	}
 	// data spoza zakresu i przyszła: odrzucone
 	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "📅 Inny dzień")
+	e.clickLast(bartI, "📅 Inna data")
 	mid := e.api.last().id
 	for _, d := range []string{e.b.Now().AddDate(0, 0, -30).Format("2006-01-02"), e.b.Now().AddDate(0, 0, 1).Format("2006-01-02")} {
 		e.click(bartI, "d:"+d, mid)
