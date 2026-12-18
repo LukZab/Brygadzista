@@ -25,7 +25,7 @@ type entryIn struct {
 }
 
 // announcePanelEntry ogłasza w grupie wpis dodany, zmieniony lub cofnięty z panelu i zapisuje to w dzienniku zmian.
-func (b *Bot) announcePanelEntry(st *core.Instance, in entryIn, curID string, isNew, wasSettlement bool, beforeDesc string) {
+func (b *Bot) announcePanelEntry(st *core.Instance, in entryIn, curID string, isNew, wasSettlement bool, beforeDesc, replacedOff string) {
 	if in.Type == core.TypeSettlement && !wasSettlement {
 		b.send(st.GroupID, "⚖️ W WebUI zapisano rozliczenie bilansu ("+in.Date+").\nBilans: "+b.balanceText(st)+"\nNowy cykl liczymy od "+st.CycleStartDate+".", nil)
 		b.audit("panel", 0, st.GroupID, "rozliczenie", in.Date+", bilans po: "+b.balanceText(st))
@@ -37,6 +37,9 @@ func (b *Bot) announcePanelEntry(st *core.Instance, in entryIn, curID string, is
 			msg = "🖥 WebUI: dodano wpis (" + in.Date + "): " + b.entryDesc(cur, st)
 		default:
 			msg = "🖥 WebUI: zmieniono wpis (" + in.Date + "): " + b.entryDesc(cur, st) + "\nByło: " + beforeDesc
+		}
+		if replacedOff != "" {
+			msg += "\n(zastąpiono dzień wolny: " + replacedOff + ")"
 		}
 		b.send(st.GroupID, msg+b.balanceLine(st), nil)
 		b.audit("panel", 0, st.GroupID, "wpis", strings.TrimPrefix(msg, "🖥 WebUI: ")+b.auditBalance(st))
@@ -59,6 +62,11 @@ func (b *Bot) resolveEntrySite(st *core.Instance, in entryIn, actor int64, note 
 	}
 	if in.Type == core.TypeJoint && (site == nil || !site.Shared) {
 		return note, 0, 409, "wpis „wspólna budowa” wymaga budowy wspólnej"
+	}
+	if in.SiteID != 0 && strings.TrimSpace(in.NewSite) == "" {
+		if site == nil || !st.InView(v, site) {
+			return note, 0, 400, "wybrana budowa nie pasuje do tego wpisu"
+		}
 	}
 	if site == nil {
 		return note, 0, 0, ""
@@ -88,6 +96,10 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	if !dateRe.MatchString(in.Date) {
 		fail(w, 400, "niepoprawna data")
+		return
+	}
+	if in.Date > b.today() {
+		fail(w, 400, "data wpisu jest z przyszłości — planuj dni przez wydarzenia („Zaplanuj dzień”)")
 		return
 	}
 	if in.Type == "" {
@@ -125,6 +137,24 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		actor = *in.ActorID
 	}
 	if !special || in.Type == core.TypeOff {
+		if !st.IsParticipant(actor) {
+			fail(w, 400, "autor wpisu musi być jedną z oznaczonych osób")
+			return
+		}
+		switch in.Type {
+		case core.TypeTogether:
+			if !st.IsParticipant(in.TargetID) {
+				fail(w, 400, "gospodarz musi być jedną z oznaczonych osób")
+				return
+			}
+		case core.TypeAlone:
+			if in.TargetID != st.OtherUser(actor) || in.TargetID == 0 {
+				fail(w, 400, "„sam dla” dotyczy drugiej oznaczonej osoby")
+				return
+			}
+		default:
+			in.TargetID = 0
+		}
 		if c := core.EntryConflict(st, in.Date, in.Type, actor, in.ID, b.fullName); c != "" {
 			fail(w, 409, c)
 			return
@@ -149,14 +179,22 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if in.Type != core.TypeOff { // zwykły wpis zastępuje dzień wolny tej osoby
-		if core.IsJointDay(in.Type) {
-			core.DropOff(st, in.Date, st.U1ID, st.U2ID)
-		} else {
-			core.DropOff(st, in.Date, actor)
-		}
-	}
 	target := st.FindEntry(in.ID)
+	var replacedOff string
+	if in.Type != core.TypeOff { // zwykły wpis zastępuje dzień wolny tej osoby (poza edytowanym wpisem)
+		keep := ""
+		if target != nil {
+			keep = target.ID
+		}
+		var who []int64
+		if core.IsJointDay(in.Type) {
+			who = []int64{st.U1ID, st.U2ID}
+		} else {
+			who = []int64{actor}
+		}
+		replacedOff = b.dropOffExcept(st, in.Date, keep, who...)
+		target = st.FindEntry(in.ID)
+	}
 	isNew := target == nil
 	var curID string
 	wasSettlement := target != nil && target.Type == core.TypeSettlement
@@ -195,7 +233,30 @@ func (b *Bot) apiPostEntry(w http.ResponseWriter, r *http.Request) {
 		curID = st.Entries[len(st.Entries)-1].ID
 	}
 	b.recalc(st)
-	b.announcePanelEntry(st, in, curID, isNew, wasSettlement, beforeDesc)
+	b.announcePanelEntry(st, in, curID, isNew, wasSettlement, beforeDesc, replacedOff)
 	b.save(st)
 	writeJSON(w, 200, map[string]any{"ok": true, "balance": st.Balance})
+}
+
+// dropOffExcept usuwa „dzień wolny” podanych osób z danego dnia (poza wpisem keepID) i zwraca opis usuniętych (pusty = nic).
+func (b *Bot) dropOffExcept(st *core.Instance, date, keepID string, actors ...int64) string {
+	var names []string
+	out := st.Entries[:0]
+	for _, e := range st.Entries {
+		drop := false
+		if e.Type == core.TypeOff && e.Date == date && e.ID != keepID {
+			for _, a := range actors {
+				drop = drop || e.ActorID == a
+			}
+		}
+		if drop {
+			if e.Status != core.StatusAuto {
+				names = append(names, b.name(e.ActorID))
+			}
+			continue
+		}
+		out = append(out, e)
+	}
+	st.Entries = out
+	return strings.Join(names, ", ")
 }

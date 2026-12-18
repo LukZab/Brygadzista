@@ -236,7 +236,18 @@ func (b *Bot) handleGroupCommand(st *core.Instance, uid int64, cmd, arg string) 
 }
 
 func (b *Bot) cmdUndo(st *core.Instance, uid int64, participant, admin bool) {
-	for i := len(st.Entries) - 1; i >= 0; i-- {
+	// Cofamy ostatni wpis tej osoby (wspólny też, nie rozliczenia); gdy jej wpisu nie ma — ostatni wpis grupy za zgodą autora.
+	idx := len(st.Entries) - 1
+	if participant && !admin {
+		for j := len(st.Entries) - 1; j >= 0; j-- {
+			e := &st.Entries[j]
+			if e.Type != core.TypeSettlement && e.Type != core.TypePartial && (e.ActorID == uid || core.IsJointDay(e.Type)) {
+				idx = j
+				break
+			}
+		}
+	}
+	for i := idx; i >= 0 && i == idx; i-- {
 		le := &st.Entries[i]
 		what := b.entryDesc(le, st)
 		var allowed bool
