@@ -16,9 +16,12 @@ func inlineOf(pairs [][2]string) tg.Inline {
 	return tg.Inline{row}
 }
 
-func (b *Bot) typeKb(st *core.Instance) tg.Inline {
+func (b *Bot) typeKb(st *core.Instance, date string) tg.Inline {
 	if !st.Settling() { // jedna osoba: bez „Razem”, „Sam, dla …” i wspólnej budowy — od razu zwykły wpis
 		return tg.Inline{{{Text: "👤 Sam dla siebie", Data: "e:i"}}}
+	}
+	if dayHasEntry(st, date) { // czyjś wpis z tego dnia wyklucza dzień wspólny („Razem”, wspólna budowa)
+		return tg.Inline{{{Text: "🔧 Sam, dla …", Data: "e:o"}}}
 	}
 	return tg.Inline{
 		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla …", Data: "e:o"}},
@@ -26,17 +29,36 @@ func (b *Bot) typeKb(st *core.Instance) tg.Inline {
 	}
 }
 
+// dayHasEntry — czy ktoś ma już w tym dniu własny wpis (także dzień wolny; bez wpisów automatycznych).
+func dayHasEntry(st *core.Instance, date string) bool {
+	for i := range st.Entries {
+		e := &st.Entries[i]
+		if e.Date == date && e.Status != core.StatusAuto && e.Type != core.TypeSettlement && e.Type != core.TypePartial {
+			return true
+		}
+	}
+	return false
+}
+
+// refreshReminder — po zapisaniu wpisu przycisk wspólnych dni znika z pytania wieczornego, jeśli to już niemożliwe.
+func (b *Bot) refreshReminder(st *core.Instance) {
+	mid, txt := b.remind[st.GroupID], b.remindTxt[st.GroupID]
+	if mid <= 0 || txt == "" || b.missingToday(st, b.today()) == "" {
+		return
+	}
+	b.edit(st.GroupID, mid, txt, b.reminderKb(st))
+}
+
 // menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innej daty.
 func (b *Bot) menuKb(st *core.Instance) tg.Inline {
-	return withCancel(append(b.typeKb(st),
-		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inna data", Data: "e:d"}},
+	return withCancel(append(b.typeKb(st, b.today()),
+		[]tg.Button{{Text: "📅 Inna data", Data: "e:d"}},
 		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
 }
 
 // todayKb — pytanie wyłącznie o dziś (przypomnienie wieczorne): jak menuKb, ale bez wyboru innej daty.
 func (b *Bot) todayKb(st *core.Instance) tg.Inline {
-	return withCancel(append(b.typeKb(st),
-		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}},
+	return withCancel(append(b.typeKb(st, b.today()),
 		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
 }
 
@@ -74,6 +96,7 @@ func (b *Bot) reminderKb(st *core.Instance) tg.Inline {
 
 func (b *Bot) sendReminder(st *core.Instance, text string) {
 	b.replaceReminder(st.GroupID, b.send(st.GroupID, text, b.reminderKb(st)))
+	b.remindTxt[st.GroupID] = text
 }
 
 func (b *Bot) sendMenu(st *core.Instance, text string) {
@@ -330,6 +353,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	pid := a.promptMsg
 	*a = await{}
 	b.save(st)
+	b.refreshReminder(st)
 	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+b.auditBalance(st))
 	b.edit(st.GroupID, pid, done, nil) // bez przycisku „Cofnij” pod wpisem (łatwo kliknąć przez pomyłkę); cofanie: „⋯ Więcej” albo /cofnij_wpis
 }
@@ -388,55 +412,6 @@ func (b *Bot) handleMenuChoice(st *core.Instance, from int64, kind byte, cbID st
 	}
 }
 
-// repeatLastEntry — „Jak ostatnio”: zapisuje na dziś wpis o tych samych parametrach co ostatni wpis osoby
-// (typ, osoba, budowa, pracownicy), bez dalszych pytań.
-func (b *Bot) repeatLastEntry(st *core.Instance, from int64, cbID string, mid int64) {
-	a := b.awFor(st, from)
-	if a == nil || !st.HasPeople() {
-		b.answer(cbID, "Wpisy dodają tylko oznaczone osoby w tej grupie.")
-		return
-	}
-	if a.active && (a.fixingYesterday || a.customDate) { // trwa poprawka wpisu z innego dnia — nie nadpisuj jej
-		b.answer(cbID, "Najpierw dokończ albo anuluj bieżący wpis za inny dzień.")
-		return
-	}
-	var last *core.Entry
-	for i := len(st.Entries) - 1; i >= 0; i-- {
-		e := &st.Entries[i]
-		if (e.ActorID == from || (st.Settling() && e.Type == core.TypeJoint)) && e.Status != core.StatusAuto && !e.AutoPending &&
-			(e.Type == core.TypeSolo || (st.Settling() && (e.Type == core.TypeTogether || e.Type == core.TypeAlone || e.Type == core.TypeJoint))) {
-			last = e
-			break
-		}
-	}
-	if last == nil {
-		b.answer(cbID, "Nie masz jeszcze żadnego wpisu do powtórzenia.")
-		return
-	}
-	today := b.today()
-	if r := core.EntryConflict(st, today, last.Type, from, "", b.name); r != "" {
-		b.answer(cbID, "")
-		b.sendTemp(st.GroupID, r, nil)
-		return
-	}
-	*a = await{}
-	core.ApprovePendingAutos(st, today)
-	a.active, a.actor, a.targetDate, a.promptMsg = true, from, today, mid
-	a.typ, a.target, a.crew, a.crewHost = last.Type, last.TargetID, last.Crew, last.CrewHost
-	if s := st.FindSite(last.SiteID); s != nil && s.Shared {
-		a.sharedOnly = true
-	}
-	if last.Type == core.TypeJoint && last.ActorID != from { // wspólny wpis partnera: jego pracownicy są „drugiej osoby”
-		a.crew, a.crewHost = last.CrewHost, last.Crew
-	}
-	note := last.Note
-	if last.SiteID != 0 && st.FindSite(last.SiteID) == nil {
-		note = "" // budowę usunięto — nie tworzymy jej po cichu od nowa
-	}
-	b.answer(cbID, "")
-	b.finalizeEntry(st, a, note)
-}
-
 func (b *Bot) duplicateReason(st *core.Instance, date string, actor int64, kind byte) string {
 	typ := map[byte]string{'s': core.TypeTogether, 'o': core.TypeAlone}[kind]
 	if typ == "" {
@@ -463,6 +438,11 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	b.upsertUser(from, cq.From.FullName())
 	b.noteMember(st, from)
 	b.sweepTemp(chat, 0)
+	if mid == b.remind[chat] && len(data) == 3 && strings.HasPrefix(data, "e:") && data != "e:x" && data != "e:d" &&
+		core.UserCovered(st, b.today(), from) { // pytanie wieczorne dotyczy tych, którzy jeszcze nie odpowiedzieli
+		b.answer(cq.ID, "To pytanie dotyczy: "+b.missingToday(st, b.today())+". Masz już dziś wpis.")
+		return
+	}
 	if mid == b.remind[chat] && data != "e:x" {
 		delete(b.remind, chat) // wiadomość z pytaniem stała się krokiem wpisu — nie kasujemy jej jako przypomnienia
 	}
@@ -502,6 +482,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		b.save(st)
 		b.answer(cq.ID, "Ok, dzień wolny.")
+		defer b.refreshReminder(st)
 		if custom {
 			*b.aw[awKey{st.GroupID, from}] = await{}
 			b.deleteMsg(chat, mid)
@@ -514,10 +495,6 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		} else if left := b.missingToday(st, date); left == "" { // wszyscy odpowiedzieli: przyciski pod pytaniem już niepotrzebne
 			b.dropReminder(chat)
 		}
-		return
-	}
-	if data == "e:r" { // powtórz własny ostatni wpis na dziś
-		b.repeatLastEntry(st, from, cq.ID, mid)
 		return
 	}
 	if len(data) == 3 && strings.HasPrefix(data, "e:") {
@@ -687,7 +664,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		*a = await{active: true, step: awType, fixingYesterday: true, actor: from, targetEntryID: pe.ID, targetDate: pe.Date, promptMsg: mid}
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", withCancel(b.typeKb(st)))
+		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", withCancel(b.typeKb(st, pe.Date)))
 		return
 	}
 
@@ -745,7 +722,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		a.targetDate, a.customDate, a.step = d, true, awType
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", withCancel(append(b.typeKb(st), []tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}})))
+		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", withCancel(append(b.typeKb(st, d), []tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}})))
 		return
 	case strings.HasPrefix(data, "o:") && a.step == awForWhom:
 		if data == "o:o" {

@@ -581,8 +581,8 @@ func TestNoWorkToday(t *testing.T) {
 	e.b.CheckSchedule()
 	remind := e.api.last().id
 	e.click(annaI, "e:x", remind)
-	if !strings.Contains(e.api.lastText(), "Anna: dzień wolny") {
-		t.Fatalf("potwierdzenie: %q", e.api.lastText())
+	if !strings.Contains(e.api.log[len(e.api.log)-2].text, "Anna: dzień wolny") { // ostatnia wiadomość to odświeżone pytanie
+		t.Fatalf("potwierdzenie: %q", e.api.log[len(e.api.log)-2].text)
 	}
 	if len(st.Entries) != 1 || st.Entries[0].Type != core.TypeOff || st.Entries[0].ActorID != annaI || st.Balance != 0 {
 		t.Fatalf("wpis dnia wolnego Anny: %+v", st.Entries)
@@ -866,60 +866,6 @@ func TestAdminPrivateMenuButtons(t *testing.T) {
 	}
 }
 
-func TestRepeatLastEntry(t *testing.T) {
-	e := newEnv(t)
-	st := e.setup()
-	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "🔁 Jak ostatnio")
-	if !strings.Contains(e.api.lastText()+strings.Join(e.api.answer, "|"), "Nie masz jeszcze") {
-		t.Fatalf("bez historii: %q %v", e.api.lastText(), e.api.answer)
-	}
-	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	st.Entries = append(st.Entries, core.Entry{ID: "y1", Date: yday, Time: "10:00", Type: core.TypeTogether, ActorID: bartI, TargetID: annaI, Note: "Dom", Status: core.StatusTelegram, Crew: 1})
-	e.b.recalc(st)
-	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "🔁 Jak ostatnio")
-	if !strings.Contains(e.api.lastText(), "Zapisane") {
-		t.Fatalf("powtórzenie: %q", e.api.lastText())
-	}
-	var n int
-	for _, en := range st.Entries {
-		if en.Date == e.b.today() && en.Type == core.TypeTogether && en.Note == "Dom" && en.Crew == 1 && en.ActorID == bartI {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Fatalf("wpis na dziś: %+v", st.Entries)
-	}
-	// drugi raz tego samego dnia: reguła dnia
-	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "🔁 Jak ostatnio")
-	if !strings.Contains(e.api.lastText(), "Na ten dzień jest już wpis") {
-		t.Fatalf("duplikat: %q", e.api.lastText())
-	}
-}
-
-func TestRepeatLastEntryRespectsRules(t *testing.T) {
-	e := newEnv(t)
-	st := e.setup()
-	today := e.b.today()
-	yday := e.b.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	st.Entries = append(st.Entries,
-		core.Entry{ID: "j1", Date: yday, Time: "10:00", Type: core.TypeJoint, ActorID: bartI, Note: "Wspólna", Status: core.StatusTelegram},
-		core.Entry{ID: "a1", Date: today, Time: "09:00", Type: core.TypeSolo, ActorID: annaI, Note: "Inna", Status: core.StatusTelegram})
-	e.b.recalc(st)
-	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "🔁 Jak ostatnio")
-	if !strings.Contains(e.api.lastText(), "Nie można dodać wpisu wspólnego") {
-		t.Fatalf("wspólny wpis nie może przejść przez cudzy wpis: %q", e.api.lastText())
-	}
-	for _, en := range st.Entries {
-		if en.Date == today && en.ActorID == bartI {
-			t.Fatalf("nie powinno być wpisu: %+v", en)
-		}
-	}
-}
-
 func TestSiteListWithoutPair(t *testing.T) {
 	e := newEnv(t)
 	st := e.setup()
@@ -950,5 +896,55 @@ func TestNoUndoButtonUnderEntry(t *testing.T) {
 	e.say(bartI, "/cofnij_wpis") // cofanie: komenda albo „⋯ Więcej”
 	if len(st.Entries) != 0 || st.Balance != 0 {
 		t.Fatalf("po cofnięciu: %+v bilans %d %q", st.Entries, st.Balance, e.api.lastText())
+	}
+}
+
+func TestReminderIgnoresCoveredPerson(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	remind := e.api.last().id
+	e.click(annaI, "e:x", remind)
+	n := len(st.Entries)
+	// Anna ma już dzień: nie może odpowiadać na pytanie przeznaczone dla Barta (ani zrobić wpisu wspólnego)
+	e.click(annaI, "e:j", remind)
+	if a := e.b.aw[awKey{st.GroupID, annaI}]; a != nil && a.active {
+		t.Fatalf("Anna nie powinna zaczynać wpisu z cudzego pytania: %+v", a)
+	}
+	if len(st.Entries) != n {
+		t.Fatalf("zmiana wpisów: %+v", st.Entries)
+	}
+	if r := core.EntryConflict(st, st.Entries[0].Date, core.TypeJoint, annaI, "", e.b.name); r == "" {
+		t.Fatal("wpis wspólny nie może zastąpić dnia wolnego Anny")
+	}
+}
+
+func TestReminderHidesJointAfterOwnEntry(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	remind := e.api.last().id
+	has := func(kb tg.Inline, data string) bool {
+		for _, row := range kb {
+			for _, bt := range row {
+				if bt.Data == data {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if !has(e.b.reminderKb(st), "e:j") || !has(e.b.reminderKb(st), "e:s") {
+		t.Fatal("przed wpisami wspólne przyciski są widoczne")
+	}
+	e.click(annaI, "e:x", remind)
+	kb := e.b.reminderKb(st)
+	if has(kb, "e:j") || has(kb, "e:s") || !has(kb, "e:o") {
+		t.Fatalf("po wpisie Anny nie ma „Razem” ani wspólnej budowy: %v", kb)
+	}
+	if m, ok := e.api.last().markup.(tg.Inline); !ok || has(m, "e:j") {
+		t.Fatalf("pytanie wieczorne ma zostać odświeżone: %+v", e.api.last())
 	}
 }

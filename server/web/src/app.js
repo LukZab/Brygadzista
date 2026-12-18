@@ -259,7 +259,6 @@
       document.getElementById("workActorField").classList.toggle("hidden", ev);
       document.getElementById("workWriterField").classList.toggle("hidden", ev);
       document.getElementById("eventBlock").classList.toggle("hidden", !ev);
-      document.getElementById("repeatLastBtn").classList.toggle("hidden", ev);
       document.getElementById("formEntryHeading").textContent = ev ? (document.getElementById("editEventId").value ? "Edycja wydarzenia" : "Nowe wydarzenie") : (document.getElementById("editEntryId").value ? document.getElementById("formEntryHeading").textContent : "Nowy wpis");
       if (ev) fillEventSelects();
       previewPlan();
@@ -1075,20 +1074,6 @@
       if (!gid) { showToast("Wybierz grupę"); return; }
       const name = sel.options[sel.selectedIndex].text;
       if (await askConfirm(`Skasować z czatu grupy „${name}” zapamiętane wiadomości bota (do 3000 ostatnich; starszych niż 48 h Telegram może nie pozwolić usunąć)? Dane w bocie zostają.`, "Wyczyść czat", true)) postAction("/api/chat/clear", "Czat wyczyszczony", gid);
-    }
-
-    // „🔁 Jak ostatnio”: wypełnia formularz nowego wpisu parametrami ostatniego aktywnego wpisu wybranej osoby (data bez zmian).
-    function repeatLastEntry() {
-      const inst = getActiveInstance() || {};
-      const actor = Number(document.getElementById("entryActor").value || 0);
-      const kinds = ["together", "alone", "solo", "joint"];
-      const last = [...(inst.entries || [])].reverse().find((e) => Number(e.actor_id) === actor && e.status !== "auto" && !e.auto_pending && kinds.includes(e.type));
-      if (!last) { showToast("Ta osoba nie ma jeszcze wpisu do powtórzenia"); return; }
-      const date = document.getElementById("entryDate").value;
-      startEditEntry(last);
-      document.getElementById("editEntryId").value = "";
-      document.getElementById("formEntryHeading").textContent = "Nowy wpis (jak ostatnio)";
-      document.getElementById("entryDate").value = date;
     }
 
     function startEditEntry(entry) {
