@@ -16,9 +16,12 @@ func inlineOf(pairs [][2]string) tg.Inline {
 	return tg.Inline{row}
 }
 
-func (b *Bot) typeKb(st *core.Instance) tg.Inline {
+func (b *Bot) typeKb(st *core.Instance, date string) tg.Inline {
 	if !st.Settling() { // jedna osoba: bez „Razem”, „Sam, dla …” i wspólnej budowy — od razu zwykły wpis
 		return tg.Inline{{{Text: "👤 Sam dla siebie", Data: "e:i"}}}
+	}
+	if dayHasEntry(st, date) { // czyjś wpis z tego dnia wyklucza dzień wspólny („Razem”, wspólna budowa)
+		return tg.Inline{{{Text: "🔧 Sam, dla …", Data: "e:o"}}}
 	}
 	return tg.Inline{
 		{{Text: "👥 Razem", Data: "e:s"}, {Text: "🔧 Sam, dla …", Data: "e:o"}},
@@ -26,16 +29,36 @@ func (b *Bot) typeKb(st *core.Instance) tg.Inline {
 	}
 }
 
+// dayHasEntry — czy ktoś ma już w tym dniu własny wpis (także dzień wolny; bez wpisów automatycznych).
+func dayHasEntry(st *core.Instance, date string) bool {
+	for i := range st.Entries {
+		e := &st.Entries[i]
+		if e.Date == date && e.Status != core.StatusAuto && e.Type != core.TypeSettlement && e.Type != core.TypePartial {
+			return true
+		}
+	}
+	return false
+}
+
+// refreshReminder — po zapisaniu wpisu przycisk wspólnych dni znika z pytania wieczornego, jeśli to już niemożliwe.
+func (b *Bot) refreshReminder(st *core.Instance) {
+	mid, txt := b.remind[st.GroupID], b.remindTxt[st.GroupID]
+	if mid <= 0 || txt == "" || b.missingToday(st, b.today()) == "" {
+		return
+	}
+	b.edit(st.GroupID, mid, txt, b.reminderKb(st))
+}
+
 // menuKb — wybór typu wpisu za dziś oraz przycisk wyboru innej daty.
 func (b *Bot) menuKb(st *core.Instance) tg.Inline {
-	return withCancel(append(b.typeKb(st),
+	return withCancel(append(b.typeKb(st, b.today()),
 		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}, {Text: "📅 Inna data", Data: "e:d"}},
 		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
 }
 
 // todayKb — pytanie wyłącznie o dziś (przypomnienie wieczorne): jak menuKb, ale bez wyboru innej daty.
 func (b *Bot) todayKb(st *core.Instance) tg.Inline {
-	return withCancel(append(b.typeKb(st),
+	return withCancel(append(b.typeKb(st, b.today()),
 		[]tg.Button{{Text: "🔁 Jak ostatnio", Data: "e:r"}},
 		[]tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}}))
 }
@@ -74,6 +97,7 @@ func (b *Bot) reminderKb(st *core.Instance) tg.Inline {
 
 func (b *Bot) sendReminder(st *core.Instance, text string) {
 	b.replaceReminder(st.GroupID, b.send(st.GroupID, text, b.reminderKb(st)))
+	b.remindTxt[st.GroupID] = text
 }
 
 func (b *Bot) sendMenu(st *core.Instance, text string) {
@@ -330,6 +354,7 @@ func (b *Bot) finalizeEntry(st *core.Instance, a *await, rawNote string) {
 	pid := a.promptMsg
 	*a = await{}
 	b.save(st)
+	b.refreshReminder(st)
 	b.audit("telegram", actor, st.GroupID, "wpis", date+": "+b.entryDesc(&desc, st)+b.auditBalance(st))
 	b.edit(st.GroupID, pid, done, nil) // bez przycisku „Cofnij” pod wpisem (łatwo kliknąć przez pomyłkę); cofanie: „⋯ Więcej” albo /cofnij_wpis
 }
@@ -507,6 +532,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		b.save(st)
 		b.answer(cq.ID, "Ok, dzień wolny.")
+		defer b.refreshReminder(st)
 		if custom {
 			*b.aw[awKey{st.GroupID, from}] = await{}
 			b.deleteMsg(chat, mid)
@@ -692,7 +718,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		*a = await{active: true, step: awType, fixingYesterday: true, actor: from, targetEntryID: pe.ID, targetDate: pe.Date, promptMsg: mid}
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", withCancel(b.typeKb(st)))
+		b.edit(chat, mid, "Poprawiamy wpis z dnia "+pe.Date+" ("+b.name(from)+"). Co wtedy było?", withCancel(b.typeKb(st, pe.Date)))
 		return
 	}
 
@@ -750,7 +776,7 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 		}
 		a.targetDate, a.customDate, a.step = d, true, awType
 		b.answer(cq.ID, "")
-		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", withCancel(append(b.typeKb(st), []tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}})))
+		b.edit(chat, mid, "Wpis za dzień "+d+" ("+b.name(from)+"). Co wtedy było?", withCancel(append(b.typeKb(st, d), []tg.Button{{Text: "🚫 Dzień wolny", Data: "e:x"}})))
 		return
 	case strings.HasPrefix(data, "o:") && a.step == awForWhom:
 		if data == "o:o" {

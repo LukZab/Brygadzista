@@ -581,8 +581,8 @@ func TestNoWorkToday(t *testing.T) {
 	e.b.CheckSchedule()
 	remind := e.api.last().id
 	e.click(annaI, "e:x", remind)
-	if !strings.Contains(e.api.lastText(), "Anna: dzień wolny") {
-		t.Fatalf("potwierdzenie: %q", e.api.lastText())
+	if !strings.Contains(e.api.log[len(e.api.log)-2].text, "Anna: dzień wolny") { // ostatnia wiadomość to odświeżone pytanie
+		t.Fatalf("potwierdzenie: %q", e.api.log[len(e.api.log)-2].text)
 	}
 	if len(st.Entries) != 1 || st.Entries[0].Type != core.TypeOff || st.Entries[0].ActorID != annaI || st.Balance != 0 {
 		t.Fatalf("wpis dnia wolnego Anny: %+v", st.Entries)
@@ -971,5 +971,34 @@ func TestReminderIgnoresCoveredPerson(t *testing.T) {
 	}
 	if r := core.EntryConflict(st, st.Entries[0].Date, core.TypeJoint, annaI, "", e.b.name); r == "" {
 		t.Fatal("wpis wspólny nie może zastąpić dnia wolnego Anny")
+	}
+}
+
+func TestReminderHidesJointAfterOwnEntry(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	remind := e.api.last().id
+	has := func(kb tg.Inline, data string) bool {
+		for _, row := range kb {
+			for _, bt := range row {
+				if bt.Data == data {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if !has(e.b.reminderKb(st), "e:j") || !has(e.b.reminderKb(st), "e:s") {
+		t.Fatal("przed wpisami wspólne przyciski są widoczne")
+	}
+	e.click(annaI, "e:x", remind)
+	kb := e.b.reminderKb(st)
+	if has(kb, "e:j") || has(kb, "e:s") || !has(kb, "e:o") {
+		t.Fatalf("po wpisie Anny nie ma „Razem” ani wspólnej budowy: %v", kb)
+	}
+	if m, ok := e.api.last().markup.(tg.Inline); !ok || has(m, "e:j") {
+		t.Fatalf("pytanie wieczorne ma zostać odświeżone: %+v", e.api.last())
 	}
 }

@@ -114,6 +114,7 @@ type Bot struct {
 	canDel    sync.Map            // grupa → czy bot ma prawo usuwania wiadomości (bool; brak wpisu = nieznane)
 	kbMsg     map[int64]int64     // ostatnia wiadomość odświeżająca klawiaturę w grupie (kasowana przy kolejnym odświeżeniu)
 	temp      map[int64][]tempMsg // wiadomości przejściowe grup (kasowane przy następnej interakcji)
+	remindTxt map[int64]string    // tekst tego pytania (do odświeżenia przycisków po cudzym wpisie)
 	remind    map[int64]int64     // ostatnie pytanie wieczorne/przypomnienie w grupie (zastępowane kolejnym)
 	fullNames bool                // chwilowo: b.name zwraca pełne imię i nazwisko (pliki pobierane z panelu)
 	debt      map[int64]bool      // czy bilans grupy jest niezerowy (ostatnio zsynchronizowane menu „/”)
@@ -157,7 +158,7 @@ func New(api tg.API, store Storage, cfg *Config, instances []*core.Instance) *Bo
 		cfg.Groups = map[int64]string{}
 	}
 	b := &Bot{api: api, store: store, cfg: cfg, inst: map[int64]*core.Instance{}, aw: map[awKey]*await{},
-		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, kbMsg: map[int64]int64{}, temp: map[int64][]tempMsg{}, remind: map[int64]int64{}, debt: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local", started: time.Now(), upd: &updState{}}
+		pending: map[int64]*pendingAction{}, kbSent: map[int64]bool{}, kbMsg: map[int64]int64{}, temp: map[int64][]tempMsg{}, remind: map[int64]int64{}, remindTxt: map[int64]string{}, debt: map[int64]bool{}, Now: time.Now, PanelURL: "http://brygadzista.local", started: time.Now(), upd: &updState{}}
 	for _, in := range instances {
 		in.Reg = store.Registry()
 		b.inst[in.GroupID] = in

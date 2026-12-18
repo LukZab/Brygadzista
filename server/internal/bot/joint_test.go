@@ -47,9 +47,11 @@ func TestJointBothWithCrew(t *testing.T) {
 	}
 	// dzień jest pokryty dla obu: druga osoba nie doda innego wpisu
 	e.say(bartI, "/nowy_wpis")
-	e.clickLast(bartI, "👥 Razem")
-	if !strings.Contains(e.api.lastText(), "wpis wspólny") {
-		t.Fatalf("reguła dnia: %q", e.api.lastText())
+	if _, ok := e.api.buttons()["👥 Razem"]; ok {
+		t.Fatal("po wpisie wspólnym „Razem” nie powinno być w menu")
+	}
+	if _, ok := e.api.buttons()["🤝 Wspólna budowa"]; ok {
+		t.Fatal("po wpisie wspólnym wspólna budowa nie powinna być w menu")
 	}
 	// cofnąć może druga osoba bez zgody autora
 	e.say(bartI, "/cofnij_wpis")
