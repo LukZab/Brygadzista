@@ -952,3 +952,24 @@ func TestNoUndoButtonUnderEntry(t *testing.T) {
 		t.Fatalf("po cofnięciu: %+v bilans %d %q", st.Entries, st.Balance, e.api.lastText())
 	}
 }
+
+func TestReminderIgnoresCoveredPerson(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	remind := e.api.last().id
+	e.click(annaI, "e:x", remind)
+	n := len(st.Entries)
+	// Anna ma już dzień: nie może odpowiadać na pytanie przeznaczone dla Barta (ani zrobić wpisu wspólnego)
+	e.click(annaI, "e:j", remind)
+	if a := e.b.aw[awKey{st.GroupID, annaI}]; a != nil && a.active {
+		t.Fatalf("Anna nie powinna zaczynać wpisu z cudzego pytania: %+v", a)
+	}
+	if len(st.Entries) != n {
+		t.Fatalf("zmiana wpisów: %+v", st.Entries)
+	}
+	if r := core.EntryConflict(st, st.Entries[0].Date, core.TypeJoint, annaI, "", e.b.name); r == "" {
+		t.Fatal("wpis wspólny nie może zastąpić dnia wolnego Anny")
+	}
+}

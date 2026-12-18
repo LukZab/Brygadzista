@@ -13,8 +13,8 @@ func EntryConflict(st *Instance, date, typ string, actor int64, excludeID string
 			continue
 		}
 		if e.Type == TypeOff { // dzień wolny blokuje tylko drugi dzień wolny tej osoby; zwykły wpis go zastępuje (DropOff)
-			if typ == TypeOff && e.ActorID == actor {
-				return name(actor) + " ma już wpis z tego dnia: " + EntryDesc(e, st, name) + "."
+			if (typ == TypeOff && e.ActorID == actor) || IsJointDay(typ) { // wpis wspólny nie zastępuje cudzego dnia wolnego
+				return name(e.ActorID) + " ma już wpis z tego dnia: " + EntryDesc(e, st, name) + "."
 			}
 			continue
 		}

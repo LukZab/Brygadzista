@@ -463,6 +463,11 @@ func (b *Bot) handleCallback(cq *tg.CallbackQuery) {
 	b.upsertUser(from, cq.From.FullName())
 	b.noteMember(st, from)
 	b.sweepTemp(chat, 0)
+	if mid == b.remind[chat] && len(data) == 3 && strings.HasPrefix(data, "e:") && data != "e:x" && data != "e:d" &&
+		core.UserCovered(st, b.today(), from) { // pytanie wieczorne dotyczy tych, którzy jeszcze nie odpowiedzieli
+		b.answer(cq.ID, "To pytanie dotyczy: "+b.missingToday(st, b.today())+". Masz już dziś wpis.")
+		return
+	}
 	if mid == b.remind[chat] && data != "e:x" {
 		delete(b.remind, chat) // wiadomość z pytaniem stała się krokiem wpisu — nie kasujemy jej jako przypomnienia
 	}
