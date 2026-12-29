@@ -609,6 +609,35 @@ func TestNoWorkToday(t *testing.T) {
 	}
 }
 
+// Niezatwierdzony automat nie wraca w pytaniach rannych kolejnych dni (np. po dniach wolnych).
+func TestScheduleStaleAutoNotRepeated(t *testing.T) {
+	e := newEnv(t)
+	st := e.setup()
+	e.now = time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if len(st.Entries) != 2 {
+		t.Fatalf("automaty: %d", len(st.Entries))
+	}
+	e.now = time.Date(2026, 12, 11, 8, 5, 0, 0, time.UTC)
+	e.b.CheckSchedule()
+	if !strings.Contains(e.api.lastText(), "Wczoraj brak wpisu") {
+		t.Fatalf("poranek 1: %q", e.api.lastText())
+	}
+	for _, d := range []int{12, 13, 14} {
+		e.now = time.Date(2026, 12, d, 8, 5, 0, 0, time.UTC)
+		n := len(e.api.log)
+		e.b.CheckSchedule()
+		if len(e.api.log) != n {
+			t.Fatalf("dzień %d: powtórzone pytanie %q", d, e.api.lastText())
+		}
+	}
+	for _, en := range st.Entries {
+		if en.AutoPending {
+			t.Fatalf("wpis wciąż niezatwierdzony: %+v", en)
+		}
+	}
+}
+
 func TestSchedule(t *testing.T) {
 	e := newEnv(t) // czwartek 2026-12-10
 	st := e.setup()
