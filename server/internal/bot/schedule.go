@@ -60,10 +60,14 @@ func (b *Bot) CheckSchedule() {
 		}
 
 		if !st.YesterdayPrompted && nowMin >= 8*60 {
+			yesterday := now.AddDate(0, 0, -1).Format("2006-01-02")
+			if core.ApproveStaleAutos(st, yesterday) { // starsze automaty (np. po dniach wolnych) nie wracają w pytaniach
+				b.save(st)
+			}
 			a1, a2 := false, false
 			for i := range st.Entries {
 				e := &st.Entries[i]
-				if e.AutoPending && e.Status == core.StatusAuto && e.Date != today {
+				if e.AutoPending && e.Status == core.StatusAuto && e.Date == yesterday {
 					if e.ActorID == st.U1ID {
 						a1 = true
 					}

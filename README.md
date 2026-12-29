@@ -342,6 +342,9 @@ server/web/src/        # źródła panelu: index.html, app.css, app.js; złożen
 
 ## 13. Historia wersji
 
+### 2.18.2
+Poranne pytanie „Wczoraj brak wpisu…” dotyczy tylko wczorajszego dnia. Niepoprawiony wpis automatyczny starszy niż wczoraj jest po prostu zatwierdzany, więc po dniach wolnych (np. po 23.12) pytanie nie wraca każdego kolejnego ranka.
+
 ### 2.18.1
 Pytanie o dzień: osoba, która ma już dziś wpis, nie odpowiada na pytanie przeznaczone dla drugiej, a po czyimś wpisie z danego dnia (także dniu wolnym) znikają „Razem” i „Wspólna budowa” w menu i w pytaniu wieczornym; wpis wspólny nie zastępuje cudzego dnia wolnego. Usunięto przycisk „Jak ostatnio” z bota i z panelu.
 

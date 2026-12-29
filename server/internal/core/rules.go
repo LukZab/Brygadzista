@@ -44,15 +44,28 @@ func FindAutoEntry(st *Instance, date string, actor int64) *Entry {
 
 // ApprovePendingAutos zatwierdza wpisy automatyczne z dni wcześniejszych niż today.
 func ApprovePendingAutos(st *Instance, today string) {
+	approveAutos(st, func(d string) bool { return d != today })
+}
+
+// ApproveStaleAutos zatwierdza wpisy automatyczne z dni wcześniejszych niż cutoff (np. sprzed wczoraj),
+// żeby poranne pytanie dotyczyło tylko wczorajszego dnia.
+func ApproveStaleAutos(st *Instance, cutoff string) bool {
+	return approveAutos(st, func(d string) bool { return d < cutoff })
+}
+
+func approveAutos(st *Instance, match func(date string) bool) bool {
+	changed := false
 	for i := range st.Entries {
 		e := &st.Entries[i]
-		if e.AutoPending && e.Date != today {
+		if e.AutoPending && match(e.Date) {
+			changed = true
 			e.AutoPending = false
 			if e.Status == StatusAuto {
 				e.Status = StatusTelegram
 			}
 		}
 	}
+	return changed
 }
 
 // UserCovered — czy osoba ma wpis (lub wpis wspólny) w danym dniu.
